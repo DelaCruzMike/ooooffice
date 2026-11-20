@@ -1,11 +1,8 @@
-import {resolveVoice} from '../shared/building';
-import {loadAudio,MicrophoneProcessor,type AudioSettings} from './audio-settings';
 import {publicServices} from './service-config';
 import { applyPatch, type Patch } from '../shared/sync';
 import { emptySnapshot, PROTOCOL_VERSION } from '../shared/world';
 import { createClient, type Session } from '@supabase/supabase-js';
 import { Client, type Room } from 'colyseus.js';
-import type { Room as VoiceRoom, RemoteParticipant } from 'livekit-client';
 import { type Snapshot, type ChatMessage, type Player, type Vec, type WorkLink, type EntryRequest, voiceZone } from '../shared/world';
 const supabaseUrl=import.meta.env.VITE_SUPABASE_URL||publicServices.supabaseUrl;
 const supabaseKey=import.meta.env.VITE_SUPABASE_ANON_KEY||publicServices.supabaseKey;
@@ -45,105 +42,8 @@ export class OfficeConnection {
   send(type: string, data: unknown = {}) { if (this.room?.connection.isOpen) this.room.send(type, data); }
   async disconnect() { this.intentional = true; this.unsubscribe?.(); await this.room?.leave(); this.room = undefined; }
 }
-export type VoiceState = { connected: boolean; microphone: boolean; deafened: boolean; busy: boolean; speaking: string[]; error: string; wanted: boolean };
-export class OfficeVoice {
-  audio=loadAudio();
-  async configureAudio(settings:AudioSettings){const previous=this.audio;this.audio=settings;localStorage.setItem('ooooffice.audio',JSON.stringify(settings));if(this.room){if(previous.input!==settings.input)await this.room.switchActiveDevice('audioinput',settings.input);if(previous.output!==settings.output&&'setSinkId' in HTMLMediaElement.prototype)await this.room.switchActiveDevice('audiooutput',settings.output);}this.updateVolumes();}
-  room?: VoiceRoom;
-  state: VoiceState = { connected: false, microphone: false, deafened: false, busy: false, speaking: [], error: '', wanted: false };
-  zone = '';doors:import('../shared/world').Doors={};roomSettings:import('../shared/room-settings').RoomSettingsMap={};
-  identity = '';
-  players: Player[] = [];
-  volumes = new Map<string, number>();
-  elements = new Set<HTMLMediaElement>();
-  desiredMicrophone = false;retryAfter=0;transitionVolume=1;
-  constructor(public changed: (s: VoiceState) => void, public send: (type: string, data: unknown) => void) {}
-  update(patch: Partial<VoiceState>) { Object.assign(this.state, patch); this.changed({ ...this.state }); }
-  async connect(id: string, microphone = false) {
-    if (this.state.busy) return;
-    this.identity = id; this.desiredMicrophone = microphone; this.update({ busy: true, error: '', wanted: true });
-    try {
-      await this.closeRoom();
-      const me=this.players.find(p=>p.id===id);const result = await api('/voice', { sessionId: id, microphone,zone:me?resolveVoice(me,this.doors,this.roomSettings):undefined });
-      const { Room: VoiceRoom, RoomEvent, Track } = await import('livekit-client');
-      const room = new VoiceRoom({ adaptiveStream: true, dynacast: true, audioCaptureDefaults: {deviceId:this.audio.input,echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); this.room = room; this.zone = result.zone;
-      room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-        if (track.kind === Track.Kind.Audio) { const element = track.attach(); element.dataset.participant = participant.identity; this.elements.add(element); document.body.appendChild(element); this.updateVolumes(); }
-      });
-      room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => { this.elements.delete(el); el.remove(); }));
-      room.on(RoomEvent.ActiveSpeakersChanged, speakers => this.update({ speaking: speakers.map(p => p.identity) }));
-      room.on(RoomEvent.LocalTrackUnpublished, () => this.update({ microphone: false }));
-      room.on(RoomEvent.Disconnected, () => { if (this.room === room) this.update({ connected: false, microphone: false, speaking: [] }); });
-      await room.connect(result.url, result.token); await room.startAudio();if(this.audio.output!=='default'&&'setSinkId' in HTMLMediaElement.prototype)await room.switchActiveDevice('audiooutput',this.audio.output);
-      if (!this.state.wanted) throw new Error('Voice connection cancelled.');
-      if (this.desiredMicrophone) await this.setMicrophoneEnabled(room, true);
-      if (!this.desiredMicrophone || !this.state.wanted) await this.setMicrophoneEnabled(room, false);
-      const enabled = this.desiredMicrophone && this.state.wanted;
-      this.transitionVolume=0;this.update({ connected: true, microphone: enabled, error: '' });for(let i=1;i<=4&&this.room===room;i++){this.transitionVolume=i/4;this.updateVolumes();await new Promise(r=>setTimeout(r,25));} this.send('voice:state', { microphone: enabled }); this.updateVolumes();
-    } catch (e) {
-      await this.closeRoom();if((e as {status?:number}).status===409){this.retryAfter=Date.now()+1200;this.update({connected:false,microphone:false,error:'Updating conversation…'});return;}this.desiredMicrophone = false;
-      this.update({ connected: false, microphone: false, wanted: false, error: (e as Error).message || 'Voice is unavailable. You can still use text chat.' });
-      // Retire unused credentials if permission or transport setup failed.
-      void api('/voice', { sessionId: id, disconnect: true }).catch(() => {});
-    } finally { this.update({ busy: false }); }
-  }
-  private async setMicrophoneEnabled(room: VoiceRoom, enabled: boolean) {
-    const { Track } = await import('livekit-client');
-    const participant = room.localParticipant;
-    if (!enabled || participant.getTrackPublication(Track.Source.Microphone)) {
-      await participant.setMicrophoneEnabled(enabled);
-      return;
-    }
-    // createTracks assigns the room's AudioContext before processors are attached.
-    // Process before publication so the voice gate applies to the first transmitted sample.
-    const tracks = await participant.createTracks({ audio: true, video: false });
-    try {
-      for (const track of tracks) {
-        if (track.kind === Track.Kind.Audio) {
-          await (track as import('livekit-client').LocalAudioTrack).setProcessor(new MicrophoneProcessor(() => this.audio));
-        }
-        if (!this.desiredMicrophone || !this.state.wanted || this.room !== room) {
-          tracks.forEach(t => t.stop());
-          return;
-        }
-        await participant.publishTrack(track);
-      }
-    } catch (error) {
-      tracks.forEach(track => track.stop());
-      throw error;
-    }
-  }
-  async microphone(enabled: boolean) {
-    this.desiredMicrophone = enabled;
-    if (this.state.busy) return;
-    if (!this.state.connected) { if (enabled) return this.connect(this.identity, true); return; }
-    try { if(this.room) await this.setMicrophoneEnabled(this.room, enabled); this.desiredMicrophone = enabled; this.update({ microphone: enabled, error: '' }); this.send('voice:state', { microphone: enabled }); }
-    catch { this.update({ error: 'Microphone access was denied or no microphone is available. Listening and text chat still work.' }); }
-  }
-  async zoneChanged() { await this.closeRoom(); this.update({ connected: false, microphone: false }); }
-  sync(players: Player[], id: string) {
-    this.players = players; this.identity = id; this.updateVolumes();
-    const me = players.find(p => p.id === id);
-    if (me && this.state.wanted && !this.state.busy && Date.now()>=this.retryAfter && resolveVoice(me,this.doors,this.roomSettings)!=='muted' && (!this.state.connected || resolveVoice(me,this.doors,this.roomSettings) !== this.zone)) void this.connect(id, this.desiredMicrophone);
-  }
-  updateVolumes() {
-    const me = this.players.find(p => p.id === this.identity);
-    if (!me) return;
-    for (const participant of this.room?.remoteParticipants.values() || []) {
-      const p = this.players.find(p => p.id === participant.identity);
-      const distance = p ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
-      const nearby = this.zone.includes(':proximity:') ? Math.max(0, Math.min(1, (14 - distance) / 10)) : 1;
-      const volume = this.state.deafened ? 0 : this.transitionVolume * nearby * this.audio.master * this.audio.voice * (this.volumes.get(participant.identity) ?? 1);
-      (participant as RemoteParticipant).setVolume(volume);
-    }
-  }
-  setVolume(id: string, volume: number) { this.volumes.set(id, volume); this.updateVolumes(); }
-  deafen() { this.update({ deafened: !this.state.deafened }); this.updateVolumes(); }
-  async closeRoom() { const room = this.room; this.room = undefined;if(room){for(const participant of room.remoteParticipants.values())participant.setVolume(0);await room.localParticipant.setMicrophoneEnabled(false).catch(()=>{});} await room?.disconnect(); this.elements.forEach(el => el.remove()); this.elements.clear(); }
-  async disconnect(notify = true) {
-    this.desiredMicrophone = false; this.update({ wanted: false, connected: false, microphone: false, speaking: [] }); await this.closeRoom();
-    this.send('voice:state', { microphone: false }); if (notify && this.identity) try { await api('/voice', { sessionId: this.identity, disconnect: true }); } catch (e) { this.update({ error: (e as Error).message }); }
-    this.zone = '';
-  }
-  async forcedMute(text: string) { await this.disconnect(false); this.update({ error: text }); }
+export {type VoiceState} from './voice-session';
+import {OfficeVoice as VoiceSession} from './voice-session';
+export class OfficeVoice extends VoiceSession {
+ constructor(changed:ConstructorParameters<typeof VoiceSession>[0],send:ConstructorParameters<typeof VoiceSession>[1]) { super(changed,send,api); }
 }

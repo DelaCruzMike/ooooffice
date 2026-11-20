@@ -1,10 +1,10 @@
-import {floorStep,floorBeds,allRooms,IT_ROOMS,type FloorId} from './building.js';
+import {floorStep,floorBeds,floorGroundHeight,allRooms,IT_ROOMS,type FloorId} from './building.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
 import type {RoomSettingsMap} from './room-settings.js';
 import { newPool, newBowling, type PoolGame, type BowlingGame } from './sports.js';
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export type Vec = { x: number; z: number };
 export type Avatar = { cosmetics?:Cosmetics; skin: string; hair: string; style: 'crop' | 'bob' | 'bun' | 'quiff' | 'ponytail' | 'curls'; shirt: string; trousers: string; accessory: 'none' | 'glasses' | 'cap' | 'headset'; top?:'tshirt'|'polo'|'buttondown'|'hoodie'; bottom?:'trousers'|'jeans'|'shorts'; shoes?:'sneakers'|'office' };
 export type Role = 'owner' | 'administrator' | 'member';
@@ -33,7 +33,7 @@ export const SPAWN: Vec = { x:-5, z:9 };
 export const BOUNDS = { minX:-38,maxX:38,minZ:-28,maxZ:29 };
 export const FLOOR_AREAS:Rect[]=[{x:-8,z:3.5,w:60,d:51},{x:30,z:-18,w:16,d:20},{x:30,z:20.5,w:16,d:17},{x:29,z:2,w:14,d:18}];
 export const SPEED = 3.8, SPRINT_SPEED = 6, RADIUS = .28, TURN_SPEED = 2.5, GRAVITY = 14;
-export const MEETING_ROOMS = ['meeting','meeting-small'];
+export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium'];
 export type RoomLock = { locked:boolean; host:string|null };
 export type Locks = Record<string,RoomLock>;
 export const newLocks = ():Locks => Object.fromEntries(MEETING_ROOMS.map(id=>[id,{locked:false,host:null}]));
@@ -90,7 +90,8 @@ export const ACTIVITIES:Activity[]=[
  {id:'chess-commons',kind:'chess',room:'lounge',position:{x:-15.3,z:6.5},board:{x:-14,z:6.5},rotation:0},
  {id:'connect4-commons',kind:'connect4',room:'lounge',position:{x:-8.4,z:6.3},board:{x:-8.4,z:5},rotation:0},
 ];
-for(const a of ACTIVITIES.filter(a=>a.kind==='darts'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
+for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+6,z:a.position.z-2},board:{x:a.board.x+6,z:a.board.z-2}});
+for(const a of ACTIVITIES.filter(a=>a.kind==='darts'&&a.room==='lounge'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
 for(const [x,z] of [[25,-3],[32,-3],[25,6],[32,6]]){prop('outdoorTable','smoking',x,z,1.2,1.2,{h:.75});seat(`terrace-${x}-${z}-1`,'smoking',x-1.2,z,Math.PI/2);seat(`terrace-${x}-${z}-2`,'smoking',x+1.2,z,-Math.PI/2);}
 prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});
 prop('railing','smoking',29,-7,14,.1,{h:1.45});prop('railing','smoking',29,11,14,.1,{h:1.45});prop('railing','smoking',36,2,.1,18,{h:1.45});prop('signpost','lounge',-8.1,11,.28,.28,{h:2.6});
@@ -123,7 +124,7 @@ export function move(p:Vec,direction:Vec,dt:number,locks:Locks|boolean=newLocks(
 export type MoveInput={x:number;z:number;sprint?:boolean;heading?:number};
 export function relativeInput(forward:number,right:number,yaw:number,sprint=false):MoveInput{const length=Math.max(1,Math.hypot(forward,right));return {x:(Math.sin(yaw)*forward+Math.cos(yaw)*right)/length,z:(Math.cos(yaw)*forward-Math.sin(yaw)*right)/length,sprint};}
 export function stepPlayer(p:Player,input:MoveInput,dt:number,locks:Locks,doors:Doors={}){
- if(p.inElevator)return;if(p.floor!=='3'){dt=Math.min(.1,Math.max(0,dt));p.moving=false;if(p.seat||p.bed)return;floorStep(p,input,dt,doors,Boolean(input.sprint));if(!p.moving&&Number.isFinite(input.heading))p.rotation=input.heading!;if(!p.grounded){p.vy-=GRAVITY*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;p.grounded=true;}}if(p.moving)p.emote='';return;}
+ if(p.inElevator)return;if(p.floor!=='3'){dt=Math.min(.1,Math.max(0,dt));p.moving=false;if(p.seat||p.bed)return;floorStep(p,input,dt,doors,Boolean(input.sprint),locks);const ground=floorGroundHeight(p,p.floor);if(p.grounded)p.y=ground;if(!p.moving&&Number.isFinite(input.heading))p.rotation=input.heading!;if(!p.grounded){p.vy-=GRAVITY*dt;p.y+=p.vy*dt;if(p.y<=ground){p.y=ground;p.vy=0;p.grounded=true;}}if(p.moving)p.emote='';return;}
  dt=Math.min(.1,Math.max(0,dt));p.moving=false;if(p.seat||p.bed)return;
  const length=Math.hypot(input.x,input.z);if(length>.05)p.rotation=Math.atan2(input.x,input.z);else if(Number.isFinite(input.heading))p.rotation=Math.atan2(Math.sin(input.heading!),Math.cos(input.heading!));
  const next=move(p,input,dt,locks,doors,input.sprint?SPRINT_SPEED:SPEED);
@@ -153,6 +154,6 @@ export type ChessGame={players:string[];fen:string;turn:'w'|'b';lastMove:string;
 export type ActivityGames={connect4:Game;darts:Record<string,DartsGame>;chess:ChessGame;pool:PoolGame;bowling:BowlingGame};
 export const newDarts=():DartsGame=>({players:[],scores:[301,301],turn:0,darts:0,start:301,winner:null,throws:[]});
 export const newChess=():ChessGame=>({players:[],fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',turn:'w',lastMove:'',history:[],result:'',winner:null});
-export const newGames=():ActivityGames=>({connect4:newGame(),darts:{'darts-commons':newDarts()},chess:newChess(),pool:newPool(),bowling:newBowling()});
+export const newGames=():ActivityGames=>({connect4:newGame(),darts:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='darts').map(a=>[a.id,newDarts()])),chess:newChess(),pool:newPool(),bowling:newBowling()});
 export type Snapshot={elevator:ElevatorState;npcs:NpcState[];inventory:string;roomSettings:RoomSettingsMap;protocol:number;players:Player[];locks:Locks;doors:Doors;games:ActivityGames;links:WorkLink[]};
 export const emptySnapshot=():Snapshot=>({elevator:newElevator(),npcs:[],inventory:'',roomSettings:{},protocol:PROTOCOL_VERSION,players:[],locks:newLocks(),doors:newDoors(),games:newGames(),links:[]});
