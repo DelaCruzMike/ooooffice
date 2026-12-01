@@ -1,0 +1,49 @@
+# Ooooffice — notes for Claude
+
+Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 50 people in one building). React + Babylon.js frontend, one authoritative Colyseus server, Supabase for accounts/memberships, LiveKit Cloud for voice. The project moved from Codex/ChatGPT to Claude Code on 2026-12-01. `HANDOFF.md` and `reports/` hold the full history; read the newest `reports/*/REPORT.md` before changing a floor.
+
+## How the user works
+
+- Build locally, give the user a **no-login local preview**, and deploy only after they say so. Pushing to `main` is a live deploy.
+- After every local update that passes tests, commit and push it to its **own branch** so nothing lives only on the laptop.
+- The user writes in plain language and often sends screenshots; confirm what you understood when a request is ambiguous.
+
+## Commands
+
+    npm test                      # node:test suite (114 tests on 2026-12-01)
+    npm run typecheck
+    npm run build -- --base=/ooooffice/
+    npm run dev -- --port 5177    # local preview
+    npm run loadtest:building     # isolated 50-client local load test
+
+Preview links (dev only, no login):
+- Lobby: http://127.0.0.1:5177/?preview-floor=G
+- IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
+- Social Media: http://127.0.0.1:5177/?preview-floor=3&preview-room=lounge
+
+## Building
+
+Five stops: G Lobby, 1 IT, 2 Administration & HR (under preparation), 3 Social Media, 4 Sales (under preparation). Don't invent rooms on floors 2 and 4 without a request. New department floors use the six shared room templates in `shared/department-interiors.ts` (see `docs/department-room-defaults.md`) with their own floor plan; no two floors are copies.
+
+Key places: `shared/world.ts` (geometry, `PROTOCOL_VERSION`), `shared/building.ts` (floors, roles, access), `shared/lobby.ts`, `shared/npcs.ts`, `shared/chat.ts`, `server/OfficeRoom.ts`, `src/scene.ts`, `src/render/*`, `src/voice-session.ts`.
+
+## Deploying
+
+- Push to `main` runs `.github/workflows/pages.yml`: tests, build, then **waits for the backend `/health` to report the same protocol** before publishing to https://delacruzmike.github.io/ooooffice/.
+- Render (`ooooffice-server`, service `srv-dbn6vf6c6qcc73crcd3g`, workspace "Michael's workspace") says auto-deploy is on for `main`, but it has never fired: every deploy so far was triggered manually. After pushing, check the deploy list; if nothing is queued, trigger the deploy with the Render connector, then confirm https://ooooffice-server.onrender.com/health shows the new protocol.
+- If the Pages run timed out waiting for the backend, push again or re-run the workflow once the backend is live.
+- Any change to shared geometry, movement or messages needs a `PROTOCOL_VERSION` bump in `shared/world.ts` **and** the matching number in the Pages workflow check. Backend goes first, frontend follows.
+- Roll back frontend and backend together to the previous release commit.
+
+## Safety
+
+- Never commit or print secrets. Only public identifiers belong in `src/service-config.ts`; service-role and LiveKit keys live on Render only. The repo is public.
+- Never set `NODE_ENV=test`, `ENABLE_LOAD_TEST` or `LOAD_TEST_KEY` on Render.
+- Supabase changes go through migrations in `supabase/`; row-level security stays on and the browser never touches tables directly.
+- Keep the microphone fix: prepare tracks and audio context before attaching gain/gate processors.
+
+## Still open (as of 2026-12-01)
+
+- Real multi-person voice/privacy acceptance test (doors, muted rooms, elevator, reconnects).
+- Long-session resource/memory cleanup measurements.
+- Full room-by-room visual and NPC walkthrough.
