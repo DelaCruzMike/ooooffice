@@ -1,0 +1,323 @@
+Continue the existing **Ooooffice** project. This is a handoff from Codex Desktop. Inspect the existing implementation before changing anything; do not rebuild the application from scratch.
+
+## Workspace and source of truth
+
+Project folder:
+`/Users/michael/Documents/ChatGPT/Socmed Ooooffice/ooooffice`
+
+Read first:
+- `reports/office-life/REPORT.md`
+- `reports/office-life/DEPLOYMENT.md`
+- Applicable `AGENTS.md` instructions, if present
+- `package.json`
+- `.github/workflows/pages.yml`
+
+The reports include implementation details, changed files, commands, measurements, limitations, and rollback instructions. Screenshots and test logs are under `reports/office-life/`.
+
+The original latest feature brief is available at:
+`/Users/michael/.codex/attachments/9baa4dc6-573d-4558-ac99-756f729a8794/Pasted text.txt`
+
+The pasted text is my project request; screenshots are visual references. Read the brief to audit completeness rather than assuming the completion report proves every requested detail.
+
+**All deployment and test facts below were verified on November 8, 2026. They have not been rechecked as of this November 17 handoff. Verify current repository and production state before relying on them.**
+
+## Last verified deployment
+
+- Repository: `DelaCruzMike/ooooffice`
+- Production branch: `main`
+- Frontend: https://delacruzmike.github.io/ooooffice/
+- Backend: https://ooooffice-server.onrender.com
+- Health endpoint: https://ooooffice-server.onrender.com/health
+- Deployed commit: `6466c1b92044e8a850a7aa57bd15fa542d4ed443`
+- Commit title: `Expand IT amenities, lobby life, scoped chat and keyboard elevator controls`
+- Multiplayer protocol: **6**
+- GitHub Actions run: https://github.com/DelaCruzMike/ooooffice/actions/runs/42419055883
+- Render workspace: **Michael’s workspace**
+- Render workspace ID: `tea-dbn4v32fngtc73b3csk0`
+- Render service ID: `srv-dbn6vf6c6qcc73crcd3g`
+- Render deployment ID: `dep-dbnq2v3l550s73fsr49g`
+- Render dashboard: https://dashboard.render.com/web/srv-dbn6vf6c6qcc73crcd3g
+- Supabase project reference: `nzshpswzgpfkqurequfo`
+
+Render reached `live`; GitHub Actions and Pages publication succeeded. Verified health response:
+`{"ok":true,"protocol":6,"accounts":true,"voice":true,"voiceReady":true,"loadTesting":false}`
+
+Public lobby rendering was verified with no captured browser console errors. That browser check used the public local-preview entry, not an authenticated multi-user voice session.
+
+The release required **no new database migration or credential changes**. Earlier high-rise membership migrations already existed; inspect them before proposing further schema changes.
+
+During the prior session this local project did not have a `.git` directory. Source was published through the GitHub connector. Verify this now. If Git is still absent, preserve local files and reports, compare against the remote, and establish a proper checkout without overwriting local work. Do not assume local files exactly match current `main`.
+
+`package.json` still reported `0.4.0`; use commit and protocol identity to distinguish the newer deployed release.
+
+## Existing building systems to preserve
+
+The application has one authoritative multiplayer building server with a **50-connected-user limit across the entire building**. NPCs do not consume player slots.
+
+Five stops:
+- G: Lobby
+- 1: IT
+- 2: Administration & HR
+- 3: Social Media / Marketing
+- 4: Chatting / Sales
+
+Floors 2 and 4 intentionally remain finished landings/corridors with “under preparation” treatment. Do not invent department rooms without a new request.
+
+Preserve:
+- Local lobby preview and authenticated shared-lobby entry
+- Pending visitor restrictions, approval flow, owner/admin/member roles
+- Floor-access and floor-manager grants enforced server-side
+- Existing Social Media room identifiers, saved settings, and layout
+- Inventory URL persistence and authorization
+- Shared elevator, five-person capacity, permissions, queue, and synchronized travel
+- Floor-aware snapshots, movement, interactions, maps, chat, and voice
+- Door-based voice privacy and muted-room overrides
+- Billiards, darts, bowling, cameras, emotes, customization, presence, and invitations
+- Microphone fix: prepare tracks and audio context before attaching gain/gate processors
+
+Do not expose production credentials or enable development authentication/test modes in production.
+
+## Latest implemented and deployed features
+
+### IT floor
+- Expanded footprint approximately 87.5 × 64.
+- Preserved west elevator landing and original seven room IDs:
+  Department Manager, Server Room, Storage Room, Engineering and Developer Room, Lead Engineer Office, EA — Krams, EA — Augustine.
+- Added Pantry, Common Area, Sleeping Quarters, IT Employees Room, and a narrow Veranda, giving twelve registered locations.
+- Engineering has **14 complete workstations in seven back-to-back pairs**.
+- IT Employees Room has a separate **14-workstation/seven-pair arrangement**.
+- Six functional beds with floor-aware rest/stand interactions.
+- Pantry appliances and dining furniture, common seating/screen, stocked storage, private-office furnishings.
+- Manager cats Wesley, Nami, and Oli retained.
+- Shared room registry connects doors, navigation, signage, minimaps, settings, chat, and voice.
+- Glass boundaries and veranda safety collision; staff routing excludes the veranda.
+
+### Lobby and environment
+- Lobby expanded from 30 × 26 to 44 × 34; ceiling raised from 3.4 to 7.
+- Reception, seating clusters, refreshment counter, plants, lamps, umbrellas, bins, and large aquarium.
+- Receptionist interaction provides directory, elevator guidance, and access-request flow.
+- Four server-driven ambient lobby characters.
+- Procedural low-poly city, roads, trees, four animated vehicles, and five street pedestrians.
+- Exterior is scenery, not a playable exit.
+- Social Media received decoration without relocating walls or recreation systems.
+
+### NPCs and audio
+- Chester, Jay-R, Raymond, Ate Neko, and Ate Minda have unique authoritative identities.
+- Jay-R and Ate Minda initially occupy IT.
+- Staff change floors through off-screen schedules when nearby observers are absent; they do **not** physically ride the passenger elevator.
+- Navigation respects collision, closed doors, reservations/separation, and room permissions.
+- Joms patrols and occasionally plays a strapped guitar with synchronized animation.
+- Guitar sound is an original synthesized arpeggio, with distance attenuation and music/master controls; it is not a sampled acoustic recording.
+- Guard hats use pure-black material; baton alignment and shout poses were improved.
+- Guard bubbles use synchronized timing and cached rendering.
+- All new art and audio are procedural; no downloaded copyrighted songs or character assets.
+
+### Text chat
+- `shared/chat.ts` resolves channels from authoritative floor, physical room, or cabin.
+- Room text channels are independent of door-based voice privacy.
+- Server rejects stale/missing zones and routes messages only to matching occupants.
+- Rate limit: one message per 800 ms. Maximum length: 500 characters.
+- Plain-text rendering; no HTML execution.
+- Bottom-right panel includes channel, sender/time, unread count, collapsed history, and channel-specific drafts.
+- Typing pauses avatar input and releases pointer lock.
+- Chat is not persisted to the database.
+- People panel remains separately available.
+
+### Elevator input
+- G and 1–4 select permitted destinations from inside the cabin.
+- Up/Down cycles options; Enter confirms.
+- Text fields and dialogs do not trigger elevator shortcuts.
+- Queue and destination remain visible; mouse controls remain.
+- Escape hides the panel, but browser pointer-lock behavior may require clicking to resume mouse-look.
+
+## Important source files
+
+New modules:
+- `shared/chat.ts`
+- `src/ZoneChat.tsx`
+- `src/ambient-audio.ts`
+- `src/render/office-life.ts`
+- `tests/office-life.test.ts`
+
+Related implementation:
+- `shared/building.ts`
+- `shared/world.ts`
+- `shared/engine.ts`
+- `shared/npcs.ts`
+- `server/OfficeRoom.ts`
+- `src/scene.ts`
+- `src/preview.ts`
+- `src/network.ts`
+- `src/App.tsx`
+- `src/BuildingPanel.tsx`
+- `src/AudioSettings.tsx`
+- `src/audio-settings.ts`
+- `src/render/art.ts`
+- `src/render/building-art.ts`
+- `src/render/npc.ts`
+- `src/styles.css`
+
+The report lists all 24 changed source/test/workflow files.
+
+## Completed verification
+
+Last recorded results:
+- **75 automated tests passed**, retaining the previous 69 cases with relevant expectations updated.
+- TypeScript check passed.
+- GitHub Pages `/ooooffice/` production build passed.
+- Existing large lazy physics bundle warning remains.
+
+Two actual local browser clients verified:
+- Same-room chat delivery and unread count
+- Script-like text rendered as plain text
+- No avatar movement while typing
+- Isolation between IT Pantry and Social Media Pantry
+
+Browser checks also covered:
+- Elevator entry, keyboard destination selection, travel, and arrival
+- Typing a floor number in chat did not select that floor
+- Lobby, glass street view, IT Employees Room, veranda, and low graphics
+- No captured local browser console errors
+
+Final-source isolated **50-client, 60-second load test**:
+- Zero disconnects
+- Five door cycles
+- Five-person elevator admission; sixth entrant rejected
+- Synchronized arrival and floor-scoped NPC snapshots
+- Average server tick: 2.58 ms
+- Peak server tick: 38.38 ms
+- Traffic: approximately 11,222 bytes/client/second
+- RSS: 244.1 MB
+- Heap used: 73.2 MB
+
+Browser spot samples:
+- Normal IT: approximately 60.18 FPS / 16.9 ms
+- Low-quality lobby: approximately 60.10 FPS / 15.7 ms
+
+These are short samples, **not** sustained benchmarks or a controlled comparison against v0.4.
+
+Evidence:
+- `reports/office-life/tests.txt`
+- `reports/office-life/build.txt`
+- `reports/office-life/loadtest.json`
+- `reports/office-life/loadtest-final.txt`
+- `reports/office-life/lobby.png`
+- `reports/office-life/lobby-street.png`
+- `reports/office-life/it-employees.png`
+- `reports/office-life/veranda.png`
+- `reports/office-life/chat-two-clients.png`
+- `reports/office-life/live-lobby.png`
+
+## Unfinished work and limitations
+
+Do not represent these as verified or completed:
+
+1. **Real multi-user LiveKit voice acceptance**
+   Test participating clients inside/outside rooms, stationary occupants, open-door proximity, all-entrances-closed privacy, automatic door closures, muted rooms, cabin transitions, permission revocation, stale credentials, reconnect failures, microphone toggling, and device changes.
+   Health flags and local synthetic clients do not prove end-to-end audio privacy.
+
+2. **Extended resource measurements**
+   Repeated floor changes and longer sessions need measured scene, listener, audio-track, texture, material, and GPU-resource cleanup. No completed long-duration leak study exists.
+
+3. **Exhaustive visual/NPC review**
+   Walk through every room and check furniture clearances, every staff prop/pose, independent routines, bubble occlusion/timing, cats/tower interactions, and narrow-passage behavior.
+   Some requested decorative details were implemented using generalized procedural assets; audit the original brief for omissions.
+
+4. **Performance depth**
+   Extend the short load test and browser spot samples. Do not claim the 60/30 FPS targets across all hardware or a measured v0.4 improvement.
+
+5. **Potential badge-label issue to inspect**
+   Earlier review noted a possible hard-coded Social Media department string in staff inspection UI, while rendered NPC departments were floor-aware. Confirm current code and fix only if still present.
+
+6. **Intentional approximations**
+   Staff floor changes are off-screen transitions, guitar audio is synthesized, and Floors 2/4 are placeholders. These are documented limitations, not newly discovered regressions.
+
+## Recommended next steps
+
+1. Read repository instructions, both reports, and the original brief.
+2. Inspect local files, Git state, remote `main`, current Render deployment, Pages workflow, and backend health. Identify drift since November 8 without overwriting anything.
+3. Give me a concise status: current baseline, confirmed gaps, and prioritized next work.
+4. Run the baseline tests/type checks/build. Investigate failures before adding features.
+5. Audit the original brief against the implementation. Separate missing behavior from unverified behavior.
+6. Prioritize voice privacy/microphone acceptance, resource cleanup measurements, and confirmed functional defects.
+7. Use isolated local testing for synthetic users and load generation. Coordinate participating-user audio tests when necessary.
+8. Update the reports with exact commands, new results, screenshots, and remaining limitations.
+9. Prepare any subsequent release as a coordinated frontend/backend change. Do not automatically redeploy the old release simply because this handoff contains its historical deployment approval.
+
+## Local commands
+
+Run from the project folder:
+
+    npm test
+    npm run typecheck
+    npm run build -- --base=/ooooffice/
+    npm run loadtest:building
+    npm run dev -- --port 5174
+
+Inspect current package scripts first in case they have changed.
+
+The load test creates an isolated local server with production database/voice services disabled. Development browser tests previously used `NODE_ENV=test`, `ENABLE_LOAD_TEST=true`, a local-only `LOAD_TEST_KEY`, localhost-only `FRONTEND_ORIGINS`, and empty production service credentials. **Never configure those options on Render.**
+
+## Deployment and rollback precautions
+
+The prior implementation and deployment were explicitly approved and completed. This handoff is context for continued work, not a request to repeat deployment immediately.
+
+- Reuse the existing services and Michael’s Render workspace.
+- Check for an active/queued automatic deployment before manually triggering another.
+- Auto-deploy was enabled but did not queue the November 8 release; a manual trigger was used after verification.
+- Pages currently waits for the matching backend protocol before publishing.
+- If the protocol changes, update the frontend, backend, and publication guard together.
+- Monitor deployment through terminal success and verify public rendering and health; a deployment-trigger response is not completion.
+- Never print secrets or replace credentials unnecessarily.
+- Prior rollback baseline: `b45c6c997628412d6a7026d60872cf7018c0d0ba`, protocol 5. Roll back frontend and backend together. This latest release added no migration, so no database rollback was required. Re-evaluate if later changes exist.
+
+Work in the existing project, preserve unrelated changes, communicate progress plainly, and clearly distinguish what you inspected, implemented, tested, deployed, or still need users to verify.
+
+## Latest local follow-up — November 17, 2026
+
+Read `reports/office-life/CONTINUATION-2026-11-17.md` and `reports/office-life/VOICE-RELIABILITY-2026-11-17.md` before using the older baseline above. The project now has Git metadata and uncommitted local fixes. Voice lifecycle work is extracted into `src/voice-session.ts`, with twelve new mocked lifecycle regression tests. Current local suite: 91 passing; production build and local browser audio-panel smoke check passed. No follow-up deployment occurred. Real participating-user microphone and privacy acceptance remains outstanding; arrange a shared patched test build first.
+
+## Latest local follow-up — November 20, 2026
+
+The new IT layout is implemented locally for user review. Read `reports/it-layout-2026-11-20/REPORT.md`. Direct no-login preview: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common . 98 tests and the subpath production build pass. Local protocol is 7; prior voice fixes remain uncommitted and preserved. Nothing was deployed or pushed. **Do not deploy until the user approves this layout.** Real multi-user voice acceptance is still outstanding.
+
+Evening review revisions implemented locally: see the review revision section in the IT layout report. 99 tests pass; no deployment. Preview remains on port 5177.
+
+## Release in progress — November 20, 2026
+
+User approved deployment after moving sound lab flush into southwest Lead Engineer corner (center -32.15,17.9). 99 tests and subpath build passed. Commit `732c2b8814d722af6ed444b38504c046be99247b` pushed to main. GitHub run `44724632931` tests/build passed; publication waits for protocol 7. Render `srv-dbn6vf6c6qcc73crcd3g` in Michael workspace `tea-dbn4v32fngtc73b3csk0` still on commit6466c1b, no queued deploy at check. Automatic review rejected manual trigger for duplicate risk because autoDeploy=yes. Explicit approval requested asynchronously; await answer, recheck deployment queue before retry. Do not claim released. Rollback baseline6466c1b/protocol6, no migration.
+
+## Released — November 20, 2026, 19:09 Manila
+
+User explicitly approved manual deployment after automatic review blocked duplicate risk. Commit 732c2b8814d722af6ed444b38504c046be99247b is live on Render, deploy dep-dc02jrmi0phs73bgq0d0. Health confirms ok=true, protocol=7, accounts=true, voiceReady=true. GitHub Pages run44724632931 publication succeeded. Public lobby rendered without browser errors. Sound lab moved flush to corner. 99 tests/build passed. No migration. Real participating-user audio acceptance remains outstanding. Rollback must coordinate backend/frontend to6466c1b/protocol6.
+
+
+## 2026-11-26 — Hotel lobby and shared room defaults, local review
+
+Status: implemented locally for review; no commit, push or deployment for this update.
+
+Preview (running on port5177): http://127.0.0.1:5177/?preview-floor=G
+Social Media: http://127.0.0.1:5177/?preview-floor=3&preview-room=lounge
+IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
+
+Changes:
+- Hotel lobby: wall-fitted reception and rear elevator, cocktail bar left in the arrival view, aquarium right, two-ring chandelier, seven seating groups,42bench positions and4bar stools, reading tables with magazines/newspapers, plants and4bins. Lobby map uses the same arrival orientation.
+- Reception collision follows counter front/returns/back, leaving only a fitted staff niche; no rear passage. Aquarium ambience follows its new location.
+- Shared sprint speed8.4(up40%); walking remains3.8. Both movement paths use collision substeps<=.12m.
+-17Social Media bins across13rooms: pantry2,commons3,veranda2,others1each. IT retains bins in every room.
+- Six amenity templates now power both Social Media and IT: commons,pantry,sleeping,manager,small meeting,auditorium. IT now has20privacy beds, pantry lockers, manager aquarium and meeting cabinet. Distinct room placements and personalized IT/SM objects remain. See docs/department-room-defaults.md for future floor integration; Admin/HR and Sales still under preparation.
+- Protocol8 and matching Pages backend-health guard prepared, because geometry/speed differ from live protocol7. Future deployment must update backend before publishing matching frontend. Nothing deployed this turn.
+
+Validation:
+-105/105automated tests pass, including all rooms/seat/bed/game approaches and all lobby/IT seat exits.
+-Production build and typecheck pass; pre-existing large bundle warning remains.
+-Browser: no login required; bar left/aquarium right verified; walked/sprinted to elevator, called and entered cabin; sat/stood from lobby bench; IT20-bed room inspected; no browser console errors.
+-Screenshots: arrival.jpg,seating.jpg,it-sleeping.jpg.
+
+Local server session19051. Preserve unrelated untracked files, including earlier reports and Supabase temp data. No new backend schema changes.
+
+## 2026-11-26 — Compact lobby revision, local review
+
+Latest lobby report: `reports/lobby-compact-2026-11-26/REPORT.md`. Supersedes the seven-group lobby above. Lobby is now 32×30, center island removed, eight side groups, 52 seats (two reserved by bar guests). Bar stools moved up to counter; bartender shakes/serves, two women socialize at bar, four visitors roam, three receptionists answer typed/suggested building questions. Physical directory removed, oversized brand wall added. Corner coffee and entrance metal detector/bag scanner added; guard approaches, performs brief pat-down/check, and returns on a clear route. Prior sprint/bins/room-template changes preserved.
+
+114 tests pass; typecheck/build pass. Browser walkthrough verified the central route, reception, IT/HR Q&A, bartender/guests, security check, coffee, and map. Local preview remains http://127.0.0.1:5177/?preview-floor=G . No new commit/push/deployment. Protocol remains 8 locally, live 7. User should review before this update is deployed. Temporary desktop browser viewport reset; preview tab kept open.

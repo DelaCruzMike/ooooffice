@@ -1,0 +1,29 @@
+{
+  "kind": "building-local-50-client",
+  "seconds": 60,
+  "passed": true,
+  "cloudServicesDisabled": true,
+  "checks": [
+    "Five passengers admitted atomically; sixth rejected; conflicting floor calls queued.",
+    "All 50 clients retained floor/cabin scoped snapshots with NPCs active."
+  ],
+  "metrics": {
+    "ticks": 1202,
+    "totalMs": 1338.5927530000195,
+    "maxMs": 50.51483400000052,
+    "patchBytes": 27244721,
+    "memory": {
+      "rss": 242499584,
+      "heapTotal": 168919040,
+      "heapUsed": 65417096,
+      "external": 8583984,
+      "arrayBuffers": 4517310
+    },
+    "players": 50,
+    "meanTickMs": 1.1136378976705652,
+    "bytesPerClientSecond": 9081.573666666667
+  },
+  "doorCycles": 5,
+  "arrivedTogether": true,
+  "disconnects": 0
+}

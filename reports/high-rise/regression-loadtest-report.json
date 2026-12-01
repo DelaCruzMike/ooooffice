@@ -1,0 +1,23 @@
+{
+  "kind": "local-multiplayer-soak",
+  "connections": 50,
+  "durationSeconds": 30,
+  "passed": true,
+  "snapshots": 25836,
+  "checks": [
+    "Unauthenticated matchmaking rejected.",
+    "Anonymous direct seat reservations rejected before consuming capacity.",
+    "Direct creation/joinOrCreate routes rejected without replacing the single office.",
+    "50 admitted; the 51st connection rejected.",
+    "All clients converged on players, doors, locks, and game state after movement and physics settled.",
+    "All clients received current snapshots containing the same 50 identities.",
+    "All authoritative positions stayed finite, in bounds, and outside walls/furniture within 1.5cm network quantization tolerance.",
+    "Jump height and grounded state stayed valid and converged after landing.",
+    "No unplanned client disconnections or server exits.",
+    "Physics shots submitted: pool 4, bowling 2; door request/admission cycles: 3."
+  ],
+  "completedAt": "2026-11-07T20:37:15.421Z",
+  "totalRunSeconds": 53,
+  "voiceTested": false,
+  "realMobileHardwareTested": false
+}

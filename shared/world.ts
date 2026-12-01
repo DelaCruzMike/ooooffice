@@ -1,10 +1,11 @@
+import {applyDepartmentDefaults} from './department-interiors.js';
 import {floorStep,floorBeds,floorGroundHeight,allRooms,IT_ROOMS,type FloorId} from './building.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
 import type {RoomSettingsMap} from './room-settings.js';
 import { newPool, newBowling, type PoolGame, type BowlingGame } from './sports.js';
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export type Vec = { x: number; z: number };
 export type Avatar = { cosmetics?:Cosmetics; skin: string; hair: string; style: 'crop' | 'bob' | 'bun' | 'quiff' | 'ponytail' | 'curls'; shirt: string; trousers: string; accessory: 'none' | 'glasses' | 'cap' | 'headset'; top?:'tshirt'|'polo'|'buttondown'|'hoodie'; bottom?:'trousers'|'jeans'|'shorts'; shoes?:'sneakers'|'office' };
 export type Role = 'owner' | 'administrator' | 'member';
@@ -32,7 +33,7 @@ export const ROOMS: OfficeRoom[] = [
 export const SPAWN: Vec = { x:-5, z:9 };
 export const BOUNDS = { minX:-38,maxX:38,minZ:-28,maxZ:29 };
 export const FLOOR_AREAS:Rect[]=[{x:-8,z:3.5,w:60,d:51},{x:30,z:-18,w:16,d:20},{x:30,z:20.5,w:16,d:17},{x:29,z:2,w:14,d:18}];
-export const SPEED = 3.8, SPRINT_SPEED = 6, RADIUS = .28, TURN_SPEED = 2.5, GRAVITY = 14;
+export const SPEED = 3.8, SPRINT_SPEED = 8.4, RADIUS = .28, TURN_SPEED = 2.5, GRAVITY = 14;
 export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium'];
 export type RoomLock = { locked:boolean; host:string|null };
 export type Locks = Record<string,RoomLock>;
@@ -97,6 +98,16 @@ prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});
 prop('railing','smoking',29,-7,14,.1,{h:1.45});prop('railing','smoking',29,11,14,.1,{h:1.45});prop('railing','smoking',36,2,.1,18,{h:1.45});prop('signpost','lounge',-8.1,11,.28,.28,{h:2.6});
 // Planters are real obstacles; decorative leaves extend above their footprint.
 for(const r of ROOMS){for(const s of [-1,1])prop('planter',r.id,r.x+s*(r.w/2-1),r.z-r.d/2+1,.65,.65,{h:.55});if(['operations','lounge','meeting','smoking'].includes(r.id))for(const s of [-1,1])prop('planter',r.id,r.x+s*(r.w/2-1),r.z+r.d/2-1,.65,.65,{h:.55});}
+// Place waste bins against the room perimeter, clear of entrances and activity aisles.
+// Pantry, commons and veranda have multiple convenient disposal points.
+const ROOM_BINS:Record<string,[number,number][]>= {
+ operations:[[-35.5,-14.5]],social:[[-16.6,-13.4]],csr:[[-12.4,-13.4]],editor:[[-.4,-13.4]],
+ 'meeting-small':[[20.4,-13.4]],sleeping:[[24.75,-10.85]],pantry:[[-24.2,-3.2]],
+ lounge:[[1,-5.8],[-20,4.5],[8,6.8]],smoking:[[35,0],[23.2,8.8]],
+ cdt:[[-35.8,17]],qa:[[-17.8,17]],poster:[[.2,22.5]],meeting:[[35.75,15.7]],
+};
+for(const [room,positions] of Object.entries(ROOM_BINS))for(const [i,[x,z]] of positions.entries())prop('bin',room,x,z,.65,.65,{id:`${room}-waste-bin-${i}`,h:.8});
+applyDepartmentDefaults({common:ROOMS.find(r=>r.id==='lounge')!,pantry:ROOMS.find(r=>r.id==='pantry')!,sleeping:ROOMS.find(r=>r.id==='sleeping')!,manager:ROOMS.find(r=>r.id==='operations')!,meeting:ROOMS.find(r=>r.id==='meeting-small')!,auditorium:ROOMS.find(r=>r.id==='meeting')!},{furniture:FURNITURE,seats:SEATS,beds:BEDS,activities:ACTIVITIES});
 export const WALLS:Rect[]=[];
 for(const r of ROOMS.filter(r=>r.enclosed)){
  const e=entrance(r),doorWidth=2.1;

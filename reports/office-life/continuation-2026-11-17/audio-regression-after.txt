@@ -1,0 +1,11 @@
+✔ voice activation closes the gate before audio connections, then opens for speech (1.558209ms)
+✔ zero input gain applies before the first sample and live settings still take effect (0.274042ms)
+✔ device restarts release old nodes and tracks and initialize the new input safely (0.33725ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 402.64325

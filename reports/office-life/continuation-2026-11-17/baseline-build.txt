@@ -1,0 +1,28 @@
+
+> ooooffice@0.4.0 build
+> tsc --noEmit && vite build --base=/ooooffice/ --outDir=/tmp/ooooffice-baseline-dist
+
+vite v6.4.5 building for production...
+
+(!) outDir /tmp/ooooffice-baseline-dist is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+✓ 2134 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../../../../tmp/ooooffice-baseline-dist/index.html                              0.76 kB │ gzip:     0.41 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/index-Cp7Im8EY.css              44.94 kB │ gzip:    10.61 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/building-art-Dug_Mj9l.js        10.38 kB │ gzip:     4.83 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/SportsPanel-BsxSndQC.js         12.24 kB │ gzip:     5.00 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/office-accounts-DB5FzYjx.js    225.39 kB │ gzip:    59.16 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/index-JvnicgTq.js              596.11 kB │ gzip:   192.74 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/office-audio-DCOkPdaM.js       599.07 kB │ gzip:   157.23 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/office-3d-BXS88_rq.js        1,559.92 kB │ gzip:   366.64 kB
+../../../../../../tmp/ooooffice-baseline-dist/assets/sports-physics-_oxty7Q_.js   7,745.34 kB │ gzip: 2,929.48 kB
+
+(!) Some chunks are larger than 1800 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.83s

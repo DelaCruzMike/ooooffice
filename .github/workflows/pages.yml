@@ -37,7 +37,7 @@ jobs:
             try {
               const response = await fetch(url + '/health', {signal: AbortSignal.timeout(5000)});
               const health = await response.json();
-              if (response.ok && health.ok && health.protocol === 7) process.exit(0);
+              if (response.ok && health.ok && health.protocol === 8) process.exit(0);
             } catch {}
             await new Promise(resolve => setTimeout(resolve, 5000));
           }

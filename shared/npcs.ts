@@ -1,25 +1,95 @@
+import {LOBBY_LAYOUT} from './lobby.js';
 import {IT_CAT_SPOTS,floorCanStand,floorConfig,floorRoomAt,floorRooms,npcAllowedRoom,type FloorId} from './building.js';
 import {inside,entrance,doorRect,type Vec,type Doors,type Player} from './world.js';
 export const GUARD_PHRASES=['OY GISING!!!','walang kanin busseeng?','oy ano yan? bawal yan ah!','bold ba yan pag bold di ako interesado','happe new year!!!'];
-export type NpcState=Vec&{id:string;name:string;floor:FloorId;profile:'guard'|'custodian'|'cat'|'musician'|'receptionist'|'ambient';variant:number;rotation:number;y:number;animation:'walk'|'idle'|'sweep'|'sit'|'sleep'|'look'|'shout'|'play'|'phone'|'read'|'coffee';bubble:string;bubbleUntil:number;activityUntil?:number;activityAt?:number;};
-const NPC_ROLES:Record<NpcState['profile'],string>={guard:'Security',custodian:'Custodian',musician:'IT · Music',receptionist:'Reception',ambient:'Visitor',cat:'Office cat'};
+export type NpcState=Vec&{id:string;name:string;floor:FloorId;profile:'guard'|'lobby-security'|'bartender'|'custodian'|'cat'|'musician'|'receptionist'|'ambient';variant:number;rotation:number;y:number;seat?:string;animation:'walk'|'idle'|'sweep'|'sit'|'sleep'|'look'|'shout'|'play'|'phone'|'read'|'coffee'|'type'|'chat'|'shake'|'serve'|'check';bubble:string;bubbleUntil:number;activityUntil?:number;activityAt?:number;};
+const NPC_ROLES:Record<NpcState['profile'],string>={guard:'Security','lobby-security':'Entrance security',bartender:'Bartender',custodian:'Custodian',musician:'IT · Music',receptionist:'Reception',ambient:'Visitor',cat:'Office cat'};
 export function npcDepartment(n:Pick<NpcState,'profile'|'floor'>):string {
  return `${NPC_ROLES[n.profile]} · ${floorConfig(n.floor).name}`;
 }
-const definitions:[string,FloorId,NpcState['profile'],number,number][]=[['Chester','3','guard',-34,12],['Jay-R','1','guard',-18,-11],['Raymond','3','guard',12,12],['Ate Neko','3','custodian',-30,12],['Ate Minda','1','custodian',-12,15],['Wesley','1','cat',-30,2],['Nami','1','cat',-24,3],['Oli','1','cat',-23,-5],['Joms','1','musician',5,18],['Reception','G','receptionist',8,-6.8],['Visitor A','G','ambient',-16,7],['Visitor B','G','ambient',12,5],['Visitor C','G','ambient',-5,12],['Visitor D','G','ambient',5,8]];
+// Keep the established staff indices stable: the three cats have individual render variants.
+const definitions:[string,FloorId,NpcState['profile'],number,number][]=[
+ ['Chester','3','guard',-34,12],['Jay-R','1','guard',-18,-11],['Raymond','3','guard',12,12],
+ ['Ate Neko','3','custodian',-30,12],['Ate Minda','1','custodian',-12,15],
+ ['Wesley','1','cat',-30,2],['Nami','1','cat',-24,3],['Oli','1','cat',-23,-5],['Joms','1','musician',5,18],
+ ['Mika','G','receptionist',LOBBY_LAYOUT.receptionist.x,LOBBY_LAYOUT.receptionist.z],
+ ['Alex','G','ambient',-10.9,3.8],['Rafael','G','ambient',10.9,6.9],['Camille','G','ambient',-11,10],['Sam','G','ambient',3,-10.5],
+ ['Sofia','G','receptionist',LOBBY_LAYOUT.receptionists[0].x,LOBBY_LAYOUT.receptionists[0].z],
+ ['Andre','G','receptionist',LOBBY_LAYOUT.receptionists[2].x,LOBBY_LAYOUT.receptionists[2].z],
+ ['Nico','G','bartender',LOBBY_LAYOUT.bartender.x,LOBBY_LAYOUT.bartender.z],
+ ['Ben','G','lobby-security',LOBBY_LAYOUT.security.x,LOBBY_LAYOUT.security.z],
+ ['Mara','G','ambient',LOBBY_LAYOUT.barGuests[0].x,LOBBY_LAYOUT.barGuests[0].z],
+ ['Lea','G','ambient',LOBBY_LAYOUT.barGuests[1].x,LOBBY_LAYOUT.barGuests[1].z],
+];
 export function pathfind(from:Vec,to:Vec,floor:FloorId,doors:Doors,cat=false,profile='navigation'):Vec[]{const key=(p:Vec)=>`${p.x},${p.z}`,start={x:Math.round(from.x),z:Math.round(from.z)},goal={x:Math.round(to.x),z:Math.round(to.z)};
  const valid=(p:Vec)=>floorCanStand(p,floor,cat?.18:.3)&&(cat?floorRoomAt(p,floor)==='it-manager':(profile==='navigation'||npcAllowedRoom(floorRoomAt(p,floor),profile)))&&!floorRooms(floor).some(r=>doors[r.id]?.closed&&inside(p,doorRect(r.id),.45))&&Math.hypot(p.x-floorConfig(floor).landing.x,p.z-floorConfig(floor).landing.z)>1.5;
  if(!valid(goal))return [];const open=[start],came=new Map<string,Vec>(),cost=new Map([[key(start),0]]),closed=new Set<string>();let count=0;
  while(open.length&&count++<5000){open.sort((a,b)=>(cost.get(key(a))!+Math.abs(a.x-goal.x)+Math.abs(a.z-goal.z))-(cost.get(key(b))!+Math.abs(b.x-goal.x)+Math.abs(b.z-goal.z)));const p=open.shift()!,k=key(p);if(closed.has(k))continue;if(k===key(goal)){const path:Vec[]=[];let q=p;while(key(q)!==key(start)){path.unshift(q);q=came.get(key(q))!;}return path;}closed.add(k);for(const [x,z]of[[1,0],[-1,0],[0,1],[0,-1]]){const q={x:p.x+x,z:p.z+z},next=key(q),c=cost.get(k)!+1;if(valid(q)&&!closed.has(next)&&c<(cost.get(next)??Infinity)){cost.set(next,c);came.set(next,p);open.push(q);}}}return [];
 }
 export class NpcSystem {
- states:NpcState[]=definitions.map(([name,floor,profile,x,z],variant)=>({id:`npc-${variant}`,name,floor,profile,variant,x,z,y:0,rotation:variant,animation:'idle',bubble:'',bubbleUntil:0}));
+ states:NpcState[]=definitions.map(([name,floor,profile,x,z],variant)=>({id:`npc-${variant}`,name,floor,profile,variant,x,z,y:variant>=18?.3:0,rotation:profile==='bartender'?-Math.PI/2:variant>=18?Math.PI/2:profile==='receptionist'?0:variant,animation:variant>=18?'chat':'idle',bubble:'',bubbleUntil:0,...(variant>=18?{seat:`lobby-stool-${z}-seat`}:{})}));
  private tasks=new Map<string,{path:Vec[];wait:number;phrase:number;blocked:number;goal?:Vec;activity?:string;schedule?:number;nextFloor?:FloorId}>();private seed=41573;time=0;
+ private securitySequence:{stage:'idle'|'approach'|'check'|'return';path:Vec[];nextCheck:number;visitor?:string}={stage:'idle',path:[],nextCheck:0};
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
+ private lobbyActivity(n:NpcState,dt:number,players:Player[]):boolean{
+  if(n.floor!=='G')return false;
+  if(n.bubbleUntil<=this.time)n.bubble='';
+  if(n.profile==='receptionist'){
+   const phase=(this.time+n.variant*1900)%18000;
+   n.animation=phase<8000?'type':phase<14000?'look':'chat';
+   const guest=players.find(p=>p.floor==='G'&&!p.inElevator&&Math.hypot(p.x-n.x,p.z-n.z)<4.5);
+   n.rotation=guest?Math.max(-.65,Math.min(.65,Math.atan2(guest.x-n.x,guest.z-n.z))):Math.sin(this.time/6000+n.variant)*.2;
+   return true;
+  }
+  if(n.profile==='bartender'){
+   const phase=this.time%16000,previous=n.animation;
+   n.animation=phase<7000?'shake':phase<11500?'serve':'look';
+   n.rotation=-Math.PI/2;
+   if(n.animation==='serve'&&previous!=='serve'){n.bubble='Your drinks are ready. Enjoy!';n.bubbleUntil=this.time+3200;}
+   return true;
+  }
+  if(n.seat){
+   const phase=(this.time+(n.variant-18)*6500)%14000,previous=n.animation;
+   n.animation=phase<8500?'chat':'coffee';
+   n.rotation=Math.PI/2;
+   if(n.animation==='chat'&&previous!=='chat'){n.bubble=n.variant===18?'How was your day?':'Good! It is nice to catch up.';n.bubbleUntil=this.time+3000;}
+   return true;
+  }
+  if(n.profile==='lobby-security'){
+   const sequence=this.securitySequence;
+   const target=players.find(p=>p.floor==='G'&&!p.inElevator&&!p.seat&&Math.hypot(p.x-LOBBY_LAYOUT.securityCheck.x,p.z-LOBBY_LAYOUT.securityCheck.z)<1.05);
+   const beside={x:LOBBY_LAYOUT.securityCheck.x+.95,z:LOBBY_LAYOUT.securityCheck.z},around=LOBBY_LAYOUT.securityCheck.z+.9;
+   if(target&&sequence.stage==='idle'&&this.time>=sequence.nextCheck){
+    sequence.stage='approach';sequence.visitor=target.id;sequence.nextCheck=this.time+14000;
+    sequence.path=[{x:LOBBY_LAYOUT.security.x,z:around},{x:beside.x,z:around},beside];
+    n.bubble='Welcome! A quick security check.';n.bubbleUntil=this.time+3000;
+   }
+   const visitor=target?.id===sequence.visitor?target:undefined;
+   if((sequence.stage==='check'&&this.time>=(n.activityUntil||0))||((sequence.stage==='check'||sequence.stage==='approach')&&!visitor)){
+    if(sequence.stage==='check'){n.bubble='All clear. Welcome to Ooooffice!';n.bubbleUntil=this.time+3000;}
+    sequence.stage='return';sequence.path=[{x:n.x,z:around},{x:LOBBY_LAYOUT.security.x,z:around},LOBBY_LAYOUT.security];
+   }
+   if(sequence.path.length){
+    const q=sequence.path[0],distance=Math.hypot(q.x-n.x,q.z-n.z),step=Math.min(distance,dt*1.45);
+    if(distance>.001){n.rotation=Math.atan2(q.x-n.x,q.z-n.z);n.x+=(q.x-n.x)/distance*step;n.z+=(q.z-n.z)/distance*step;}
+    n.animation='walk';
+    if(distance<=step+.001)sequence.path.shift();
+    if(!sequence.path.length){
+     if(sequence.stage==='approach'){sequence.stage='check';n.activityAt=this.time;n.activityUntil=this.time+4500;}
+     else sequence.stage='idle';
+    }
+   }else{
+    n.animation=sequence.stage==='check'?'check':'look';
+    n.rotation=visitor&&sequence.stage==='check'?Math.atan2(visitor.x-n.x,visitor.z-n.z):-Math.PI/2;
+   }
+   return true;
+  }
+  return false;
+ }
  tick(dt:number,doors:Doors,players:Player[]){this.time+=dt*1000;let planningBudget=2;for(const n of this.states){let t=this.tasks.get(n.id);if(!t){t={path:[],wait:this.time+this.random()*10000,phrase:this.time+30000+this.random()*150000,blocked:0};this.tasks.set(n.id,t);t.schedule=this.time+120000+this.random()*180000;}
  if((n.profile==='guard'||n.profile==='custodian')&&this.time>=(t.schedule||Infinity)){const other=n.floor==='1'?'3':'1',landing=floorConfig(other).spawn;if(!players.some(p=>p.floor===n.floor&&Math.hypot(p.x-n.x,p.z-n.z)<14)&&!players.some(p=>p.floor===other&&Math.hypot(p.x-landing.x,p.z-landing.z)<14)){n.floor=other;Object.assign(n,landing,{animation:'idle',bubble:''});t.path=[];t.wait=this.time+2000;t.schedule=this.time+180000+this.random()*240000;}}
  if(!players.some(p=>p.floor===n.floor&&!p.inElevator))continue;
- if(n.profile==='receptionist'){n.animation='look';n.rotation=Math.sin(this.time/6000)*.25;continue;}
+ if(this.lobbyActivity(n,dt,players))continue;
  if(n.profile==='guard'&&n.bubbleUntil>this.time&&n.bubble){n.animation='shout';continue;}
  if(n.profile==='musician'&&n.activityUntil&&n.activityUntil>this.time){n.animation='play';continue;}
  if(n.profile==='musician'&&this.time>=t.phrase&&!t.path.length&&floorRoomAt(n,n.floor)!=='it-sleeping'){n.activityAt=this.time;n.activityUntil=this.time+10000+this.random()*30000;n.animation='play';t.phrase=n.activityUntil+45000+this.random()*90000;t.wait=n.activityUntil+2000;continue;}

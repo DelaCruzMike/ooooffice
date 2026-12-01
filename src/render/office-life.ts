@@ -1,3 +1,4 @@
+import {decorateLobby} from './lobby-art';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {floorConfig,floorRooms,floorFurniture,type FloorId} from '../../shared/building';
 import type {OfficeArt} from './art';
@@ -11,11 +12,7 @@ for(const [index,r] of floorRooms(floor).entries()){if(!r.enclosed)continue;
  a.cyl('wall clock',r.x+r.w/2-1.3,2.45,rear,.48,.05,'#ece8d9').rotation.x=Math.PI/2;a.text('10 : 10',r.x+r.w/2-1.3,2.45,rear+(r.side==='north'?-.05:.05),.4,.14,'#425951','',r.side==='north'?0:Math.PI);
  if(r.seats){a.box('framed department art',r.x+2,2.1,rear,1.5,1.1,.06,index%2?'#8ea8aa':'#ac9878');a.text(r.id.includes('manager')?'LEAD WITH CARE':r.id.includes('krams')?'EA · KRAMS':r.id.includes('augustine')?'EA · AUGUSTINE':'GOOD WORK, TOGETHER',r.x+2,2.1,rear+(r.side==='north'?-.05:.05),1.3,.6,'#fff5df','',r.side==='north'?0:Math.PI);}
  }
- if(floor==='G'){const h=7;for(const x of[-19,19])for(const z of[-8,1,13])a.plant(x,z,1.7);for(const x of[-15,15]){a.cyl('floor lamp',x,1.3,1,.05,2.6,'#6a7262');a.cyl('lamp shade',x,2.5,1,.7,.5,'#e4d8ad',undefined,.4);a.cyl('lamp foot',x,.05,1,.5,.1,'#6a7262');}a.text('DEPARTMENT DIRECTORY\nG Lobby · 1 IT · 2 Admin / HR\n3 Social Media · 4 Sales',10,2.5,-8.8,3.4,.8,'#e6eadb','#405952',Math.PI);a.box('reception slatted wall',10,2.8,-9.1,10,5.6,.2,'#a98b64');for(let i=0;i<30;i++)a.box('oak slat',5.2+i*.33,2.8,-8.95,.12,5.6,.12,'#927450');a.text('ooooffice',10,4.3,-8.8,6,1,'#faf1d6','',Math.PI);
- for(const x of[10,12,14,16,18]){a.cyl('bar stool seat',x,.8,-11.3,.65,.15,'#819386');a.cyl('bar stool stem',x,.4,-11.3,.09,.8,'#526b68');}
- a.cyl('umbrella stand',19,.45,-3,.55,.9,'#728681');for(let i=0;i<3;i++)a.cyl('umbrella',19+(i-1)*.12,.85,-3,.06,1.1,'#344f5b');for(const x of[-19,19])a.cyl('lobby bin',x,.45,14,.65,.9,'#6b8278');
- for(const x of[-7,0,7]){a.cyl('pendant cable',x,h-1.3,2,.025,2,'#6b7165');a.sphere('pendant globe',x,h-2.3,2,.7,'#f3dfb0');}
- }
+ if(floor==='G')decorateLobby(a);
 }
 export function cityBackdrop(a:OfficeArt,floor:FloorId){const b=floorConfig(floor).bounds,ground=floor==='G'?-.2:-22;
  a.box('city ground',b.x,ground- .3,90,220,.5,170,'#99a69a');a.box('corporate road',b.x,ground,48,190,.08,13,'#647475');a.box('sidewalk',b.x,ground+.1,38,190,.2,6,'#bec4b8');for(let i=0;i<20;i++)a.box('road lane marking',-75+i*9,ground+.06,48,4,.015,.16,'#e4dec2');

@@ -1,0 +1,24 @@
+
+> ooooffice@0.4.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.5 building for production...
+transforming...
+✓ 2135 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                              0.76 kB │ gzip:     0.42 kB
+dist/assets/index-Cp7Im8EY.css              44.94 kB │ gzip:    10.61 kB
+dist/assets/SportsPanel-DRJdQc3v.js         12.24 kB │ gzip:     5.00 kB
+dist/assets/building-art-DGtdAClD.js        15.70 kB │ gzip:     6.99 kB
+dist/assets/office-accounts-DB5FzYjx.js    225.39 kB │ gzip:    59.16 kB
+dist/assets/office-audio-DCOkPdaM.js       599.07 kB │ gzip:   157.23 kB
+dist/assets/index-BtZyg0eT.js              602.56 kB │ gzip:   194.14 kB
+dist/assets/office-3d-DXhobPP9.js        1,559.93 kB │ gzip:   366.65 kB
+dist/assets/sports-physics-CFeSD5uH.js   7,745.34 kB │ gzip: 2,929.48 kB
+
+(!) Some chunks are larger than 1800 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.68s

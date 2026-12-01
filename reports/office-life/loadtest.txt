@@ -1,0 +1,33 @@
+
+> ooooffice@0.4.0 loadtest:building
+> node --import tsx scripts/building-loadtest.ts
+
+{
+  "kind": "building-local-50-client",
+  "seconds": 60,
+  "passed": true,
+  "cloudServicesDisabled": true,
+  "checks": [
+    "Five passengers admitted atomically; sixth rejected; conflicting floor calls queued.",
+    "All 50 clients retained floor/cabin scoped snapshots with NPCs active."
+  ],
+  "metrics": {
+    "ticks": 1201,
+    "totalMs": 1827.2131229999945,
+    "maxMs": 32.7646670000031,
+    "patchBytes": 33640049,
+    "memory": {
+      "rss": 186892288,
+      "heapTotal": 170491904,
+      "heapUsed": 38045784,
+      "external": 8390786,
+      "arrayBuffers": 4324104
+    },
+    "players": 50,
+    "meanTickMs": 1.5214097610324684,
+    "bytesPerClientSecond": 11213.349666666667
+  },
+  "doorCycles": 5,
+  "arrivedTogether": true,
+  "disconnects": 0
+}

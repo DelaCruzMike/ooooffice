@@ -1,3 +1,4 @@
+import {lobbyFurniture} from './lobby-art';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
@@ -28,12 +29,11 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  }
 
  for(let x=b.x-b.w/2+4;x<b.x+b.w/2;x+=8)for(let z=b.z-b.d/2+4;z<b.z+b.d/2;z+=8){if(floor==='1'&&x>35&&z>-8&&z<10)continue;a.box('ceiling light',x,height-.25,z,2.3,.06,.4,'#f8f2d8');}
- if(floor==='G'){a.text('ooooffice\nA LITTLE CLOSER',8,2.2,-8.8,5,1,'#53654f','',Math.PI);a.text('WELCOME\nReception',8,1.2,-3.95,3,.6,'#fff9e7','',Math.PI);for(const x of[6,10])a.chair(x,-6,Math.PI);a.box('inactive lift',-7,1.4,-9,2.2,2.8,.2,'#a0aaa5');a.text('SERVICE\nNot in use',-7,2,-8.86,1.8,.5,'#edf0e6','',Math.PI);}
  if(!f.prepared)a.text(`${f.name}\nFloor under preparation`,0,1.8,1,8,1.1,'#405950','',Math.PI);
  a.batch();for(const r of floorRooms(floor).filter(r=>r.enclosed)){const e=entrance(r),door=new TransformNode(`door-${r.id}`,a.scene);door.position.set(e.x,0,e.z);if(r.side==='east'||r.side==='west')door.rotation.y=Math.PI/2;door.metadata={closedRotation:door.rotation.y};a.box('door panel',0,1.35,0,2,2.7,.12,'#7a8e8b',door);a.box('glass inset',0,1.68,.07,1.6,1.5,.025,'#bfd5cf',door,.55);a.doors.set(r.id,door);}
  elevatorLanding(a,floor);
 }
-function special(a:OfficeArt,f:Furniture){const{x,z}=f;
+function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,z}=f;
 
  if(f.kind==='hyeriStandee'){const mesh=MeshBuilder.CreatePlane('Hyeri life-size cutout',{width:1.1,height:1.85},a.scene);mesh.position.set(x,.96,z);mesh.rotation.y=-Math.PI/4;const mat=new StandardMaterial('Hyeri printed standee',a.scene);const tex=new Texture(`${import.meta.env.BASE_URL}assets/hyeri-standee.png`,a.scene);tex.hasAlpha=true;mat.diffuseTexture=tex;mat.useAlphaFromDiffuseTexture=true;mat.backFaceCulling=false;mesh.material=mat;mesh.onDisposeObservable.add(()=>{tex.dispose();mat.dispose();});a.box('standee foot',x,.04,z,.7,.08,.45,'#424c4b');return;}
  if(f.kind==='lockerBench'){for(const dz of[-.85,.85])a.box('bench steel leg',x,.23,z+dz,.8,.46,.08,'#384d50');for(let i=0;i<5;i++)a.box('oak bench slat',x-.4+i*.2,.48,z,.16,.08,2.5,'#b69b72');return;}
@@ -48,7 +48,6 @@ function special(a:OfficeArt,f:Furniture){const{x,z}=f;
  // Electric guitar on a stand, neck, frets, pickups and amplifier.
  a.sphere('guitar lower body',x+1.25,.55,z,.5,'#9d5554');a.sphere('guitar upper body',x+1.25,.75,z,.36,'#9d5554');a.box('guitar neck',x+1.25,1.15,z,.1,.75,.07,'#b7a381');a.box('guitar headstock',x+1.25,1.6,z,.16,.22,.08,'#ad9472');for(let i=0;i<8;i++)a.box('guitar fret',x+1.25,.85+i*.09,z+.045,.105,.015,.015,'#d6d8ce');a.box('guitar pickup',x+1.25,.65,z+.22,.15,.18,.04,'#293c42');a.box('guitar stand',x+1.25,.05,z,.6,.1,.5,'#34464c');a.box('guitar amplifier',x+1.2,.3,z-1.25,.7,.6,.45,'#273b40');a.box('amp grille',x+1.2,.3,z-1,.6,.4,.02,'#6d7c78');
  a.text('AFTER HOURS / SOUND LAB',x,2.3,z+1.8,3,.35,'#e8e2cc','#405458',Math.PI);for(let i=0;i<4;i++)a.box('acoustic panel',x-1.65,1.65,z-1.3+i*.8,.08,.9,.55,i%2?'#657680':'#7e8b83');return;}
- if(f.id==='lobby-aquarium'){const before=new Set(a.scene.meshes),nodes=new Set(a.scene.transformNodes);a.aquarium({...f,w:8,d:2});const root=new TransformNode('statement aquarium',a.scene);for(const node of [...a.scene.meshes,...a.scene.transformNodes])if(node!==root&&!before.has(node as Mesh)&&!nodes.has(node as TransformNode)&&!node.parent){node.parent=root;}root.scaling.y=1.8;return;}
  if(f.kind==='ashtrayBin'){a.cyl('steel ashtray bin',x,.5,z,.6,1,'#657777');a.cyl('steel rim',x,1.02,z,.65,.08,'#bdc7c2');a.cyl('ash grate',x,1.065,z,.52,.015,'#34474b');a.box('bin opening',x,.65,z+.3,.38,.24,.03,'#24383b');return;}
  if(f.kind==='cctvWall'){for(let row=0;row<3;row++)for(let col=0;col<4;col++){const sx=x+(col-1.5)*2.65,sy=.65+row*.85;a.box('CCTV display frame',sx,sy,z,2.5,.78,.09,'#293d45');a.box('CCTV floor schematic',sx,sy,z+.055,2.35,.65,.02,'#5b7d80');for(let i=0;i<4;i++)a.box('CCTV schematic room',sx-.8+i*.5,sy,z+.07,.38,.3,.01,i%2?'#9cb5ac':'#c4c4a5');a.text(`CAM ${row*4+col+1} · PREVIEW`,sx,sy-.23,z+.085,2,.15,'#f0ecd7','',Math.PI);}return;}
  if(f.kind==='lamp'){a.cyl('bed lamp',x,.65,z,.035,1.3,'#697c76');a.cyl('warm lampshade',x,1.3,z,.35,.3,'#e3d6ad');return;}

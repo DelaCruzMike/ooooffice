@@ -1,0 +1,33 @@
+[
+  {
+    "url": "https://ooooffice-server.onrender.com/health",
+    "status": 200,
+    "health": {
+      "ok": true,
+      "protocol": 6,
+      "accounts": true,
+      "voice": true,
+      "voiceReady": true,
+      "loadTesting": false
+    }
+  },
+  {
+    "url": "https://delacruzmike.github.io/ooooffice/",
+    "status": 200,
+    "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, viewport-fit=cover\"/><meta name=\"theme-color\" content=\"#f7f5ef\"/><meta name=\"description\" content=\"Ooooffice \u2014 a little closer, wherever you work. Your team's shared virtual office.\"/><title>Ooooffice \u00b7 A little closer</title>  <script type=\"module\" crossorigin src=\"/ooooffice/assets/index-JvnicgTq.js\"></script>\n  <link rel=\"modulepreload\" crossorigin href=\"/ooooffice/assets/office-3d-BXS88_rq.js\">\n  <link rel=\"modulepreload\" crossorigin href=\"/ooooffice/assets/office-accounts-DB5FzYjx.js\">\n  <link rel=\"stylesheet\" crossorigin href=\"/ooooffice/assets/index-Cp7Im8EY.css\">\n</head><body><div id=\"root\"></div></body></html>\n"
+  },
+  {
+    "url": "https://api.github.com/repos/DelaCruzMike/ooooffice/actions/workflows/pages.yml/runs?per_page=1",
+    "status": 200,
+    "runs": [
+      {
+        "id": 42419055883,
+        "head_sha": "6466c1b92044e8a850a7aa57bd15fa542d4ed443",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/DelaCruzMike/ooooffice/actions/runs/42419055883",
+        "updated_at": "2026-11-07T22:10:18Z"
+      }
+    ]
+  }
+]
