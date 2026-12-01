@@ -321,3 +321,16 @@ Local server session19051. Preserve unrelated untracked files, including earlier
 Latest lobby report: `reports/lobby-compact-2026-11-26/REPORT.md`. Supersedes the seven-group lobby above. Lobby is now 32×30, center island removed, eight side groups, 52 seats (two reserved by bar guests). Bar stools moved up to counter; bartender shakes/serves, two women socialize at bar, four visitors roam, three receptionists answer typed/suggested building questions. Physical directory removed, oversized brand wall added. Corner coffee and entrance metal detector/bag scanner added; guard approaches, performs brief pat-down/check, and returns on a clear route. Prior sprint/bins/room-template changes preserved.
 
 114 tests pass; typecheck/build pass. Browser walkthrough verified the central route, reception, IT/HR Q&A, bartender/guests, security check, coffee, and map. Local preview remains http://127.0.0.1:5177/?preview-floor=G . No new commit/push/deployment. Protocol remains 8 locally, live 7. User should review before this update is deployed. Temporary desktop browser viewport reset; preview tab kept open.
+
+## Released — December 1, 2026, 13:48 Manila (moved to Claude Code)
+
+The ChatGPT/Codex workspace was deactivated; work continues in Claude Code. See `CLAUDE.md` for the working rules. Codex transcripts remain on the user's Mac under `~/.codex/sessions`.
+
+- The November 26 hotel lobby + compact lobby revision (protocol 8) were backed up to branch `lobby-revision-2026-11-26`, then released on user approval.
+- `main`: `339d62b` (code), followed by docs-only commits (`CLAUDE.md`, this note).
+- Render: auto-deploy did not fire (it never has; all deploys are API/manual). Deploy `dep-dc75tubrjlhs738vu250` for `339d62b` triggered through the Render connector and reached `live` in about a minute. Health: `ok=true, protocol=8, accounts=true, voiceReady=true`.
+- GitHub Pages: first run `46579237817` timed out waiting for protocol 8 (expected, nothing published). Run `46585492747` published successfully after the backend was live.
+- Live check: public lobby preview rendered the compact lobby (chandelier, logo wall, three receptionists, clear walkway, security arch) with no console errors. Screenshot: `reports/lobby-compact-2026-11-26/live-release-2026-12-01.jpg`.
+- Validation before release: 114 tests, typecheck and `/ooooffice/` production build passed. No database migration.
+- Rollback: frontend and backend together to `732c2b8` / protocol 7.
+- Still outstanding: real multi-person voice/privacy acceptance, long-session resource measurements, full room-by-room walkthrough.
