@@ -41,7 +41,7 @@ jobs:
             } catch {}
             await new Promise(resolve => setTimeout(resolve, 5000));
           }
-          throw new Error('Protocol-7 backend is not ready; frontend publication stopped.');
+          throw new Error('Protocol-8 backend is not ready; frontend publication stopped.');
           NODE
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
