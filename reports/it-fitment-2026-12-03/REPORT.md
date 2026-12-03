@@ -43,6 +43,7 @@ Limitation: on Social Media (floor 3) the corridor at the lift is 4 m wide, narr
 - 121/121 automated tests pass (114 previous, updated where they pinned old geometry, plus 7 new): fitted sizes, no overlapping areas, rows with no gaps, a flood fill proving every standable spot is reachable from the elevator (no sealed pockets), no doubled walls, the elevator standard on floors 1/2/4, two NPCs dropped on one spot separating, and a 2-minute run where no two NPCs on a floor come within 0.5 m.
 - The flood-fill test caught and fixed two real dead pockets (between the lockers and the lift, and a storage corner).
 - Typecheck and the `/ooooffice/` production build pass; existing large-bundle warning remains.
+- Isolated 50-client, 60-second building load test (`npm run loadtest:building`, cloud services disabled): passed, 0 disconnects, five-person lift admission with the sixth rejected, synchronized arrival, mean server tick 2.2 ms (max 50.6 ms), about 13.3 KB per client per second, 44 MB heap used.
 - Browser walkthrough (local dev): lift hall and elevator, floor plan, manager, engineering, sleeping, storage, veranda, lead. Screenshots in this folder.
 
 ## Release notes
