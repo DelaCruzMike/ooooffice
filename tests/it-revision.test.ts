@@ -41,7 +41,14 @@ test('IT Commons: U-shaped sofas toward the TV, two pool tables, Connect Four be
  const mine=NEW_FURNITURE.filter(f=>f.room==='it-common'),tv=mine.find(f=>f.kind==='tv')!,table=mine.find(f=>f.kind==='table')!,sofas=mine.filter(f=>f.kind==='sofa');
  const back=sofas.find(f=>f.w>f.d)!;assert.ok(back.z>table.z&&table.z>tv.z,'TV, table, then the back sofa');for(const side of sofas.filter(f=>f.d>f.w))assert.ok(Math.abs(side.x-table.x)<4.5&&side.z<back.z);
  // Like a pool hall: both tables run the same way, long sides facing each other across a walkway.
- const pools=mine.filter(f=>f.kind==='billiards').sort((a,b)=>a.x-b.x);assert.equal(pools.length,2);assert.equal(pools[0].z,pools[1].z,'tables level with each other');assert.ok(pools.every(p=>p.d>p.w),'long sides face each other');
+ // Zone plan: TV corner north-west, chess and Connect Four north-east, pool tables in the middle,
+ // bowling along the south, darts in the south-west (north is -z).
+ const c=room('it-common'),zone=(f:{x:number;z:number},west:boolean|null,north:boolean|null)=>(west===null||(f.x<c.x)===west)&&(north===null||(f.z<c.z)===north);
+ assert.ok(zone(tv,true,true)&&sofas.every(s=>zone(s,true,true)),'TV and sofas in the north-west');
+ for(const kind of ['chess','connect4'])assert.ok(zone(mine.find(f=>f.kind===kind)!,false,true),`${kind} in the north-east`);
+ const lane=mine.find(f=>f.kind==='bowling')!;assert.ok(lane.w>lane.d&&lane.z>c.z+c.d/4,'bowling runs east-west along the south');
+ const board=mine.find(f=>f.kind==='dartboard')!;assert.ok(zone(board,true,false)&&board.x<c.x-c.w/4,'darts in the south-west');
+ const pools=mine.filter(f=>f.kind==='billiards').sort((a,b)=>a.x-b.x);assert.equal(pools.length,2);assert.equal(pools[0].z,pools[1].z,'tables level with each other');assert.ok(pools.every(p=>p.d>p.w),'long sides face each other');assert.ok(pools[0].x<c.x&&pools[1].x>c.x&&Math.abs(pools[0].z-c.z)<3,'pool tables mid-west and mid-east');
  const walkway=pools[1].x-pools[0].x-pools[0].w;assert.ok(walkway>=1.5&&walkway<=2.5,`walkway between tables ${walkway}`);
  for(const p of pools)for(const s of sofas)assert.ok(Math.abs(p.x-s.x)>=(p.w+s.w)/2||Math.abs(p.z-s.z)>=(p.d+s.d)/2,'pool tables clear of the sofas');assert.ok(pools.every(p=>p.x-p.w/2>tv.x+tv.w/2-.01),'pool tables do not block the TV');
  const playable=ACTIVITIES.find(a=>a.id==='it-pool-commons')!;assert.ok(pools.some(p=>p.x===playable.board.x&&p.z===playable.board.z),'the playable table is one of the two');assert.ok(floorCanStand(playable.position,'1'));
