@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {IT_ROOMS,NEW_FURNITURE,floorCanStand,floorConfig,floorRoomAt,floorWalls,liftFacing,type FloorId} from '../shared/building';
-import {newDoors,type Furniture} from '../shared/world';
+import {IT_ROOMS,NEW_FURNITURE,NEW_SEATS,floorCanStand,floorConfig,floorRoomAt,floorWalls,liftFacing,type FloorId} from '../shared/building';
+import {ACTIVITIES,newDoors,type Furniture} from '../shared/world';
 
 const room=(id:string)=>IT_ROOMS.find(r=>r.id===id)!;
 /** Convert a point in the lift's own frame (+z out of the doors, +x to the car's right) to floor coordinates. */
@@ -14,15 +14,31 @@ test('nobody can stand inside the elevator surround on any floor; the doorway st
  }
 });
 
-test('the Commons sits behind glass with a walkway at least three people wide to every office',()=>{
+test('the Commons is open again, with a walkway at least three people wide to every office',()=>{
  const c=room('it-common'),gap=(a:number,b:number)=>Math.abs(a-b);
- assert.equal(c.enclosed,false);assert.ok(c.walled);assert.equal(newDoors()['it-common'],undefined);
+ assert.equal(c.enclosed,false);assert.ok(!c.walled);assert.equal(newDoors()['it-common'],undefined);
  for(const id of ['it-manager','it-lead'])assert.ok(gap(c.x-c.w/2,room(id).x+room(id).w/2)>=2.4,id);
  for(const id of ['it-krams','it-augustine'])assert.ok(gap(room(id).x-room(id).w/2,c.x+c.w/2)>=2.4,id);
- // Walls stand on all four sides, and every opening can be walked through.
- const walls=floorWalls('1');for(const [x,z] of [[c.x-6,c.z-c.d/2],[c.x-6,c.z+c.d/2],[c.x-c.w/2,c.z+3],[c.x+c.w/2,c.z-3]])assert.ok(walls.some(w=>Math.abs(w.x-x)<=w.w/2+.01&&Math.abs(w.z-z)<=w.d/2+.01),`wall at ${x},${z}`);
- for(const o of c.openings!){const horizontal=o.side==='north'||o.side==='south',edge=o.side==='north'?c.z-c.d/2:o.side==='south'?c.z+c.d/2:o.side==='west'?c.x-c.w/2:c.x+c.w/2,inward=o.side==='north'||o.side==='west'?1:-1;
-  for(const step of[-.6,0,.6]){const p=horizontal?{x:c.x+o.offset,z:edge+step*inward}:{x:edge+step*inward,z:c.z+o.offset};assert.ok(floorCanStand(p,'1'),`${o.side} opening ${step}`);}}
+ // No walls anywhere along the Commons edges: you can step straight in from the walkways and corridors.
+ for(let t=-.45;t<=.45;t+=.15){for(const p of [{x:c.x+t*c.w,z:c.z-c.d/2},{x:c.x+t*c.w,z:c.z+c.d/2},{x:c.x-c.w/2,z:c.z+t*c.d},{x:c.x+c.w/2,z:c.z+t*c.d}])
+  assert.ok(!floorWalls('1').some(w=>Math.abs(w.x-p.x)<=w.w/2&&Math.abs(w.z-p.z)<=w.d/2),`wall at ${p.x},${p.z}`);}
+});
+
+test('the manager and lead engineer face their doors; visitors enter behind the EA guest chairs',()=>{
+ for(const id of ['it-manager','it-lead']){const r=room(id),seat=NEW_SEATS.find(s=>s.room===id&&s.kind==='desk')!,door={x:r.x+r.w/2,z:r.z+(r.doorOffset??0)};
+  const toward=Math.atan2(door.x-seat.x,door.z-seat.z);assert.ok(Math.abs(Math.atan2(Math.sin(seat.rotation-toward),Math.cos(seat.rotation-toward)))<.05,`${id} faces the door`);}
+ for(const id of ['it-krams','it-augustine']){const r=room(id),door={x:r.x-r.w/2,z:r.z+(r.doorOffset??0)},seat=NEW_SEATS.find(s=>s.room===id&&s.kind==='desk')!,guests=NEW_SEATS.filter(s=>s.room===id&&s.id.includes('guest'));
+  for(const g of guests)assert.ok(Math.hypot(g.x-door.x,g.z-door.z)<Math.hypot(seat.x-door.x,seat.z-door.z),`${id}: guests sit between the door and the desk`);
+  assert.ok(Math.abs(seat.z-door.z)>2,`${id}: the door is not beside the desk`);}
+ const lab=NEW_FURNITURE.find(f=>f.kind==='bandCorner')!;for(const s of NEW_SEATS.filter(s=>s.room==='it-lead'))assert.ok(Math.max(Math.abs(s.x-lab.x)-lab.w/2,Math.abs(s.z-lab.z)-lab.d/2)>=2,`${s.id} has room around the sound lab`);
+});
+
+test('IT Commons: U-shaped sofas toward the TV, two pool tables, Connect Four beside chess',()=>{
+ const mine=NEW_FURNITURE.filter(f=>f.room==='it-common'),tv=mine.find(f=>f.kind==='tv')!,table=mine.find(f=>f.kind==='table')!,sofas=mine.filter(f=>f.kind==='sofa');
+ const back=sofas.find(f=>f.w>f.d)!;assert.ok(back.z>table.z&&table.z>tv.z,'TV, table, then the back sofa');for(const side of sofas.filter(f=>f.d>f.w))assert.ok(Math.abs(side.x-table.x)<4.5&&side.z<back.z);
+ assert.equal(mine.filter(f=>f.kind==='billiards').length,2);
+ const chess=mine.find(f=>f.kind==='chess')!,c4=mine.find(f=>f.kind==='connect4')!;assert.ok(Math.hypot(chess.x-c4.x,chess.z-c4.z)<4&&Math.abs(chess.z-c4.z)<.01);
+ const game=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!;assert.deepEqual(game.board,{x:c4.x,z:c4.z});assert.ok(floorCanStand(game.position,'1'));
 });
 
 test('the veranda is an open-air pass-through between the north and south corridors',()=>{

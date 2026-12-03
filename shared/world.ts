@@ -1,6 +1,6 @@
 import {applyDepartmentDefaults} from './department-interiors.js';
 import {floorStep,floorBeds,floorGroundHeight,allRooms,type FloorId} from './building.js';
-import {IT_ROOMS} from './it-plan.js';
+import {IT_ROOMS,IT_COMMONS} from './it-plan.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
@@ -52,7 +52,7 @@ export function doorRect(room:string):Rect{const r=allRooms().find(r=>r.id===roo
 export function doorBlocks(from:Vec,to:Vec,doors:Doors){return Object.entries(doors).some(([id,d])=>d.closed&&roomAt(from)!==id&&roomAt(to)===id);}
 export type Seat = Vec & { id:string; room:string; kind:'desk'|'shared'|'meeting'; rotation:number; y:number };
 export type Bed = Vec & { id:string;room:string;exit:Vec;y:number;rotation:number };
-export type Furniture = Rect & { id:string;kind:string;room:string;rotation?:number;h?:number;monitors?:number;headset?:boolean;count?:number;solid?:boolean };
+export type Furniture = Rect & { id:string;kind:string;room:string;rotation?:number;h?:number;monitors?:number;headset?:boolean;count?:number;solid?:boolean;flip?:boolean };
 export const SEATS:Seat[] = [], BEDS:Bed[] = [], FURNITURE:Furniture[] = [];
 let nextId=0;
 function prop(kind:string,room:string,x:number,z:number,w:number,d:number,extra:Partial<Furniture>={}) { const p: Furniture = {id:`${kind}-${nextId++}`,kind,room,x,z,w,d,...extra};FURNITURE.push(p);return p; }
@@ -94,7 +94,9 @@ export const ACTIVITIES:Activity[]=[
  {id:'connect4-commons',kind:'connect4',room:'lounge',position:{x:-8.4,z:6.3},board:{x:-8.4,z:5},rotation:0},
 ];
 // IT Commons copies the Social Media games, shifted by the offset between the two Commons rooms.
-{const lounge=ROOMS.find(r=>r.id==='lounge')!,it=IT_ROOMS.find(r=>r.id==='it-common')!,dx=it.x-lounge.x,dz=it.z-lounge.z;for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+dx,z:a.position.z+dz},board:{x:a.board.x+dx,z:a.board.z+dz}});}
+{const lounge=ROOMS.find(r=>r.id==='lounge')!,it=IT_ROOMS.find(r=>r.id==='it-common')!,dx=it.x-lounge.x,dz=it.z-lounge.z;for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+dx,z:a.position.z+dz},board:{x:a.board.x+dx,z:a.board.z+dz}});
+ // Connect Four sits beside the chess table on the IT floor.
+ const c4=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!,b={x:it.x+IT_COMMONS.connect4.x,z:it.z+IT_COMMONS.connect4.z};Object.assign(c4,{board:b,position:{x:b.x,z:b.z+1.3}});}
 for(const a of ACTIVITIES.filter(a=>a.kind==='darts'&&a.room==='lounge'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
 for(const [x,z] of [[25,-3],[32,-3],[25,6],[32,6]]){prop('outdoorTable','smoking',x,z,1.2,1.2,{h:.75});seat(`terrace-${x}-${z}-1`,'smoking',x-1.2,z,Math.PI/2);seat(`terrace-${x}-${z}-2`,'smoking',x+1.2,z,-Math.PI/2);}
 prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});

@@ -72,3 +72,20 @@ Checklist of every item requested, with where to look:
 Also tidied for consistency (not requested): the Manager's and Lead's cabinets now stand flush against the wall facing the room; the rounded meeting-table shape is the shared table, so the Social Media meeting table gets the same smooth ends.
 
 Validation: 126/126 tests (5 new: elevator surround on every floor, Commons walkways/glass/openings, veranda pass-through, cabinets and printers flush and facing the room, bulletin and projection screen), typecheck and `/ooooffice/` build pass; browser checks of the sign, Engineering board, Commons walkway, meeting room and veranda pathway. Isolated 50-client, 60-second load test passed again: 0 disconnects, mean server tick 2.7 ms (max 52 ms).
+
+## Revision 3 — December 3 evening (local, not deployed)
+
+- [x] **Commons open again**: glass walls removed; the Commons stays where it is with the 3 m walkways either side. The TV now stands on its own stand.
+- [x] **EA — Augustine flipped**: mirror image of Krams. Bookshelf moved to the opposite wall and the desk faces the other way, so you walk in behind the guest chairs instead of beside the desk; the cabinet sits in the far corner facing the room.
+- [x] **Department Manager turned to face the door**: desk on the door's axis, the manager's chair behind it, the bookshelf on the wall behind, guest chairs between desk and door. (`rev3-manager.jpg`)
+- [x] **Manager's aquarium** in the corner right beside the bookshelf, with the cat food and water bowls in front of it.
+- [x] **Manager: cabinet and litter box swapped**: the cabinet is in the far corner facing the room; the litter box joins the cats' corner (tower, bed, litter) along the back wall.
+- [x] **Manager: Hyeri standee in a corner**; bin beside the desk; planter by the door.
+- [x] **Lead Engineer turned to face the door** the same way; bookshelf behind; "GOOD WORK, TOGETHER" board removed.
+- [x] **Sound lab** in the corner beside the door, at least 2 m from every chair. (`rev3-lead-sound-lab.jpg`)
+- [x] **Commons sofas in a U** open toward the TV and PS5; the screen-facing sofa now sits behind the coffee table. (`rev3-commons-u-sofa.jpg`)
+- [x] **"LANE 01" label removed** from the IT bowling lane.
+- [x] **Second pool table** to the right of the first. It is furniture only for now; it becomes playable when the Commons games are reworked next.
+- [x] **Connect Four beside the chess table**, with its game position moved with it.
+
+Validation: 128/128 tests (new: Commons open with walkways, managers/leads facing their doors, EA entry behind the guest chairs, sound-lab clearance, U sofas, two pool tables, Connect Four beside chess), typecheck, `/ooooffice/` build, and the 50-client load test (0 disconnects, mean tick 2.8 ms).

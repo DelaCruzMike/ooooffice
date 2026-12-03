@@ -16,8 +16,8 @@ export const IT_ROOMS:OfficeRoom[]=[
  span('it-employees','IT Employees Room',1,18,12,22,'north',{seats:14}),
  span('it-krams','EA — Krams',21,29,-9,0,'west',{seats:1,doorOffset:2.5}),
  span('it-augustine','EA — Augustine',21,29,0,9,'west',{seats:1,doorOffset:-1.5}),
- // Public lounge inside glass walls, with an opening on every side and a walkway between it and the offices.
- span('it-common','The Commons',-12,18,-9,9,'north',{enclosed:false,walled:true,color:'#b6a07c',openings:[{side:'north',offset:2,width:2.4},{side:'south',offset:2,width:2.4},{side:'west',offset:-5.5,width:2.4},{side:'east',offset:3,width:2.4}]}),
+ // Open public lounge, with a 3 m walkway between it and the offices on either side.
+ span('it-common','The Commons',-12,18,-9,9,'north',{enclosed:false,color:'#b6a07c'}),
  span('it-pantry','Pantry',-31,-17,-28,-12,'south',{color:'#c9c9b9'}),
  span('it-sleeping','Sleeping Quarters',-31,-19,12,29,'north'),
  // Open-air balcony: a pathway at each end joins the north and south corridors.
@@ -33,3 +33,5 @@ for(const r of IT_ROOMS){r.roomType=r.id==='it-veranda'?'veranda':r.id==='it-pan
 export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const IT_CORRIDORS:Rect[]=[{x:2,z:-10.5,w:66,d:3},{x:2,z:10.5,w:66,d:3}];
 export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];
+/** IT Commons pieces placed differently from the shared Commons standard (relative to the room centre). */
+export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-4.6,z:4.5},secondPoolTable:{x:5.5,z:-4.6}};
