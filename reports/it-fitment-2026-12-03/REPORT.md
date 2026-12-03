@@ -99,3 +99,10 @@ Validation: 128/128 tests (new: Commons open with walkways, managers/leads facin
 - [x] **Veranda as a balcony**: no walls, open to both corridors, with a waist-high glass guardrail and handrail along the building edge only. (`rev4-veranda-balcony.jpg`)
 
 Validation: 128/128 tests (updated: centred desks and bookshelves, lead bin in the corner, Connect Four left of chess, pool tables side by side and clear of sofas and TV, open balcony with guardrail), typecheck, `/ooooffice/` build, 50-client load test (0 disconnects, mean tick 1.8 ms).
+
+## Revision 5 — final layout pass (local, not deployed)
+
+- [x] **Pool tables** turned to run the same way as in a pool hall: long sides facing each other across a 1.85 m walkway, level with each other; the new table on the left, the playable one on the right with its game position at its foot. (`rev5-pool-tables.jpg`)
+- [x] **Connect Four** in the chess table's row and turned the same way (players sit east and west of both), right beside the chess table instead of behind it. Its game position moved with it. (`rev5-chess-connect4.jpg`)
+
+Validation: 128/128 tests, typecheck, `/ooooffice/` build and the 50-client load test pass.

@@ -96,8 +96,8 @@ export const ACTIVITIES:Activity[]=[
 // IT Commons copies the Social Media games, shifted by the offset between the two Commons rooms.
 {const lounge=ROOMS.find(r=>r.id==='lounge')!,it=IT_ROOMS.find(r=>r.id==='it-common')!,dx=it.x-lounge.x,dz=it.z-lounge.z;for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+dx,z:a.position.z+dz},board:{x:a.board.x+dx,z:a.board.z+dz}});
  // Connect Four sits beside the chess table, and the playable pool table moves to make room for a second one.
- const c4=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!,b={x:it.x+IT_COMMONS.connect4.x,z:it.z+IT_COMMONS.connect4.z};Object.assign(c4,{board:b,position:{x:b.x,z:b.z+1.3}});
- const pool=ACTIVITIES.find(a=>a.id==='it-pool-commons')!,t={x:it.x+IT_COMMONS.poolTable.x,z:it.z+IT_COMMONS.poolTable.z};Object.assign(pool,{board:t,position:{x:t.x,z:t.z+2.05}});}
+ const c4=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!,b={x:it.x+IT_COMMONS.connect4.x,z:it.z+IT_COMMONS.connect4.z};Object.assign(c4,{board:b,position:{x:b.x-1.3,z:b.z}});
+ const pool=ACTIVITIES.find(a=>a.id==='it-pool-commons')!,t={x:it.x+IT_COMMONS.poolTable.x,z:it.z+IT_COMMONS.poolTable.z};Object.assign(pool,{board:t,position:{x:t.x,z:t.z+2.7}});}
 for(const a of ACTIVITIES.filter(a=>a.kind==='darts'&&a.room==='lounge'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
 for(const [x,z] of [[25,-3],[32,-3],[25,6],[32,6]]){prop('outdoorTable','smoking',x,z,1.2,1.2,{h:.75});seat(`terrace-${x}-${z}-1`,'smoking',x-1.2,z,Math.PI/2);seat(`terrace-${x}-${z}-2`,'smoking',x+1.2,z,-Math.PI/2);}
 prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});

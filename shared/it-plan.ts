@@ -34,4 +34,6 @@ export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const IT_CORRIDORS:Rect[]=[{x:2,z:-10.5,w:66,d:3},{x:2,z:10.5,w:66,d:3}];
 export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];
 /** IT Commons pieces placed differently from the shared Commons standard (relative to the room centre). */
-export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-11.4,z:4.5},poolTable:{x:3,z:-4.6},secondPoolTable:{x:-3.5,z:-4.6}};
+// Pool tables stand parallel like a pool hall: long sides facing, a 1.85 m walkway between.
+// Connect Four sits in the chess table's row, turned the same way (players east and west), right beside it.
+export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-8,z:7.2},poolTable:{x:3.5,z:-4.5},secondPoolTable:{x:-.5,z:-4.5}};

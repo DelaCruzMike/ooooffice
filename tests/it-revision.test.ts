@@ -40,10 +40,14 @@ test('the manager and lead engineer face their doors; visitors enter behind the 
 test('IT Commons: U-shaped sofas toward the TV, two pool tables, Connect Four beside chess',()=>{
  const mine=NEW_FURNITURE.filter(f=>f.room==='it-common'),tv=mine.find(f=>f.kind==='tv')!,table=mine.find(f=>f.kind==='table')!,sofas=mine.filter(f=>f.kind==='sofa');
  const back=sofas.find(f=>f.w>f.d)!;assert.ok(back.z>table.z&&table.z>tv.z,'TV, table, then the back sofa');for(const side of sofas.filter(f=>f.d>f.w))assert.ok(Math.abs(side.x-table.x)<4.5&&side.z<back.z);
- const pools=mine.filter(f=>f.kind==='billiards').sort((a,b)=>a.x-b.x);assert.equal(pools.length,2);assert.equal(pools[0].z,pools[1].z,'pool tables side by side');assert.ok(pools[1].x-pools[0].x-pools[0].w>=2.4,'room for cues between the tables');
+ // Like a pool hall: both tables run the same way, long sides facing each other across a walkway.
+ const pools=mine.filter(f=>f.kind==='billiards').sort((a,b)=>a.x-b.x);assert.equal(pools.length,2);assert.equal(pools[0].z,pools[1].z,'tables level with each other');assert.ok(pools.every(p=>p.d>p.w),'long sides face each other');
+ const walkway=pools[1].x-pools[0].x-pools[0].w;assert.ok(walkway>=1.5&&walkway<=2.5,`walkway between tables ${walkway}`);
  for(const p of pools)for(const s of sofas)assert.ok(Math.abs(p.x-s.x)>=(p.w+s.w)/2||Math.abs(p.z-s.z)>=(p.d+s.d)/2,'pool tables clear of the sofas');assert.ok(pools.every(p=>p.x-p.w/2>tv.x+tv.w/2-.01),'pool tables do not block the TV');
  const playable=ACTIVITIES.find(a=>a.id==='it-pool-commons')!;assert.ok(pools.some(p=>p.x===playable.board.x&&p.z===playable.board.z),'the playable table is one of the two');assert.ok(floorCanStand(playable.position,'1'));
- const chess=mine.find(f=>f.kind==='chess')!,c4=mine.find(f=>f.kind==='connect4')!;assert.ok(c4.x<chess.x&&chess.x-c4.x<4&&Math.abs(chess.z-c4.z)<.01,'Connect Four on the left of the chess table');
+ // Connect Four sits in the chess table's row, turned the same way, right next to it.
+ const chess=mine.find(f=>f.kind==='chess')!,c4=mine.find(f=>f.kind==='connect4')!;assert.equal(c4.x,chess.x,'same row as chess');assert.ok(Math.abs(c4.z-chess.z)-(c4.d+chess.d)/2<=1.2,'right beside the chess table');
+ for(const id of ['chess','connect4'])for(const s of NEW_SEATS.filter(s=>s.room==='it-common'&&s.id.includes(id)))assert.ok(Math.abs(Math.abs(s.rotation)-Math.PI/2)<1e-9&&Math.abs(s.z-(id==='chess'?chess.z:c4.z))<1e-9,`${s.id} faces across the table like chess`);
  const game=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!;assert.deepEqual(game.board,{x:c4.x,z:c4.z});assert.ok(floorCanStand(game.position,'1'));
 });
 
