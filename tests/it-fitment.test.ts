@@ -27,7 +27,8 @@ test('IT areas never overlap and neighbouring rooms share walls with no gap',()=
  // North and south blocks are continuous rows from one end of their corridor to the other.
  for(const [side,corridor] of [['south',IT_CORRIDORS[0]],['north',IT_CORRIDORS[1]]] as const){
   const row=IT_ROOMS.filter(r=>r.side===side&&r.enclosed&&Math.abs((side==='south'?edges(r).z1:edges(r).z0)-(side==='south'?edges(corridor).z0:edges(corridor).z1))<1e-6).sort((a,b)=>a.x-b.x);
-  assert.equal(edges(row[0]).x0,edges(corridor).x0);assert.equal(edges(row.at(-1)!).x1,edges(corridor).x1);
+  // Rows run from the corridor's west end to the veranda, which closes the corridor's east end.
+  assert.equal(edges(row[0]).x0,edges(corridor).x0);assert.equal(edges(row.at(-1)!).x1,edges(room('it-veranda')).x0);assert.equal(edges(corridor).x1,edges(room('it-veranda')).x1);
   for(let i=1;i<row.length;i++)assert.equal(edges(row[i]).x0,edges(row[i-1]).x1,row[i].id);
  }
  assert.equal(edges(IT_HALL).x1,edges(room('it-manager')).x0);

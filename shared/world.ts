@@ -1,5 +1,6 @@
 import {applyDepartmentDefaults} from './department-interiors.js';
-import {floorStep,floorBeds,floorGroundHeight,allRooms,IT_ROOMS,type FloorId} from './building.js';
+import {floorStep,floorBeds,floorGroundHeight,allRooms,type FloorId} from './building.js';
+import {IT_ROOMS} from './it-plan.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
@@ -13,7 +14,8 @@ export const EMOTES = ['wave','salute','clap','kiss','groove','shuffle','disco']
 export type Emote = '' | typeof EMOTES[number];
 export type Player = Vec & { floor:FloorId;approved:boolean;floors:FloorId[];managedFloors:FloorId[];inElevator:boolean; id: string; userId: string; name: string; department: string; role: Role; rotation: number; y: number; vy: number; grounded: boolean; moving: boolean; room: string; status: 'available' | 'busy' | 'away'; avatar: Avatar; emote: Emote; emoteAt: number; seat: string | null; bed: string | null; voice: boolean; mic: boolean; forcedMute: boolean };
 export type Rect = { x: number; z: number; w: number; d: number };
-export type OfficeRoom = Rect & { id: string; name: string; short: string; color: string; seats: number; side: 'north' | 'south' | 'east' | 'west'; enclosed: boolean; doorOffset?:number;roomType?:string;npcAccess?:string[] };
+/** walled: an open (doorless, public) room that still has walls; openings: doorless gaps cut into a wall. */
+export type OfficeRoom = Rect & { id: string; name: string; short: string; color: string; seats: number; side: 'north' | 'south' | 'east' | 'west'; enclosed: boolean; doorOffset?:number;roomType?:string;npcAccess?:string[];walled?:boolean;openings?:{side:'north'|'south'|'east'|'west';offset:number;width:number}[] };
 export const DEFAULT_AVATAR: Avatar = { skin: '#d6a079', hair: '#3b2c28', style: 'crop', shirt: '#7c8871', trousers: '#384a46', accessory: 'none' };
 export const ROOMS: OfficeRoom[] = [
   {id:'operations',name:'Department Manager',short:'Department Manager',x:-32,z:-17,w:9,d:10,color:'#9c896c',seats:1,side:'south',enclosed:true},
@@ -91,7 +93,8 @@ export const ACTIVITIES:Activity[]=[
  {id:'chess-commons',kind:'chess',room:'lounge',position:{x:-15.3,z:6.5},board:{x:-14,z:6.5},rotation:0},
  {id:'connect4-commons',kind:'connect4',room:'lounge',position:{x:-8.4,z:6.3},board:{x:-8.4,z:5},rotation:0},
 ];
-for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+6,z:a.position.z-2},board:{x:a.board.x+6,z:a.board.z-2}});
+// IT Commons copies the Social Media games, shifted by the offset between the two Commons rooms.
+{const lounge=ROOMS.find(r=>r.id==='lounge')!,it=IT_ROOMS.find(r=>r.id==='it-common')!,dx=it.x-lounge.x,dz=it.z-lounge.z;for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+dx,z:a.position.z+dz},board:{x:a.board.x+dx,z:a.board.z+dz}});}
 for(const a of ACTIVITIES.filter(a=>a.kind==='darts'&&a.room==='lounge'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
 for(const [x,z] of [[25,-3],[32,-3],[25,6],[32,6]]){prop('outdoorTable','smoking',x,z,1.2,1.2,{h:.75});seat(`terrace-${x}-${z}-1`,'smoking',x-1.2,z,Math.PI/2);seat(`terrace-${x}-${z}-2`,'smoking',x+1.2,z,-Math.PI/2);}
 prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});

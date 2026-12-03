@@ -1,0 +1,35 @@
+import type {OfficeRoom,Rect} from './world.js';
+
+// IT floor plan: every room is cut to its furniture, neighbours share walls, and each outer room's back
+// wall is the building's exterior. Circulation is the lift hall, two corridors, the 3 m walkways either
+// side of the glass-walled Commons, and the open-air veranda that links both corridors at the east end.
+// x runs west (-) to east (+); z runs north (-) to south (+).
+// Kept free of runtime imports so both world.ts and building.ts can read it without an import cycle.
+const span=(id:string,name:string,x0:number,x1:number,z0:number,z1:number,side:OfficeRoom['side'],extra:Partial<OfficeRoom>={}):OfficeRoom=>({id,name,short:name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,seats:0,side,enclosed:true,color:'#a3b6ba',...extra});
+export const IT_ROOMS:OfficeRoom[]=[
+ // Middle band: executive offices face the walkways beside the Commons.
+ span('it-manager','IT Department Manager',-26,-15,-9,1,'east',{seats:1,color:'#b3a080',doorOffset:-1}),
+ span('it-lead','Lead Engineer Office',-26,-15,1,9,'east',{seats:1,doorOffset:-2}),
+ // North block: backs on the north facade, doors onto the north corridor.
+ span('it-engineering','Engineering & Developers',-17,0,-22,-12,'south',{seats:14}),
+ // South block: backs on the south facade, doors onto the south corridor.
+ span('it-employees','IT Employees Room',1,18,12,22,'north',{seats:14}),
+ span('it-krams','EA — Krams',21,29,-9,0,'west',{seats:1,doorOffset:2.5}),
+ span('it-augustine','EA — Augustine',21,29,0,9,'west',{seats:1,doorOffset:-1.5}),
+ // Public lounge inside glass walls, with an opening on every side and a walkway between it and the offices.
+ span('it-common','The Commons',-12,18,-9,9,'north',{enclosed:false,walled:true,color:'#b6a07c',openings:[{side:'north',offset:2,width:2.4},{side:'south',offset:2,width:2.4},{side:'west',offset:-5.5,width:2.4},{side:'east',offset:3,width:2.4}]}),
+ span('it-pantry','Pantry',-31,-17,-28,-12,'south',{color:'#c9c9b9'}),
+ span('it-sleeping','Sleeping Quarters',-31,-19,12,29,'north'),
+ // Open-air balcony: a pathway at each end joins the north and south corridors.
+ span('it-veranda','Veranda',29,35,-9,9,'north',{enclosed:false,walled:true,color:'#bda67f',openings:[{side:'north',offset:0,width:2.4},{side:'south',offset:0,width:2.4}]}),
+ span('it-meeting-small','Small Meeting Room',18,29,12,22,'north'),
+ span('it-auditorium','All Together Auditorium',-19,1,12,26,'north',{doorOffset:-7.5}),
+ span('it-server','Server Room',0,8,-22,-12,'south'),
+ span('it-storage','Storage Room',8,17,-22,-12,'south',{seats:1}),
+ span('it-cctv','CCTV Room',17,29,-20,-12,'south',{seats:2}),
+];
+for(const r of IT_ROOMS){r.roomType=r.id==='it-veranda'?'veranda':r.id==='it-pantry'?'pantry':r.id==='it-sleeping'?'rest':r.id==='it-common'?'lounge':r.id==='it-server'?'server':r.id==='it-storage'?'storage':r.id.includes('meeting')||r.id==='it-auditorium'?'meeting':'office';r.npcAccess=['it-veranda','it-server','it-storage','it-manager','it-lead','it-krams','it-augustine','it-cctv'].includes(r.id)?[]:['guard','custodian','musician'];}
+/** Lift hall on the west facade, the corridors every door opens onto, and the walkways flanking the Commons. */
+export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
+export const IT_CORRIDORS:Rect[]=[{x:2,z:-10.5,w:66,d:3},{x:2,z:10.5,w:66,d:3}];
+export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];

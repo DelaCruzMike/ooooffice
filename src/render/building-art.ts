@@ -13,10 +13,11 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  // Slab and ceiling follow the floor's own outline; open-air rooms such as the veranda have no ceiling.
  const areas=floorAreas(floor),outdoor=(r:object)=>(r as {roomType?:string}).roomType==='veranda';
  for(const r of areas){a.box('stone floor',r.x,-.1,r.z,r.w,.2,r.d,'#c0c9c4');if(!outdoor(r))a.box('ceiling',r.x,height,r.z,r.w,.15,r.d,'#e3e5de');}
- for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,r.color);a.placard(r);}
+ // Name placards hang beside doors; open IT rooms (Commons, veranda) have no door, so no floating title.
+ for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,r.color);if(floor!=='1'||r.enclosed)a.placard(r);}
  for(const w of floorWalls(floor)){const outside=isExteriorWall(floor,w),core=Boolean(f.liftWall&&Math.abs(w.x-f.liftWall.x)<=f.liftWall.w/2+.01&&Math.abs(w.z-f.liftWall.z)<=f.liftWall.d/2+.01);
  // A wall can belong to two neighbouring rooms; it is only see-through when every owner is glazed.
- const owners=floorRooms(floor).filter(r=>r.enclosed&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda'];
+ const owners=floorRooms(floor).filter(r=>(r.enclosed||r.walled)&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda','it-common'];
  if(floor==='1'&&core)a.box('lift core wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');
  else if(floor==='1'&&(outside||owners.length&&owners.every(id=>open.includes(id))))glass(a,w.x,w.z,w.w,w.d,height-.2);
  else if(floor==='1'&&owners.length&&owners.every(id=>IT_GLASS_OFFICES.includes(id)||open.includes(id))){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
@@ -32,8 +33,15 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  // Open pergola over the veranda balcony.
  for(const side of[-1,1])for(const dz of[-veranda.d/2+.4,0,veranda.d/2-.4])a.box('pergola post',veranda.x+side*(veranda.w/2-.4),1.55,veranda.z+dz,.12,3.1,.12,'#a3a896');
  for(const side of[-1,1])a.box('pergola beam',veranda.x+side*(veranda.w/2-.4),3.13,veranda.z,.14,.14,veranda.d,'#adb09b');for(let z=veranda.z-veranda.d/2+1;z<veranda.z+veranda.d/2;z+=1.5)a.box('pergola slat',veranda.x,3.14,z,veranda.w-.4,.12,.13,'#b2b39d');
- // Directory sign on the lift hall's core wall, readable from the hall.
- a.text('IT DEPARTMENT\nCommons →  •  Workrooms ↑',f.liftWall!.x+.25,2.7,-6.2,3,.65,'#edf0e6','#405950',-Math.PI/2);
+ // Feature sign on the lift core in the lobby's brand language: framed panel, petal emblem, one big title.
+ {const sign=new TransformNode('IT department feature sign',a.scene);sign.position.set(f.liftWall!.x+.1,0,-6.1);sign.rotation.y=-Math.PI/2;
+  a.box('sign panel',0,2.15,-.03,3.8,1.75,.05,'#2f4a44',sign);
+  for(const dy of[-.9,.9])a.box('sign brass frame',0,2.15+dy,-.06,3.9,.06,.04,'#b79b61',sign);for(const dx of[-1.93,1.93])a.box('sign brass frame',dx,2.15,-.06,.06,1.86,.04,'#b79b61',sign);
+  for(const dx of[-.23,.23])for(const dy of[-.23,.23]){const petal=a.sphere('brand petal',-1.42+dx,2.2+dy,-.09,.44,'#e7d5a8',sign);petal.scaling.set(1,1,.25);}
+  // Text textures are 4:1, so label planes keep that ratio to render at full size.
+  a.text('IT DEPARTMENT',.58,2.47,-.075,5,1.25,'#f7ebcf','',0,sign);a.box('sign brass rule',.58,2.12,-.065,2.4,.025,.012,'#b79b61',sign);
+  a.text('LEVEL 01  ·  ENGINEERING & OPERATIONS',.58,1.86,-.075,2.6,.65,'#d9cba5','',0,sign);
+  a.box('sign wash light',0,3.18,-.16,3.2,.05,.14,'#f8f2d8',sign);}
  }
 
  for(const r of areas.filter(r=>!outdoor(r))){const nx=Math.max(1,Math.round(r.w/8)),nz=Math.max(1,Math.round(r.d/8));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)a.box('ceiling light',r.x-r.w/2+(i+.5)*r.w/nx,height-.25,r.z-r.d/2+(j+.5)*r.d/nz,2.3,.06,.4,'#f8f2d8');}
@@ -60,7 +68,7 @@ function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,
  if(f.kind==='ashtrayBin'){a.cyl('steel ashtray bin',x,.5,z,.6,1,'#657777');a.cyl('steel rim',x,1.02,z,.65,.08,'#bdc7c2');a.cyl('ash grate',x,1.065,z,.52,.015,'#34474b');a.box('bin opening',x,.65,z+.3,.38,.24,.03,'#24383b');return;}
  if(f.kind==='cctvWall'){for(let row=0;row<3;row++)for(let col=0;col<4;col++){const sx=x+(col-1.5)*2.65,sy=.65+row*.85;a.box('CCTV display frame',sx,sy,z,2.5,.78,.09,'#293d45');a.box('CCTV floor schematic',sx,sy,z+.055,2.35,.65,.02,'#5b7d80');for(let i=0;i<4;i++)a.box('CCTV schematic room',sx-.8+i*.5,sy,z+.07,.38,.3,.01,i%2?'#9cb5ac':'#c4c4a5');a.text(`CAM ${row*4+col+1} · PREVIEW`,sx,sy-.23,z+.085,2,.15,'#f0ecd7','',Math.PI);}return;}
  if(f.kind==='lamp'){a.cyl('bed lamp',x,.65,z,.035,1.3,'#697c76');a.cyl('warm lampshade',x,1.3,z,.35,.3,'#e3d6ad');return;}
- if(f.kind==='printer'){a.box('printer cabinet',x,.4,z,1.2,.8,.8,'#8e9f98');a.box('office printer',x,1,z,.9,.4,.65,'#d1d8cf');a.box('paper tray',x,1.05,z+.4,.7,.08,.3,'#3f5659');return;}
+ if(f.kind==='printer'){const root=new TransformNode('office printer',a.scene);root.position.set(x,0,z);root.rotation.y=f.rotation||0;a.box('printer cabinet',0,.4,0,1.2,.8,.8,'#8e9f98',root);a.box('office printer',0,1,0,.9,.4,.65,'#d1d8cf',root);a.box('paper tray',0,1.05,.4,.7,.08,.3,'#3f5659',root);a.box('printer control panel',.28,1.22,.22,.28,.03,.14,'#3f5659',root);return;}
  if(f.kind==='reception'){a.box('reception stone base',x,.5,z,f.w,1,f.d,'#b7beb2');a.box('oak reception top',x,1.08,z,f.w+.15,.15,f.d+.1,'#a58c67');return;}
  if(f.kind==='rack'){a.box('rack enclosure',x,1.25,z,1.2,2.5,1.4,'#34434b');for(let i=0;i<9;i++){a.box('rack panel',x,.25+i*.24,z+.72,1.05,.19,.04,'#607279');for(let j=0;j<5;j++){const led=a.box('status LED',x-.4+j*.1,.25+i*.24,z+.75,.035,.035,.025,j%2?'#a9d98c':'#c3dd96');a.effects.push(led);}a.box('cable tray',x,.25+i*.24,z-.74,1.1,.08,.06,'#809d9b');}a.text('RACK / NETWORK',x,2.32,z+.76,1,.18);return;}
  if(f.kind==='stockShelf'){a.box('shelf back',x,1.2,z,f.w,2.4,.1,'#647b80');for(let i=0;i<4;i++){a.box('storage shelf',x,.15+i*.6,z+.3,f.w,.06,.8,'#aebbb7');for(let j=0;j<3;j++){a.box('equipment bin',x+(j-1)*.6,.36+i*.6,z+.3,.5,.35,.55,i%2?'#b8a382':'#819ca4');a.text(['CABLES','PARTS','SPARES'][j],x+(j-1)*.6,.36+i*.6,z+.59,.45,.12);}}return;}
@@ -68,7 +76,22 @@ function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,
  if(['food','waterBowl'].includes(f.kind)){a.cyl('cat bowl',x,.08,z,.45,.16,'#c6c1ac');a.cyl('bowl contents',x,.17,z,.32,.015,f.kind==='food'?'#8c6444':'#85b6c8');return;}
  if(f.kind==='litter'||f.kind==='catBed'){a.box(f.kind,x,.12,z,f.w,.24,f.d,f.kind==='litter'?'#c5bda7':'#ac9ab7');a.box('soft inset',x,.25,z,f.w-.15,.03,f.d-.15,'#d7cdbb');return;}
  if(f.kind==='cooling'){a.box('cooling unit',x,2.4,z,4,.6,.5,'#bdc7c6');for(let i=0;i<8;i++)a.box('cooling vent',x,2.2+i*.04,z+.27,3.7,.015,.02,'#61777c');return;}
- if(f.kind==='inventory'){a.text('INVENTORY\nE — Open computer',x,2.15,z,2.5,.55,'#f3efe3','#465e60',Math.PI);return;}
+ if(f.kind==='inventory')return; // The desk monitor is the computer; its prompt appears when you walk up to it.
+ if(f.kind==='bulletin'){const root=new TransformNode('team bulletin board',a.scene);root.position.set(x,0,z);root.rotation.y=f.rotation||0;const w=f.w,h=1.7,y=1.72;
+  a.box('bulletin oak frame',0,y,0,w+.16,h+.16,.06,'#8d6f4c',root);a.box('bulletin cork',0,y,.035,w,h,.02,'#c9a676',root);
+  a.text('TEAM BOARD',0,y+h/2-.24,.052,1.6,.4,'#f4ead3','#405950',Math.PI,root);
+  const cards=['#f1e7c9','#b7cfcc','#d0bdca','#e6cfa3','#c7d6b5'];
+  for(let i=0;i<12;i++){const col=i%6,row=Math.floor(i/6),px=-w/2+.6+col*(w-1.2)/5,py=y+.12-row*.62;const card=a.box('pinned note',px,py,.05,.6+(i*7%3)*.08,.4+(i*5%3)*.06,.01,cards[i%5],root);card.rotation.z=(i*37%7-3)*.03;a.sphere('push pin',px,py+.17,.064,.07,i%2?'#b4553f':'#4f7a8a',root);}
+  return;}
+ if(f.kind==='projectionScreen'){const root=new TransformNode('meeting projection screen',a.scene);root.position.set(x,0,z);root.rotation.y=f.rotation||0;const w=f.w,top=2.85,h=2.1;
+  a.box('screen roller housing',0,top+.08,0,w+.3,.16,.18,'#2f3b3c',root);a.box('projection surface',0,top-h/2,.03,w,h,.02,'#f2f1ea',root);
+  for(const side of[-1,1])a.box('screen border',side*(w/2-.04),top-h/2,.045,.08,h,.01,'#262f30',root);a.box('screen weight bar',0,top-h-.03,.04,w,.06,.05,'#2f3b3c',root);
+  // A projected slide, so the screen reads as in use.
+  a.box('projected slide',0,top-h/2,.044,w-.7,h-.45,.005,'#e3ebe6',root);a.text('ooooffice  ·  WEEKLY SYNC',0,top-.42,.05,3.3,.825,'#405950','',Math.PI,root);
+  for(let i=0;i<6;i++){const bar=.25+(i*13%7)*.12;a.box('projected chart bar',-1.4+i*.56,top-h+.45+bar/2,.05,.32,bar,.004,['#7e9f8f','#c49a6c','#8ea8aa'][i%3],root);}
+  // Ceiling projector over the table, aimed at the screen.
+  a.box('projector ceiling mount',0,3.27,4.4,.06,.26,.06,'#5d6c62',root);a.box('ceiling projector',0,3.08,4.4,.5,.16,.42,'#e3e5de',root);const lens=a.cyl('projector lens',0,3.08,4.18,.12,.06,'#2f3b3c',root);lens.rotation.x=Math.PI/2;
+  return;}
  a.buildFurniture(f);
 }
 function liftDoors(a:OfficeArt,parent:TransformNode,z:number){for(const side of[-1,1]){const m=a.box('lift sliding panel',side*.55,1.4,z,1.08,2.8,.07,'#aab7b6',parent);m.metadata={liftDoor:side};}}

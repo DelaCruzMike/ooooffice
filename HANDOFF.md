@@ -343,3 +343,7 @@ Branch `it-floor-fitment-2026-12-03`, pushed for backup; not merged or deployed.
 - Lobby elevator is the standard on all floors (`LIFT`, `liftCollider`, solid core wall, limestone apron). Social Media's lift stays recessed because its corridor is narrower than the car.
 - NPCs repel each other (`NpcSystem.separate`); fixed-post staff hold position.
 - Protocol 9 locally (live is 8). 121 tests, typecheck and build pass. Deploy backend first when approved.
+
+### 2026-12-03 — Revision 2 on the same branch (local review)
+
+Elevator surround now solid for players and NPCs on G/1/2/4; redesigned IT feature sign; workroom TVs replaced by big bulletin boards; cabinets and printers corner-flush facing the room; Commons behind glass with 3 m walkways to the offices; veranda moved to the east end as an open pass-through between corridors; floating Commons title, storage label and EA name boards removed; meeting room projection screen and rounded table. Checklist in `reports/it-fitment-2026-12-03/REPORT.md`. 126 tests, build and 50-client load test pass. Still not deployed (protocol 9 locally).

@@ -12,38 +12,19 @@ export type FloorConfig={id:FloorId;number:number;name:string;department:string;
  * `setback` metres out from a solid core wall. The landing point is directly in front of the doors.
  */
 export const LIFT={width:5.8,setback:2.75,collider:{back:2.65,front:.4}};
-/** Solid volume behind the doors so nobody walks into the car's shell; the doorway itself stays open. */
-export function liftCollider(landing:Vec,facing:'east'|'south'):Rect{const depth=LIFT.collider.back-LIFT.collider.front,offset=-(LIFT.collider.back+LIFT.collider.front)/2;return facing==='east'?{x:landing.x+offset,z:landing.z,w:depth,d:LIFT.width}:{x:landing.x,z:landing.z+offset,w:LIFT.width,d:depth};}
-
-// IT floor: every room is cut to its furniture, neighbours share walls, and each outer room's back
-// wall is the building's exterior. Circulation is only the lift hall, two corridors and the open Commons.
-// x runs west (-) to east (+); z runs north (-) to south (+).
-const span=(id:string,name:string,x0:number,x1:number,z0:number,z1:number,side:OfficeRoom['side'],extra:Partial<OfficeRoom>={}):OfficeRoom=>({id,name,short:name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,seats:0,side,enclosed:true,color:'#a3b6ba',...extra});
-export const IT_ROOMS:OfficeRoom[]=[
- // Middle band: executive offices flank the Commons and open straight into it.
- span('it-manager','IT Department Manager',-26,-15,-9,1,'east',{seats:1,color:'#b3a080',doorOffset:-1}),
- span('it-lead','Lead Engineer Office',-26,-15,1,9,'east',{seats:1,doorOffset:-2}),
- // North block: backs on the north facade, doors onto the north corridor.
- span('it-engineering','Engineering & Developers',-17,0,-22,-12,'south',{seats:14}),
- // South block: backs on the south facade, doors onto the south corridor.
- span('it-employees','IT Employees Room',1,18,12,22,'north',{seats:14}),
- span('it-krams','EA — Krams',15,23,-9,0,'west',{seats:1,doorOffset:2.5}),
- span('it-augustine','EA — Augustine',15,23,0,9,'west',{seats:1,doorOffset:-1.5}),
- span('it-common','The Commons',-15,15,-9,9,'north',{enclosed:false,color:'#b6a07c'}),
- span('it-pantry','Pantry',-31,-17,-28,-12,'south',{color:'#c9c9b9'}),
- span('it-sleeping','Sleeping Quarters',-31,-19,12,29,'north'),
- span('it-veranda','Veranda',23,29,-9,9,'north',{color:'#bda67f'}),
- span('it-meeting-small','Small Meeting Room',18,29,12,22,'north'),
- span('it-auditorium','All Together Auditorium',-19,1,12,26,'north',{doorOffset:-7.5}),
- span('it-server','Server Room',0,8,-22,-12,'south'),
- span('it-storage','Storage Room',8,17,-22,-12,'south',{seats:1}),
- span('it-cctv','CCTV Room',17,29,-20,-12,'south',{seats:2}),
-];
-for(const r of IT_ROOMS){r.roomType=r.id==='it-veranda'?'veranda':r.id==='it-pantry'?'pantry':r.id==='it-sleeping'?'rest':r.id==='it-common'?'lounge':r.id==='it-server'?'server':r.id==='it-storage'?'storage':r.id.includes('meeting')||r.id==='it-auditorium'?'meeting':'office';r.npcAccess=['it-veranda','it-server','it-storage','it-manager','it-lead','it-krams','it-augustine','it-cctv'].includes(r.id)?[]:['guard','custodian','musician'];}
-/** Lift hall on the west facade and the two corridors that every door opens onto. */
-export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
-export const IT_CORRIDORS:Rect[]=[{x:-1,z:-10.5,w:60,d:3},{x:-1,z:10.5,w:60,d:3}];
-const IT_AREAS:Rect[]=[IT_HALL,...IT_CORRIDORS,...IT_ROOMS];
+/**
+ * Solid parts of the lift so nobody (player or NPC) walks into it: the car shell behind the doors and the
+ * stone surround either side of the doorway. Only the doorway itself stays open.
+ */
+export function liftColliders(landing:Vec,facing:'east'|'south',shell=true):Rect[]{
+ const depth=LIFT.collider.back-LIFT.collider.front,offset=-(LIFT.collider.back+LIFT.collider.front)/2,jamb={inner:1.15,outer:LIFT.width/2,back:-LIFT.collider.front,front:.45};
+ const local=[...(shell?[{x:0,z:offset,w:LIFT.width,d:depth}]:[]),...[-1,1].map(side=>({x:side*(jamb.inner+jamb.outer)/2,z:(jamb.back+jamb.front)/2,w:jamb.outer-jamb.inner,d:jamb.front-jamb.back}))];
+ // Local +z is the car's front; on west-wall landings that points east (+x) and local +x points north (-z).
+ return local.map(r=>facing==='east'?{x:landing.x+r.z,z:landing.z-r.x,w:r.d,d:r.w}:{x:landing.x+r.x,z:landing.z+r.z,w:r.w,d:r.d});
+}
+import {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
+export {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
+const IT_AREAS:Rect[]=[IT_HALL,...IT_CORRIDORS,...IT_WALKWAYS,...IT_ROOMS];
 const IT_LANDING:Vec={x:IT_HALL.x-IT_HALL.w/2+LIFT.setback,z:0};
 function boundsOf(areas:Rect[]):Rect{const x0=Math.min(...areas.map(a=>a.x-a.w/2)),x1=Math.max(...areas.map(a=>a.x+a.w/2)),z0=Math.min(...areas.map(a=>a.z-a.d/2)),z1=Math.max(...areas.map(a=>a.z+a.d/2));return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0};}
 export const IT_GLASS_OFFICES=['it-manager','it-lead','it-engineering','it-employees','it-krams','it-augustine'];
@@ -73,6 +54,8 @@ function prop(kind:string,room:string,x:number,z:number,w:number,d:number,h=1,ex
 function seatAt(room:string,x:number,z:number,rotation=0,kind:Seat['kind']='shared',y=0,label='seat'){NEW_SEATS.push({id:`${room}-${label}-${NEW_SEATS.length}`,room,x,z,rotation,y,kind});}
 function desk(id:string,x:number,z:number,rotation=0,kind='desk'){prop(kind,id,x,z,kind==='executive'?3:2,.85,1.5,{rotation,monitors:1});seatAt(id,x,z+(rotation?1.12:-1.12),rotation,'desk');}
 const itRoom=(id:string)=>IT_ROOMS.find(r=>r.id===id)!;
+/** Centre offset that puts a piece of the given half-size flush against a wall (walls are 0.18 m thick). */
+const flush=(edge:number,half:number)=>Math.sign(edge)*(Math.abs(edge)-.09-half);
 // Furniture is placed relative to its room centre, so a room can move or be resized in one place.
 function rel(id:string,kind:string,dx:number,dz:number,w:number,d:number,h=1,extra:Partial<Furniture>={}){const r=itRoom(id);return prop(kind,id,r.x+dx,r.z+dz,w,d,h,extra);}
 function relSeat(id:string,dx:number,dz:number,rotation=0,kind:Seat['kind']='shared',y=0,label='seat'){const r=itRoom(id);seatAt(id,r.x+dx,r.z+dz,rotation,kind,y,label);}
@@ -85,17 +68,19 @@ for(const id of ['it-manager','it-lead','it-krams','it-augustine']){const r=itRo
  rel(id,'bookshelf',0,-r.d/2+.6,3,.55,2.4);
 }
 // Manager: cats' corner (tower, bed, litter, bowls) and the standee fit around the standard suite.
-rel('it-manager','cabinet',-4.75,1,1.3,.7,1.4);rel('it-manager','catTower',-4.5,-4,1.4,1.4,1.7);rel('it-manager','litter',4.5,4.2,1,.8,.3);
+// Cabinets stand flush to the wall with their drawers facing into the room.
+rel('it-manager','cabinet',flush(-5.5,.35),1,.7,1.3,1.4,{rotation:Math.PI/2});rel('it-manager','catTower',-4.5,-4,1.4,1.4,1.7);rel('it-manager','litter',4.5,4.2,1,.8,.3);
 rel('it-manager','food',5,-3,.5,.5,.15);rel('it-manager','waterBowl',5,-4,.5,.5,.15);rel('it-manager','catBed',-4.6,3.9,1.2,1,.2);
 rel('it-manager','hyeriStandee',3,4.4,1,.4,1.85);rel('it-manager','bin',4.9,2.4,.6,.6,.8);rel('it-manager','planter',-4.9,-1.7,.65,.65,1.2);
 // Lead engineer: the after-hours sound lab sits flush in the south-west corner.
-rel('it-lead','bandCorner',-3.65,1.9,3.5,4,2);rel('it-lead','cabinet',-4.6,-3.4,1.3,.7,1.4);rel('it-lead','bin',4.9,3.4,.6,.6,.8);rel('it-lead','planter',2.6,-3.4,.65,.65,1.2);
-for(const id of ['it-krams','it-augustine']){rel(id,'cabinet',3.2,3.6,1.3,.7,1.4);rel(id,'bin',3.4,-1.5,.6,.6,.8);rel(id,'planter',-3.4,-3.9,.65,.65,1.2);}
-// Workrooms: seven back-to-back pairs with walkways round both ends; screen on the back wall.
-for(const [id,back] of [['it-engineering',-1],['it-employees',1]] as const){const r=itRoom(id);
+rel('it-lead','bandCorner',-3.65,1.9,3.5,4,2);rel('it-lead','cabinet',flush(-5.5,.65),flush(-4,.35),1.3,.7,1.4);rel('it-lead','bin',4.9,3.4,.6,.6,.8);rel('it-lead','planter',2.6,-3.4,.65,.65,1.2);
+for(const id of ['it-krams','it-augustine']){rel(id,'cabinet',flush(4,.65),flush(4.5,.35),1.3,.7,1.4,{rotation:Math.PI});rel(id,'bin',3.4,-1.5,.6,.6,.8);rel(id,'planter',-3.4,-3.9,.65,.65,1.2);}
+// Workrooms: seven back-to-back pairs with walkways round both ends; a large team bulletin board on the
+// back wall; filing cabinet and printer tucked into the two front corners, both facing into the room.
+for(const [id,back] of [['it-engineering',-1],['it-employees',1]] as const){const r=itRoom(id),facing=back<0?{rotation:Math.PI}:{};
  for(let i=0;i<7;i++)for(let row=0;row<2;row++)relDesk(id,(i-3)*2,row?.5:-.5,row?Math.PI:0,'cubicle');
- rel(id,'spine',0,0,14,.12,1.45);rel(id,'tv',0,back*(r.d/2-.3),5,.15,2.5,back>0?{rotation:Math.PI}:{});rel(id,'whiteboard',r.w/2-.3,0,.15,3,2.2);
- rel(id,'cabinet',-r.w/2+.9,-back*(r.d/2-1.1),1.4,.7,1.4);rel(id,'printer',r.w/2-1.1,-back*(r.d/2-1.1),1.2,.8,1.1);
+ rel(id,'spine',0,0,14,.12,1.45);rel(id,'bulletin',0,back*(r.d/2-.13),6,.08,2.6,back>0?{rotation:Math.PI}:{});rel(id,'whiteboard',r.w/2-.3,0,.15,3,2.2);
+ rel(id,'cabinet',flush(-r.w/2,.7),flush(-back*r.d/2,.35),1.4,.7,1.4,facing);rel(id,'printer',flush(r.w/2,.6),flush(-back*r.d/2,.4),1.2,.8,1.1,facing);
  rel(id,'bin',r.w/2-.6,back*(r.d/2-.6),.6,.6,.8);rel(id,'planter',-r.w/2+.6,back*(r.d/2-.6),.65,.65,1.2);
 }
 // Server room: two rows of three racks with a service aisle, cooling on the back wall, one workstation.
@@ -122,11 +107,18 @@ rel('it-common','planter',-14,-8,.65,.65,1.2);rel('it-common','planter',14,-8,.6
 // Lockers start just past the lift shell and benches sit right against them, leaving no trapped slivers.
 prop('locker','1:hallway',IT_HALL.x-IT_HALL.w/2+.4,5.9,.65,5.5,2.2);
 for(const z of [4.65,7.35]){prop('lockerBench','1:hallway',IT_HALL.x-IT_HALL.w/2+1.35,z,1,2.5,.5);seatAt('1:hallway',IT_HALL.x-IT_HALL.w/2+1.35,z,Math.PI/2,'shared',0,'bench');}
-for(const z of [-4,-8.3])prop('planter','1:hallway',IT_HALL.x-IT_HALL.w/2+.6,z,.8,.8,1.4);
+// Planters frame the IT feature sign on the lift-core wall.
+for(const z of [-3.65,-8.55])prop('planter','1:hallway',IT_HALL.x-IT_HALL.w/2+.6,z,.8,.8,1.4);
 applyDepartmentDefaults({common:itRoom('it-common'),pantry:itRoom('it-pantry'),sleeping:itRoom('it-sleeping'),manager:itRoom('it-manager'),meeting:itRoom('it-meeting-small'),auditorium:itRoom('it-auditorium')},{furniture:NEW_FURNITURE,seats:NEW_SEATS,beds:IT_BEDS});
-/** Elevator shells for the lobby-standard lift on floors whose furniture lists are built here. */
-const LIFT_FURNITURE:Partial<Record<FloorId,Furniture[]>>=Object.fromEntries((['1','2','4'] as FloorId[]).map(id=>[id,[{id:`${id}-lift-core`,kind:'liftCore',room:`${id}:hallway`,...liftCollider(floorConfig(id).landing,liftFacing(id)),h:3.4}]]));
-export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?FURNITURE:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?LOBBY_FURNITURE:LIFT_FURNITURE[f]??[];
+// IT meeting room: a wide projection screen instead of the printed panel, and the cabinet tucked into the
+// south-west corner facing the table.
+{const r=itRoom('it-meeting-small');for(const f of NEW_FURNITURE.filter(f=>f.room===r.id)){
+ if(f.kind==='cabinet')Object.assign(f,{x:r.x+flush(-r.w/2,.35),z:r.z+flush(r.d/2,.75),w:.7,d:1.5,rotation:Math.PI/2});
+ if(f.kind==='screen')Object.assign(f,{kind:'projectionScreen',w:6,h:2.6});
+}}
+/** Elevator shell and door-surround colliders. The lobby already has its own shell, so it only adds the surround. */
+const LIFT_FURNITURE:Partial<Record<FloorId,Furniture[]>>=Object.fromEntries((['G','1','2','4'] as FloorId[]).map(id=>[id,liftColliders(floorConfig(id).landing,liftFacing(id),id!=='G').map((r,i):Furniture=>({id:`${id}-lift-${i}`,kind:'liftCore',room:`${id}:hallway`,...r,h:3.4}))]));
+export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?FURNITURE:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?[...LOBBY_FURNITURE,...LIFT_FURNITURE.G!]:LIFT_FURNITURE[f]??[];
 export const floorSeats=(f:FloorId)=>f==='3'?SEATS:f==='1'?NEW_SEATS:f==='G'?LOBBY_SEATS:[];
 export const floorBeds=(f:FloorId):Bed[]=>f==='1'?IT_BEDS:f==='3'?BEDS:[];
 /** IT auditorium stage and stepped seating, relative to wherever the room sits on the plan. */
@@ -150,8 +142,16 @@ const wallCache=new Map<FloorId,Rect[]>(),outlineCache=new Map<FloorId,Rect[]>()
 export function floorOutline(floor:FloorId):Rect[]{if(!outlineCache.has(floor))outlineCache.set(floor,outline(floorAreas(floor)));return outlineCache.get(floor)!;}
 /** True when a wall lies on the building's outer skin (rendered as facade glazing, except the lift core). */
 export function isExteriorWall(floor:FloorId,w:Rect){const horizontal=w.w>=w.d;return floorOutline(floor).some(s=>(s.w>=s.d)===horizontal&&(horizontal?Math.abs(s.z-w.z)<.01&&w.x-w.w/2>=s.x-s.w/2-.01&&w.x+w.w/2<=s.x+s.w/2+.01:Math.abs(s.x-w.x)<.01&&w.z-w.d/2>=s.z-s.d/2-.01&&w.z+w.d/2<=s.z+s.d/2+.01));}
-export function floorWalls(floor:FloorId):Rect[]{if(floor==='3')return WALLS;if(wallCache.has(floor))return wallCache.get(floor)!;const walls:Rect[]=[];for(const r of floorRooms(floor).filter(r=>r.enclosed)){const e=entrance(r),horizontal=r.side==='north'||r.side==='south',lo=horizontal?r.x-r.w/2:r.z-r.d/2,hi=horizontal?r.x+r.w/2:r.z+r.d/2,center=horizontal?e.x:e.z;const segment=(c:number,length:number,opposite=false):Rect=>horizontal?{x:c,z:opposite?2*r.z-e.z:e.z,w:length,d:.18}:{x:opposite?2*r.x-e.x:e.x,z:c,w:.18,d:length};for(const w of [segment((lo+center-1.05)/2,center-1.05-lo),segment((hi+center+1.05)/2,hi-center-1.05),segment((lo+hi)/2,hi-lo,true)])addWall(walls,w);if(horizontal){addWall(walls,{x:lo,z:r.z,w:.18,d:r.d});addWall(walls,{x:hi,z:r.z,w:.18,d:r.d});}else{addWall(walls,{x:r.x,z:lo,w:r.w,d:.18});addWall(walls,{x:r.x,z:hi,w:r.w,d:.18});}}for(const w of floorOutline(floor))addWall(walls,w);wallCache.set(floor,walls);return walls;}
-export function floorCanStand(p:Vec,floor:FloorId,radius=.28){if(floor==='3')return canStand(p,radius);const areas=floorConfig(floor).areas;return (areas?areas.some(a=>inside(p,a,.001)):inside(p,floorConfig(floor).bounds,-radius))&&![...floorWalls(floor),...floorFurniture(floor).filter(f=>f.solid!==false&&!['tv','screen','whiteboard','inventory','cctvWall'].includes(f.kind))].some(r=>inside(p,r,radius));}
+/** Room walls (door gap on enclosed rooms, plus any open pathways), then the outer skin where no room wall stands. */
+export function floorWalls(floor:FloorId):Rect[]{if(floor==='3')return WALLS;if(wallCache.has(floor))return wallCache.get(floor)!;const walls:Rect[]=[];
+ for(const r of floorRooms(floor).filter(r=>r.enclosed||r.walled)){const e=entrance(r);
+  for(const side of ['north','south','west','east'] as const){const horizontal=side==='north'||side==='south',line=horizontal?(side==='north'?r.z-r.d/2:r.z+r.d/2):(side==='west'?r.x-r.w/2:r.x+r.w/2),center=horizontal?r.x:r.z;
+   let parts:Interval[]=horizontal?[[r.x-r.w/2,r.x+r.w/2]]:[[r.z-r.d/2,r.z+r.d/2]];
+   if(r.enclosed&&side===r.side){const door=horizontal?e.x:e.z;parts=cut(parts,door-1.05,door+1.05);}
+   for(const o of r.openings??[])if(o.side===side)parts=cut(parts,center+o.offset-o.width/2,center+o.offset+o.width/2);
+   for(const [a,b] of parts)if(b-a>.05)addWall(walls,horizontal?{x:(a+b)/2,z:line,w:b-a,d:.18}:{x:line,z:(a+b)/2,w:.18,d:b-a});}}
+ for(const w of floorOutline(floor))addWall(walls,w);wallCache.set(floor,walls);return walls;}
+export function floorCanStand(p:Vec,floor:FloorId,radius=.28){if(floor==='3')return canStand(p,radius);const areas=floorConfig(floor).areas;return (areas?areas.some(a=>inside(p,a,.001)):inside(p,floorConfig(floor).bounds,-radius))&&![...floorWalls(floor),...floorFurniture(floor).filter(f=>f.solid!==false&&!['tv','screen','projectionScreen','bulletin','whiteboard','inventory','cctvWall'].includes(f.kind))].some(r=>inside(p,r,radius));}
 export function floorStep(p:Player,input:Vec,dt:number,doors:Doors,sprint=false,locks:Record<string,{locked:boolean}>={}){const len=Math.max(1,Math.hypot(input.x,input.z)),dist=Math.min(.1,Math.max(0,dt))*(sprint?SPRINT_SPEED:SPEED),steps=Math.max(1,Math.ceil(dist/.12)),start={x:p.x,z:p.z};for(let n=0;n<steps;n++)for(const axis of ['x','z'] as const){const q={x:p.x,z:p.z};q[axis]+=input[axis]/len*dist/steps;if(floorCanStand(q,p.floor)&&floorGroundHeight(q,p.floor)-floorGroundHeight(p,p.floor)<=.301&&!(floorRoomAt(q,p.floor)!==p.room&&locks[floorRoomAt(q,p.floor)]?.locked)&&!floorRooms(p.floor).some(r=>p.room!==r.id&&doors[r.id]?.closed&&inside(q,doorRect(r.id),.28)))Object.assign(p,q);}p.moving=Math.hypot(start.x-p.x,start.z-p.z)>.001;if(p.moving)p.rotation=Math.atan2(input.x,input.z);p.room=floorRoomAt(p,p.floor);}
 export const ROOM_ENTRANCES:Record<string,string[]>={};
 export const roomEntrances=(id:string)=>ROOM_ENTRANCES[id]||[id];

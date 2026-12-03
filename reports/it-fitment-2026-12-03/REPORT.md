@@ -48,3 +48,27 @@ Limitation: on Social Media (floor 3) the corridor at the lift is 4 m wide, narr
 
 ## Release notes
 Protocol 9 (geometry changed). Deploy the Render backend first, then let Pages publish; the Pages workflow now waits for protocol 9. No database migration. Rollback: frontend and backend together to `8b80927` (code `339d62b`) / protocol 8.
+
+## Revision 2 — review notes from December 3 (local, not deployed)
+
+Checklist of every item requested, with where to look:
+
+- [x] **Elevator surround is solid**: players and NPCs (including guards) can no longer walk into the stone frame either side of the doors, on the lobby, IT, and floors 2 and 4. The doorway itself stays open. (`liftColliders` in `shared/building.ts`)
+- [x] **IT DEPARTMENT sign redesigned**: framed dark-green panel with brass trim, the four-petal brand emblem, a large "IT DEPARTMENT" title and "LEVEL 01 · ENGINEERING & OPERATIONS"; "Commons → / Workrooms ↑" removed. Planters frame it. (`rev2-it-sign.jpg`)
+- [x] **Engineering file cabinet**: tucked into the front-left corner, flush to both walls, drawers facing the room.
+- [x] **Engineering printer**: tucked into the front-right corner, flush to both walls, facing the room.
+- [x] **Engineering "ooooffice / A little closer" screen removed**; replaced by one big 6 m team bulletin board in its place; the small pinboard on the left is gone. (`rev2-engineering-bulletin.jpg`)
+- [x] **Commons title removed** (no floating "THE COMMONS" sign).
+- [x] **Commons separated from the offices**: 3 m walkways (about three people wide) between the Commons and the Manager/Lead offices and between it and the Krams/Augustine offices. Office doors now open onto the walkways, not into the Commons. (`rev2-commons-walkway.jpg`)
+- [x] **Commons glass walls** like the pantry, with an opening on each side so it stays a public, doorless space.
+- [x] **Storage**: the floating "INVENTORY / E — Open computer" label is gone; the "Open Inventory Computer" prompt appears when you walk up to the desk.
+- [x] **Veranda**: "TAKE A BREATH" sign removed; open pathways at both ends, so you can walk through it from the north corridor to the south corridor and on to the Small Meeting Room. It moved to the east end of the floor to make room for the walkways. (`rev2-veranda-pathway.jpg`)
+- [x] **EA — Krams**: file cabinet in the corner facing the room; "EA · KRAMS" board removed.
+- [x] **EA — Augustine**: file cabinet in the corner facing the room; "EA · AUGUSTINE" board removed.
+- [x] **Small Meeting Room**: cabinet in the corner facing the table; the "All Together / Ideas worth sharing" panel replaced by a 6 m projection screen with a projected slide and a ceiling projector; bulletin board kept; table now has smooth rounded ends. (`rev2-meeting-room.jpg`)
+- [x] **IT Employees Room**: screen replaced by the big bulletin board; cabinet and printer pushed tight into the corners (they already faced the right way).
+- [x] Server Room, CCTV Room, All Together Auditorium, Sleeping Quarters: no changes, as requested.
+
+Also tidied for consistency (not requested): the Manager's and Lead's cabinets now stand flush against the wall facing the room; the rounded meeting-table shape is the shared table, so the Social Media meeting table gets the same smooth ends.
+
+Validation: 126/126 tests (5 new: elevator surround on every floor, Commons walkways/glass/openings, veranda pass-through, cabinets and printers flush and facing the room, bulletin and projection screen), typecheck and `/ooooffice/` build pass; browser checks of the sign, Engineering board, Commons walkway, meeting room and veranda pathway. Isolated 50-client, 60-second load test passed again: 0 disconnects, mean server tick 2.7 ms (max 52 ms).
