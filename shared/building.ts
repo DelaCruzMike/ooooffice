@@ -42,7 +42,7 @@ export const floorAreas=(id:FloorId):Rect[]=>floorConfig(id).areas??[floorConfig
 export const liftFacing=(id:FloorId):'east'|'south'=>id==='1'||id==='3'?'east':'south';
 const mgr=IT_ROOMS[0];
 // Cat spots match the manager's office plan: tower in the south-west corner, bowls in front of the aquarium.
-export const IT_CAT_SPOTS={tower:{x:mgr.x-4.5,z:mgr.z+4},towerApproach:{x:mgr.x-3.5,z:mgr.z+4},food:{x:mgr.x-4.3,z:mgr.z-3},water:{x:mgr.x-3.6,z:mgr.z-3}};
+export const IT_CAT_SPOTS={tower:{x:mgr.x-4.5,z:mgr.z+4},towerApproach:{x:mgr.x-3.5,z:mgr.z+4},food:{x:mgr.x-3.45,z:mgr.z-4.4},water:{x:mgr.x-3.45,z:mgr.z-3.4}};
 export const floorRooms=(floor:FloorId)=>floor==='3'?ROOMS:floor==='1'?IT_ROOMS:[];
 export const allRooms=()=>[...ROOMS,...IT_ROOMS];
 export const roomFloor=(id:string):FloorId=>id.startsWith('it-')?'1':'3';
@@ -62,21 +62,22 @@ function rel(id:string,kind:string,dx:number,dz:number,w:number,d:number,h=1,ext
 function relSeat(id:string,dx:number,dz:number,rotation=0,kind:Seat['kind']='shared',y=0,label='seat'){const r=itRoom(id);seatAt(id,r.x+dx,r.z+dz,rotation,kind,y,label);}
 function relDesk(id:string,dx:number,dz:number,rotation=0,kind='desk'){const r=itRoom(id);desk(id,r.x+dx,r.z+dz,rotation,kind);}
 
-// Manager and lead engineer face their doors: the desk sits across the room on the door's axis, with the
-// bookshelf behind on the west wall and the guest chairs between desk and door.
-function facingDoorDesk(id:string){const r=itRoom(id),dz=r.doorOffset??0;
- prop('executive',id,r.x-2.35,r.z+dz,1.3,3,1.5,{rotation:Math.PI/2,monitors:1});seatAt(id,r.x-3.6,r.z+dz,Math.PI/2,'desk');
- for(const side of [-1,1])seatAt(id,r.x-.6,r.z+dz+side*.95,-Math.PI/2-side*.15,'shared',0,'guest');return dz;}
+// Manager and lead engineer face their doors: the desk sits on the room's centre line, with the bookshelf
+// behind on the west wall and the guest chairs between desk and door.
+const DESK={x:-2.1,seat:-3.35,guests:-.35};
+function facingDoorDesk(id:string,dz=0){const r=itRoom(id);
+ prop('executive',id,r.x+DESK.x,r.z+dz,1.3,3,1.5,{rotation:Math.PI/2,monitors:1});seatAt(id,r.x+DESK.seat,r.z+dz,Math.PI/2,'desk');
+ for(const side of [-1,1])seatAt(id,r.x+DESK.guests,r.z+dz+side*.95,-Math.PI/2-side*.15,'shared',0,'guest');}
 // Manager (desk, bookshelf and aquarium come from the shared manager standard and are re-placed below):
 // cats' corner along the south wall, bowls in front of the aquarium, standee and cabinet in the east corners.
 rel('it-manager','catTower',-4.5,4,1.4,1.4,1.7);rel('it-manager','catBed',-2,4.3,1.2,1,.2);rel('it-manager','litter',0,4.4,1,.8,.3);
-rel('it-manager','food',-4.3,-3.85,.5,.5,.15);rel('it-manager','waterBowl',-3.6,-3.85,.5,.5,.15);
+rel('it-manager','food',-4.25,-4.4,.5,.5,.15);rel('it-manager','waterBowl',-4.25,-3.4,.5,.5,.15);
 rel('it-manager','cabinet',flush(5.5,.65),flush(5,.35),1.3,.7,1.4,{rotation:Math.PI});rel('it-manager','hyeriStandee',flush(5.5,.5),flush(-5,.2),1,.4,1.85);
-rel('it-manager','bin',-3.3,1.2,.6,.6,.8);rel('it-manager','planter',flush(5.5,.33),2.4,.65,.65,1.2);
-// Lead engineer: the after-hours sound lab fills the corner beside the door, well clear of the desk and chairs.
-{const id='it-lead',r=itRoom(id),dz=facingDoorDesk(id);rel(id,'bookshelf',flush(-r.w/2,.275),dz,.55,3.6,2.4);
+rel('it-manager','bin',-2.2,2.3,.6,.6,.8);rel('it-manager','planter',flush(5.5,.33),2.4,.65,.65,1.2);
+// Lead engineer: centred desk, the after-hours sound lab in the corner beside the door, bin in the far corner.
+{const id='it-lead',r=itRoom(id);facingDoorDesk(id);rel(id,'bookshelf',flush(-r.w/2,.275),0,.55,3.6,2.4);
  rel(id,'bandCorner',flush(r.w/2,1.75),flush(r.d/2,2),3.5,4,2,{flip:true});rel(id,'cabinet',1.6,flush(-r.d/2,.35),1.3,.7,1.4);
- rel(id,'bin',flush(-r.w/2,.3),.6,.6,.6,.8);rel(id,'planter',-4.9,3.4,.65,.65,1.2);}
+ rel(id,'bin',flush(-r.w/2,.3),flush(-r.d/2,.3),.6,.6,.8);rel(id,'planter',-4.9,3.4,.65,.65,1.2);}
 // Executive assistants. Krams has the door in the south half and the desk at the north wall; Augustine is the
 // mirror image, so in both offices you walk in behind the guest chairs rather than beside the desk.
 for(const [id,way] of [['it-krams',1],['it-augustine',-1]] as const){const r=itRoom(id);
@@ -120,15 +121,17 @@ for(const z of [-3.65,-8.55])prop('planter','1:hallway',IT_HALL.x-IT_HALL.w/2+.6
 applyDepartmentDefaults({common:itRoom('it-common'),pantry:itRoom('it-pantry'),sleeping:itRoom('it-sleeping'),manager:itRoom('it-manager'),meeting:itRoom('it-meeting-small'),auditorium:itRoom('it-auditorium')},{furniture:NEW_FURNITURE,seats:NEW_SEATS,beds:IT_BEDS});
 // IT manager: the shared manager pieces re-placed so the manager faces the door, bookshelf behind on the west
 // wall and the aquarium hugging the north-west corner right beside it.
-{const r=itRoom('it-manager'),dz=r.doorOffset??0,mine=NEW_FURNITURE.filter(f=>f.room===r.id),place=(kind:string,v:Partial<Furniture>&{x:number;z:number})=>Object.assign(mine.find(f=>f.kind===kind)!,{...v,x:r.x+v.x,z:r.z+v.z});
- place('executive',{x:-2.35,z:dz,w:1.3,d:3,rotation:Math.PI/2});place('bookshelf',{x:flush(-r.w/2,.275),z:-1.3,w:.55,d:5.8});place('aquarium',{x:flush(-r.w/2,1),z:flush(-r.d/2,.35),w:2,d:.7});
- const seats=NEW_SEATS.filter(s=>s.room===r.id);Object.assign(seats.find(s=>s.kind==='desk')!,{x:r.x-3.6,z:r.z+dz,rotation:Math.PI/2});
- seats.filter(s=>s.kind!=='desk').forEach((s,i)=>{const side=i?1:-1;Object.assign(s,{x:r.x-.6,z:r.z+dz+side*.95,rotation:-Math.PI/2-side*.15});});}
+{const r=itRoom('it-manager'),mine=NEW_FURNITURE.filter(f=>f.room===r.id),place=(kind:string,v:Partial<Furniture>&{x:number;z:number})=>Object.assign(mine.find(f=>f.kind===kind)!,{...v,x:r.x+v.x,z:r.z+v.z});
+ place('executive',{x:DESK.x,z:0,w:1.3,d:3,rotation:Math.PI/2});place('bookshelf',{x:flush(-r.w/2,.275),z:0,w:.55,d:5.8});place('aquarium',{x:flush(-r.w/2,.35),z:flush(-r.d/2,1),w:.7,d:2});
+ const seats=NEW_SEATS.filter(s=>s.room===r.id);Object.assign(seats.find(s=>s.kind==='desk')!,{x:r.x+DESK.seat,z:r.z,rotation:Math.PI/2});
+ seats.filter(s=>s.kind!=='desk').forEach((s,i)=>{const side=i?1:-1;Object.assign(s,{x:r.x+DESK.guests,z:r.z+side*.95,rotation:-Math.PI/2-side*.15});});}
 // IT Commons: sofas in a U open toward the TV (the screen-facing sofa moves behind the coffee table), and
 // Connect Four beside the chess table.
 {const r=itRoom('it-common'),mine=NEW_FURNITURE.filter(f=>f.room===r.id),seats=NEW_SEATS.filter(s=>s.room===r.id);
  const back=mine.find(f=>f.kind==='sofa'&&f.w>f.d)!,dz=r.z+IT_COMMONS.backSofa.z-back.z;back.z+=dz;back.w=6;for(const s of seats.filter(s=>s.id.includes('-sofa-0-')))s.z+=dz;
- // Added after the shared standard, which keeps only its own single table.
+ // Two pool tables side by side with room for cues between; the second is added after the shared standard,
+ // which keeps only its own single table.
+ Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z});
  rel('it-common','billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,4,2.15,.95);
  const c4=mine.find(f=>f.kind==='connect4')!,cx=r.x+IT_COMMONS.connect4.x,cz=r.z+IT_COMMONS.connect4.z,ddx=cx-c4.x,ddz=cz-c4.z;Object.assign(c4,{x:cx,z:cz});for(const s of seats.filter(s=>s.id.includes('connect4')))Object.assign(s,{x:s.x+ddx,z:s.z+ddz});}
 // IT meeting room: a wide projection screen instead of the printed panel, and the cabinet tucked into the

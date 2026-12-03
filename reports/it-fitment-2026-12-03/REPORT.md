@@ -89,3 +89,13 @@ Validation: 126/126 tests (5 new: elevator surround on every floor, Commons walk
 - [x] **Connect Four beside the chess table**, with its game position moved with it.
 
 Validation: 128/128 tests (new: Commons open with walkways, managers/leads facing their doors, EA entry behind the guest chairs, sound-lab clearance, U sofas, two pool tables, Connect Four beside chess), typecheck, `/ooooffice/` build, and the 50-client load test (0 disconnects, mean tick 2.8 ms).
+
+## Revision 4 — December 3 night (local, not deployed)
+
+- [x] **Manager**: "LEAD WITH CARE" board removed. Desk, chairs and bookshelf moved onto the room's centre line; the door was centred too, so the manager looks straight at it. The aquarium now stands along the same wall right beside the bookshelf, cat bowls in front of it.
+- [x] **Lead Engineer**: desk, chairs and bookshelf centred; trash bin tucked into the far-left corner. The door stays beside the sound lab (about 2 m off the desk's line) so the lab keeps its corner.
+- [x] **Commons — Connect Four** moved to the left of the chess table, side by side.
+- [x] **Commons — pool tables** side by side with 3.5 m between them; the new table is on the left. The playable table moved with its game position, and neither table blocks the TV. (`rev4-pool-tables.jpg`)
+- [x] **Veranda as a balcony**: no walls, open to both corridors, with a waist-high glass guardrail and handrail along the building edge only. (`rev4-veranda-balcony.jpg`)
+
+Validation: 128/128 tests (updated: centred desks and bookshelves, lead bin in the corner, Connect Four left of chess, pool tables side by side and clear of sofas and TV, open balcony with guardrail), typecheck, `/ooooffice/` build, 50-client load test (0 disconnects, mean tick 1.8 ms).

@@ -25,8 +25,12 @@ test('the Commons is open again, with a walkway at least three people wide to ev
 });
 
 test('the manager and lead engineer face their doors; visitors enter behind the EA guest chairs',()=>{
+ // Desks sit on the room's centre line facing the door wall; the manager's door is dead ahead, the lead's
+ // door stays beside the sound lab, a couple of metres off the line.
  for(const id of ['it-manager','it-lead']){const r=room(id),seat=NEW_SEATS.find(s=>s.room===id&&s.kind==='desk')!,door={x:r.x+r.w/2,z:r.z+(r.doorOffset??0)};
-  const toward=Math.atan2(door.x-seat.x,door.z-seat.z);assert.ok(Math.abs(Math.atan2(Math.sin(seat.rotation-toward),Math.cos(seat.rotation-toward)))<.05,`${id} faces the door`);}
+  assert.equal(seat.z,r.z,`${id} desk is centred`);assert.ok(Math.abs(seat.rotation-Math.PI/2)<1e-9,`${id} faces the door wall`);assert.ok(Math.abs(door.z-seat.z)<=(id==='it-manager'?0:2.5),`${id} door near the desk axis`);
+  assert.ok(NEW_FURNITURE.some(f=>f.room===id&&f.kind==='bookshelf'&&Math.abs(f.z-r.z)<.01),`${id} bookshelf centred behind the desk`);}
+ const lead=room('it-lead'),bin=NEW_FURNITURE.find(f=>f.room==='it-lead'&&f.kind==='bin')!;assert.ok(Math.abs(bin.x-bin.w/2-(lead.x-lead.w/2+.09))<.02&&Math.abs(bin.z-bin.d/2-(lead.z-lead.d/2+.09))<.02,'lead bin tucked in the corner');
  for(const id of ['it-krams','it-augustine']){const r=room(id),door={x:r.x-r.w/2,z:r.z+(r.doorOffset??0)},seat=NEW_SEATS.find(s=>s.room===id&&s.kind==='desk')!,guests=NEW_SEATS.filter(s=>s.room===id&&s.id.includes('guest'));
   for(const g of guests)assert.ok(Math.hypot(g.x-door.x,g.z-door.z)<Math.hypot(seat.x-door.x,seat.z-door.z),`${id}: guests sit between the door and the desk`);
   assert.ok(Math.abs(seat.z-door.z)>2,`${id}: the door is not beside the desk`);}
@@ -36,14 +40,18 @@ test('the manager and lead engineer face their doors; visitors enter behind the 
 test('IT Commons: U-shaped sofas toward the TV, two pool tables, Connect Four beside chess',()=>{
  const mine=NEW_FURNITURE.filter(f=>f.room==='it-common'),tv=mine.find(f=>f.kind==='tv')!,table=mine.find(f=>f.kind==='table')!,sofas=mine.filter(f=>f.kind==='sofa');
  const back=sofas.find(f=>f.w>f.d)!;assert.ok(back.z>table.z&&table.z>tv.z,'TV, table, then the back sofa');for(const side of sofas.filter(f=>f.d>f.w))assert.ok(Math.abs(side.x-table.x)<4.5&&side.z<back.z);
- assert.equal(mine.filter(f=>f.kind==='billiards').length,2);
- const chess=mine.find(f=>f.kind==='chess')!,c4=mine.find(f=>f.kind==='connect4')!;assert.ok(Math.hypot(chess.x-c4.x,chess.z-c4.z)<4&&Math.abs(chess.z-c4.z)<.01);
+ const pools=mine.filter(f=>f.kind==='billiards').sort((a,b)=>a.x-b.x);assert.equal(pools.length,2);assert.equal(pools[0].z,pools[1].z,'pool tables side by side');assert.ok(pools[1].x-pools[0].x-pools[0].w>=2.4,'room for cues between the tables');
+ for(const p of pools)for(const s of sofas)assert.ok(Math.abs(p.x-s.x)>=(p.w+s.w)/2||Math.abs(p.z-s.z)>=(p.d+s.d)/2,'pool tables clear of the sofas');assert.ok(pools.every(p=>p.x-p.w/2>tv.x+tv.w/2-.01),'pool tables do not block the TV');
+ const playable=ACTIVITIES.find(a=>a.id==='it-pool-commons')!;assert.ok(pools.some(p=>p.x===playable.board.x&&p.z===playable.board.z),'the playable table is one of the two');assert.ok(floorCanStand(playable.position,'1'));
+ const chess=mine.find(f=>f.kind==='chess')!,c4=mine.find(f=>f.kind==='connect4')!;assert.ok(c4.x<chess.x&&chess.x-c4.x<4&&Math.abs(chess.z-c4.z)<.01,'Connect Four on the left of the chess table');
  const game=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!;assert.deepEqual(game.board,{x:c4.x,z:c4.z});assert.ok(floorCanStand(game.position,'1'));
 });
 
 test('the veranda is an open-air pass-through between the north and south corridors',()=>{
- const v=room('it-veranda');assert.equal(newDoors()['it-veranda'],undefined);
- for(const z of[v.z-v.d/2-.6,v.z-v.d/2,v.z-v.d/2+.6,v.z+v.d/2-.6,v.z+v.d/2,v.z+v.d/2+.6])assert.ok(floorCanStand({x:v.x,z},'1'),`pathway ${z}`);
+ const v=room('it-veranda');assert.equal(newDoors()['it-veranda'],undefined);assert.ok(!v.walled&&!v.enclosed,'open balcony');
+ // Open along its whole north and south sides; only the building edge has a (guard)rail.
+ for(const x of[v.x-1,v.x,v.x+1])for(const z of[v.z-v.d/2-.6,v.z-v.d/2,v.z-v.d/2+.6,v.z+v.d/2-.6,v.z+v.d/2,v.z+v.d/2+.6])assert.ok(floorCanStand({x,z},'1'),`open edge ${x},${z}`);
+ for(const z of[v.z-6,v.z,v.z+6])assert.equal(floorCanStand({x:v.x+v.w/2,z},'1'),false,'guardrail along the edge');
  assert.equal(floorRoomAt({x:v.x,z:v.z+v.d/2+1},'1'),'1:hallway');assert.ok(floorCanStand({x:room('it-meeting-small').x,z:v.z+v.d/2+1.5},'1'));
 });
 

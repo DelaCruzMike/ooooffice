@@ -8,7 +8,7 @@ import type {OfficeRoom,Rect} from './world.js';
 const span=(id:string,name:string,x0:number,x1:number,z0:number,z1:number,side:OfficeRoom['side'],extra:Partial<OfficeRoom>={}):OfficeRoom=>({id,name,short:name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,seats:0,side,enclosed:true,color:'#a3b6ba',...extra});
 export const IT_ROOMS:OfficeRoom[]=[
  // Middle band: executive offices face the walkways beside the Commons.
- span('it-manager','IT Department Manager',-26,-15,-9,1,'east',{seats:1,color:'#b3a080',doorOffset:-1}),
+ span('it-manager','IT Department Manager',-26,-15,-9,1,'east',{seats:1,color:'#b3a080'}),
  span('it-lead','Lead Engineer Office',-26,-15,1,9,'east',{seats:1,doorOffset:-2}),
  // North block: backs on the north facade, doors onto the north corridor.
  span('it-engineering','Engineering & Developers',-17,0,-22,-12,'south',{seats:14}),
@@ -20,8 +20,8 @@ export const IT_ROOMS:OfficeRoom[]=[
  span('it-common','The Commons',-12,18,-9,9,'north',{enclosed:false,color:'#b6a07c'}),
  span('it-pantry','Pantry',-31,-17,-28,-12,'south',{color:'#c9c9b9'}),
  span('it-sleeping','Sleeping Quarters',-31,-19,12,29,'north'),
- // Open-air balcony: a pathway at each end joins the north and south corridors.
- span('it-veranda','Veranda',29,35,-9,9,'north',{enclosed:false,walled:true,color:'#bda67f',openings:[{side:'north',offset:0,width:2.4},{side:'south',offset:0,width:2.4}]}),
+ // Open-air balcony: no walls, open to both corridors, with a guardrail along the building edge.
+ span('it-veranda','Veranda',29,35,-9,9,'north',{enclosed:false,color:'#bda67f'}),
  span('it-meeting-small','Small Meeting Room',18,29,12,22,'north'),
  span('it-auditorium','All Together Auditorium',-19,1,12,26,'north',{doorOffset:-7.5}),
  span('it-server','Server Room',0,8,-22,-12,'south'),
@@ -34,4 +34,4 @@ export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const IT_CORRIDORS:Rect[]=[{x:2,z:-10.5,w:66,d:3},{x:2,z:10.5,w:66,d:3}];
 export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];
 /** IT Commons pieces placed differently from the shared Commons standard (relative to the room centre). */
-export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-4.6,z:4.5},secondPoolTable:{x:5.5,z:-4.6}};
+export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-11.4,z:4.5},poolTable:{x:3,z:-4.6},secondPoolTable:{x:-3.5,z:-4.6}};
