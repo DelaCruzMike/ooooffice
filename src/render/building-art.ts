@@ -6,34 +6,43 @@ import {glass,decorateFloor,cityBackdrop} from './office-life';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
-import {FLOORS,floorConfig,floorRooms,floorWalls,floorFurniture,floorSeats,IT_GLASS_OFFICES,type FloorId} from '../../shared/building';
+import {FLOORS,floorConfig,floorRooms,floorWalls,floorFurniture,floorSeats,floorAreas,isExteriorWall,liftFacing,IT_GLASS_OFFICES,IT_ROOMS,type FloorId} from '../../shared/building';
 import {entrance,type Furniture,type Snapshot} from '../../shared/world';
 import type {OfficeArt} from './art';
 export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),b=f.bounds,height=floor==='G'?7:3.4;
- a.box('stone floor',b.x,-.1,b.z,b.w,.2,b.d,'#c0c9c4');if(floor==='1'){a.box('main ceiling',-8.5,height,b.z,87,.15,b.d,'#e3e5de');a.box('north east ceiling',43.5,height,-29,17,.15,42,'#e3e5de');a.box('south east ceiling',43.5,height,26,17,.15,32,'#e3e5de');}else a.box('ceiling',b.x,height,b.z,b.w,.15,b.d,'#e3e5de');
+ // Slab and ceiling follow the floor's own outline; open-air rooms such as the veranda have no ceiling.
+ const areas=floorAreas(floor),outdoor=(r:object)=>(r as {roomType?:string}).roomType==='veranda';
+ for(const r of areas){a.box('stone floor',r.x,-.1,r.z,r.w,.2,r.d,'#c0c9c4');if(!outdoor(r))a.box('ceiling',r.x,height,r.z,r.w,.15,r.d,'#e3e5de');}
  for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,r.color);a.placard(r);}
- for(const w of floorWalls(floor)){const outside=Math.abs(w.x-(b.x-b.w/2))<.1||Math.abs(w.x-(b.x+b.w/2))<.1||Math.abs(w.z-(b.z-b.d/2))<.1||Math.abs(w.z-(b.z+b.d/2))<.1;
- const owner=floorRooms(floor).find(r=>r.enclosed&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1));
- if(floor==='1'&&(outside||owner?.id==='it-pantry'||owner?.id==='it-veranda'))glass(a,w.x,w.z,w.w,w.d,height-.2);
- else if(floor==='1'&&owner&&IT_GLASS_OFFICES.includes(owner.id)){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
+ for(const w of floorWalls(floor)){const outside=isExteriorWall(floor,w),core=Boolean(f.liftWall&&Math.abs(w.x-f.liftWall.x)<=f.liftWall.w/2+.01&&Math.abs(w.z-f.liftWall.z)<=f.liftWall.d/2+.01);
+ // A wall can belong to two neighbouring rooms; it is only see-through when every owner is glazed.
+ const owners=floorRooms(floor).filter(r=>r.enclosed&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda'];
+ if(floor==='1'&&core)a.box('lift core wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');
+ else if(floor==='1'&&(outside||owners.length&&owners.every(id=>open.includes(id))))glass(a,w.x,w.z,w.w,w.d,height-.2);
+ else if(floor==='1'&&owners.length&&owners.every(id=>IT_GLASS_OFFICES.includes(id)||open.includes(id))){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
  else if(floor==='G'&&outside&&w.z>0)glass(a,w.x,w.z,w.w,w.d,height-.2);else a.box('wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');}
  decorateFloor(a,floor);if(floor==='G'||floor==='1')cityBackdrop(a,floor);
  for(const p of floorFurniture(floor))special(a,p);
  for(const s of floorSeats(floor))if(s.room!=='it-pantry'&&!s.id.includes('-sofa-')&&!s.id.includes('-bench-')&&!s.id.startsWith('lobby-'))a.chair(s.x,s.z,s.rotation,s.y,s.kind==='desk'&&s.room==='it-manager',s.id.includes('-guest-'),s.room==='it-auditorium'?'auditorium':s.room==='it-veranda'?'outdoor':s.room==='it-meeting-small'?'conference':'office');
  if(floor==='1'){
- for(let row=1;row<5;row++)for(const side of[-1,1])a.box('IT auditorium tier',31+side*4.9,row*.125,29.2+row*1.8,7.8,row*.25,row===4?2.6:1.8,'#9b9e91');
+ const hall=IT_ROOMS.find(r=>r.id==='it-auditorium')!,veranda=IT_ROOMS.find(r=>r.id==='it-veranda')!;
+ for(let row=1;row<5;row++)for(const side of[-1,1])a.box('IT auditorium tier',hall.x+side*4.9,row*.125,hall.z-2.8+row*1.8,7.8,row*.25,row===4?2.6:1.8,'#9b9e91');
  // A smooth central aisle links the five raised seating rows.
- for(let i=0;i<36;i++)a.box('IT auditorium ramp',31,(i/35)/2,29.2+i*.2,1.95,Math.max(.01,i/35),.21,'#aab3a2');
- for(const x of[36,48]){a.box('pergola post',x,1.55,1,.12,3.1,.12,'#a3a896');a.box('pergola beam',x,3.13,1,.14,.14,18,'#adb09b');}for(let z=-7;z<10;z+=1.5)a.box('pergola slat',42,3.14,z,12,.12,.13,'#b2b39d');
- a.text('IT DEPARTMENT\nCommons →  •  Workrooms ↑',-48.6,2.7,7,3,.65,'#edf0e6','#405950',Math.PI/2);
+ for(let i=0;i<36;i++)a.box('IT auditorium ramp',hall.x,(i/35)/2,hall.z-2.8+i*.2,1.95,Math.max(.01,i/35),.21,'#aab3a2');
+ // Open pergola over the veranda balcony.
+ for(const side of[-1,1])for(const dz of[-veranda.d/2+.4,0,veranda.d/2-.4])a.box('pergola post',veranda.x+side*(veranda.w/2-.4),1.55,veranda.z+dz,.12,3.1,.12,'#a3a896');
+ for(const side of[-1,1])a.box('pergola beam',veranda.x+side*(veranda.w/2-.4),3.13,veranda.z,.14,.14,veranda.d,'#adb09b');for(let z=veranda.z-veranda.d/2+1;z<veranda.z+veranda.d/2;z+=1.5)a.box('pergola slat',veranda.x,3.14,z,veranda.w-.4,.12,.13,'#b2b39d');
+ // Directory sign on the lift hall's core wall, readable from the hall.
+ a.text('IT DEPARTMENT\nCommons →  •  Workrooms ↑',f.liftWall!.x+.25,2.7,-6.2,3,.65,'#edf0e6','#405950',-Math.PI/2);
  }
 
- for(let x=b.x-b.w/2+4;x<b.x+b.w/2;x+=8)for(let z=b.z-b.d/2+4;z<b.z+b.d/2;z+=8){if(floor==='1'&&x>35&&z>-8&&z<10)continue;a.box('ceiling light',x,height-.25,z,2.3,.06,.4,'#f8f2d8');}
+ for(const r of areas.filter(r=>!outdoor(r))){const nx=Math.max(1,Math.round(r.w/8)),nz=Math.max(1,Math.round(r.d/8));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)a.box('ceiling light',r.x-r.w/2+(i+.5)*r.w/nx,height-.25,r.z-r.d/2+(j+.5)*r.d/nz,2.3,.06,.4,'#f8f2d8');}
  if(!f.prepared)a.text(`${f.name}\nFloor under preparation`,0,1.8,1,8,1.1,'#405950','',Math.PI);
  a.batch();for(const r of floorRooms(floor).filter(r=>r.enclosed)){const e=entrance(r),door=new TransformNode(`door-${r.id}`,a.scene);door.position.set(e.x,0,e.z);if(r.side==='east'||r.side==='west')door.rotation.y=Math.PI/2;door.metadata={closedRotation:door.rotation.y};a.box('door panel',0,1.35,0,2,2.7,.12,'#7a8e8b',door);a.box('glass inset',0,1.68,.07,1.6,1.5,.025,'#bfd5cf',door,.55);a.doors.set(r.id,door);}
  elevatorLanding(a,floor);
 }
 function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,z}=f;
+ if(f.kind==='liftCore')return; // Collision only: the elevator landing draws the shell.
 
  if(f.kind==='hyeriStandee'){const mesh=MeshBuilder.CreatePlane('Hyeri life-size cutout',{width:1.1,height:1.85},a.scene);mesh.position.set(x,.96,z);mesh.rotation.y=-Math.PI/4;const mat=new StandardMaterial('Hyeri printed standee',a.scene);const tex=new Texture(`${import.meta.env.BASE_URL}assets/hyeri-standee.png`,a.scene);tex.hasAlpha=true;mat.diffuseTexture=tex;mat.useAlphaFromDiffuseTexture=true;mat.backFaceCulling=false;mesh.material=mat;mesh.onDisposeObservable.add(()=>{tex.dispose();mat.dispose();});a.box('standee foot',x,.04,z,.7,.08,.45,'#424c4b');return;}
  if(f.kind==='lockerBench'){for(const dz of[-.85,.85])a.box('bench steel leg',x,.23,z+dz,.8,.46,.08,'#384d50');for(let i=0;i<5;i++)a.box('oak bench slat',x-.4+i*.2,.48,z,.16,.08,2.5,'#b69b72');return;}
@@ -47,7 +56,7 @@ function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,
  a.box('electric keyboard',x,.95,z-1.45,2,.15,.45,'#273a40');for(let i=0;i<21;i++){a.box('white piano key',x-.94+i*.09,1.04,z-1.35,.082,.035,.25,'#e9e7da');if(i%7!==2&&i%7!==6)a.box('black piano key',x-.90+i*.09,1.07,z-1.47,.045,.045,.15,'#192a30');}for(const dx of[-.65,.65])a.box('keyboard stand',x+dx,.45,z-1.45,.06,.9,.3,'#566b70');
  // Electric guitar on a stand, neck, frets, pickups and amplifier.
  a.sphere('guitar lower body',x+1.25,.55,z,.5,'#9d5554');a.sphere('guitar upper body',x+1.25,.75,z,.36,'#9d5554');a.box('guitar neck',x+1.25,1.15,z,.1,.75,.07,'#b7a381');a.box('guitar headstock',x+1.25,1.6,z,.16,.22,.08,'#ad9472');for(let i=0;i<8;i++)a.box('guitar fret',x+1.25,.85+i*.09,z+.045,.105,.015,.015,'#d6d8ce');a.box('guitar pickup',x+1.25,.65,z+.22,.15,.18,.04,'#293c42');a.box('guitar stand',x+1.25,.05,z,.6,.1,.5,'#34464c');a.box('guitar amplifier',x+1.2,.3,z-1.25,.7,.6,.45,'#273b40');a.box('amp grille',x+1.2,.3,z-1,.6,.4,.02,'#6d7c78');
- a.text('AFTER HOURS / SOUND LAB',x,2.3,z+1.8,3,.35,'#e8e2cc','#405458',Math.PI);for(let i=0;i<4;i++)a.box('acoustic panel',x-1.65,1.65,z-1.3+i*.8,.08,.9,.55,i%2?'#657680':'#7e8b83');return;}
+ a.text('AFTER HOURS / SOUND LAB',x,2.3,z+1.8,3,.35,'#e8e2cc','#405458',0);for(let i=0;i<4;i++)a.box('acoustic panel',x-1.65,1.65,z-1.3+i*.8,.08,.9,.55,i%2?'#657680':'#7e8b83');return;}
  if(f.kind==='ashtrayBin'){a.cyl('steel ashtray bin',x,.5,z,.6,1,'#657777');a.cyl('steel rim',x,1.02,z,.65,.08,'#bdc7c2');a.cyl('ash grate',x,1.065,z,.52,.015,'#34474b');a.box('bin opening',x,.65,z+.3,.38,.24,.03,'#24383b');return;}
  if(f.kind==='cctvWall'){for(let row=0;row<3;row++)for(let col=0;col<4;col++){const sx=x+(col-1.5)*2.65,sy=.65+row*.85;a.box('CCTV display frame',sx,sy,z,2.5,.78,.09,'#293d45');a.box('CCTV floor schematic',sx,sy,z+.055,2.35,.65,.02,'#5b7d80');for(let i=0;i<4;i++)a.box('CCTV schematic room',sx-.8+i*.5,sy,z+.07,.38,.3,.01,i%2?'#9cb5ac':'#c4c4a5');a.text(`CAM ${row*4+col+1} · PREVIEW`,sx,sy-.23,z+.085,2,.15,'#f0ecd7','',Math.PI);}return;}
  if(f.kind==='lamp'){a.cyl('bed lamp',x,.65,z,.035,1.3,'#697c76');a.cyl('warm lampshade',x,1.3,z,.35,.3,'#e3d6ad');return;}
@@ -63,7 +72,10 @@ function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,
  a.buildFurniture(f);
 }
 function liftDoors(a:OfficeArt,parent:TransformNode,z:number){for(const side of[-1,1]){const m=a.box('lift sliding panel',side*.55,1.4,z,1.08,2.8,.07,'#aab7b6',parent);m.metadata={liftDoor:side};}}
-export function elevatorLanding(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),e=f.landing,root=new TransformNode('lift landing',a.scene);root.position.set(e.x,0,e.z);if(floor==='1'||floor==='3')root.rotation.y=Math.PI/2;
+/** The lobby elevator is the building standard: every floor draws this same car and landing. */
+export function elevatorLanding(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),e=f.landing,root=new TransformNode('lift landing',a.scene);root.position.set(e.x,0,e.z);if(liftFacing(floor)==='east')root.rotation.y=Math.PI/2;
+ // Lobby finish carried up to each landing: limestone apron with brass edging in front of the doors.
+ if(floor!=='G'){a.box('limestone lift landing',0,.008,1.55,6.2,.016,2.9,'#d9d3bf',root);for(const side of[-1,1])a.box('brass landing inlay',side*2.65,.018,1.55,.045,.008,2.9,'#b79b61',root);a.box('brass landing inlay',0,.018,2.98,5.35,.008,.045,'#b79b61',root);}
  a.box('lift back enclosure',0,1.7,-2.5,5.8,3.4,.25,'#7b8582',root);
  for(const side of[-1,1]){a.box('lift enclosure side',side*2.8,1.7,-1.1,.25,3.4,3,'#b5b5a8',root);a.box('stone elevator surround',side*2,1.7,.1,1.4,3.4,.5,'#c4bca8',root);a.box('brass surround trim',side*1.42,1.5,.39,.065,3,.06,'#b5a580',root);a.box('interior handrail',side*1.8,1,-1,.07,.07,2.4,'#afbcba',root);}
  a.box('lift canopy',0,3.3,-.9,5.8,.2,3.4,'#b5b5a8',root);a.box('lift interior floor',0,.025,-1,5.4,.05,3,'#a4a296',root);a.box('lift illuminated ceiling',0,3.15,-1.2,2.4,.05,1,'#f5eacb',root);a.box('lift threshold',0,.04,.35,2.8,.08,.6,'#9caeac',root);

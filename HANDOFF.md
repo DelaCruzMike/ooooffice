@@ -334,3 +334,12 @@ The ChatGPT/Codex workspace was deactivated; work continues in Claude Code. See 
 - Validation before release: 114 tests, typecheck and `/ooooffice/` production build passed. No database migration.
 - Rollback: frontend and backend together to `732c2b8` / protocol 7.
 - Still outstanding: real multi-person voice/privacy acceptance, long-session resource measurements, full room-by-room walkthrough.
+
+## 2026-12-03 — IT floor fitment, lobby-standard elevator, NPC spacing (local review)
+
+Branch `it-floor-fitment-2026-12-03`, pushed for backup; not merged or deployed. Read `reports/it-fitment-2026-12-03/REPORT.md`.
+
+- IT floor rebuilt compact (~2,900 m² walkable vs 104 × 92 m before): rooms cut to contents, shared walls, outer rooms backed onto the facade, lift hall + two corridors + Commons as the only circulation. Lead beside manager; EAs share a wall. All room IDs and counts kept.
+- Lobby elevator is the standard on all floors (`LIFT`, `liftCollider`, solid core wall, limestone apron). Social Media's lift stays recessed because its corridor is narrower than the car.
+- NPCs repel each other (`NpcSystem.separate`); fixed-post staff hold position.
+- Protocol 9 locally (live is 8). 121 tests, typecheck and build pass. Deploy backend first when approved.

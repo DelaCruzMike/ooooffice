@@ -9,7 +9,7 @@ const player=(e:OfficeEngine,id:string,floor:'1'|'3')=>Object.assign(e.add(id,id
 test('new IT plan retains room identities, adjacent EAs, open commons and full-size amenities',()=>{
  assert.equal(IT_ROOMS.length,15);assert.equal(IT_ROOMS.find(r=>r.id==='it-common')!.enclosed,false);
  const krams=IT_ROOMS.find(r=>r.id==='it-krams')!,gus=IT_ROOMS.find(r=>r.id==='it-augustine')!;
- assert.equal(krams.x,gus.x);assert.equal(gus.z-krams.z-(krams.d+gus.d)/2,2);
+ assert.equal(krams.x,gus.x);assert.equal(gus.z-krams.z-(krams.d+gus.d)/2,0);
  for(const id of ['it-manager','it-krams','it-augustine'])assert.equal(NEW_SEATS.filter(s=>s.room===id&&s.id.includes('-guest-')).length,2);
  assert.equal(NEW_FURNITURE.filter(f=>f.room==='it-pantry'&&f.kind==='canteen').length,6);
  assert.equal(NEW_SEATS.filter(s=>s.room==='it-pantry').length,24);
@@ -17,7 +17,7 @@ test('new IT plan retains room identities, adjacent EAs, open commons and full-s
  assert.equal(NEW_SEATS.filter(s=>s.room==='it-auditorium').length,50);
  assert.equal(new Set(NEW_SEATS.filter(s=>s.room==='it-auditorium').map(s=>s.y)).size,5);
  assert.equal(NEW_SEATS.filter(s=>s.room==='it-cctv').length,2);
- const veranda=IT_ROOMS.find(r=>r.id==='it-veranda')!;assert.deepEqual([veranda.w,veranda.d],[14,18]);
+ const veranda=IT_ROOMS.find(r=>r.id==='it-veranda')!;assert.deepEqual([veranda.w,veranda.d],[6,18]);
  assert.ok(NEW_FURNITURE.some(f=>f.room==='it-veranda'&&f.kind==='ashtrayBin'));
  assert.ok(NEW_FURNITURE.some(f=>f.kind==='locker'&&Math.hypot(f.x-floorConfig('1').landing.x,f.z-floorConfig('1').landing.z)<8));
  for(const r of IT_ROOMS)assert.ok(NEW_FURNITURE.some(f=>f.room===r.id&&f.kind==='bin'),r.id);
@@ -51,4 +51,4 @@ test('direct IT preview requires no account and starts on a clear commons positi
 
 test('occupants can leave a closed IT room and meeting locks do not trap them',()=>{const e=new OfficeEngine(),p=player(e,'inside','1'),r=IT_ROOMS.find(r=>r.id==='it-meeting-small')!,entry=entrance(r);Object.assign(p,{x:entry.x,z:entry.z+1,room:r.id});e.doors[r.id].closed=true;e.locks[r.id].locked=true;for(let i=0;i<20;i++){e.input(p.id,{x:0,z:-1});e.tick(.05);}assert.notEqual(p.room,r.id);assert.equal(e.doors[r.id].closed,false);});
 
- test('revision keeps touching cubicle rows and usable server workstation and storage aisle',()=>{for(const id of ['it-engineering','it-employees']){const desks=NEW_FURNITURE.filter(f=>f.room===id&&f.kind==='cubicle'&&f.rotation===0).sort((a,b)=>a.x-b.x);assert.equal(desks.length,7);for(let i=1;i<desks.length;i++)assert.equal(desks[i].x-desks[i-1].x,(desks[i].w+desks[i-1].w)/2);}assert.equal(NEW_SEATS.filter(s=>s.room==='it-server'&&s.kind==='desk').length,1);assert.equal(NEW_FURNITURE.filter(f=>f.room==='it-storage'&&f.kind==='stockShelf').length,11);for(let z=23;z<28;z+=.25)assert.ok(floorCanStand({x:-42,z},'1'));assert.equal(NEW_FURNITURE.filter(f=>f.kind==='lockerBench').length,2);assert.ok(NEW_FURNITURE.some(f=>f.kind==='bandCorner'));assert.ok(NEW_FURNITURE.some(f=>f.kind==='hyeriStandee'));});
+ test('revision keeps touching cubicle rows and usable server workstation and storage aisle',()=>{for(const id of ['it-engineering','it-employees']){const desks=NEW_FURNITURE.filter(f=>f.room===id&&f.kind==='cubicle'&&f.rotation===0).sort((a,b)=>a.x-b.x);assert.equal(desks.length,7);for(let i=1;i<desks.length;i++)assert.equal(desks[i].x-desks[i-1].x,(desks[i].w+desks[i-1].w)/2);}assert.equal(NEW_SEATS.filter(s=>s.room==='it-server'&&s.kind==='desk').length,1);assert.equal(NEW_FURNITURE.filter(f=>f.room==='it-storage'&&f.kind==='stockShelf').length,11);const store=IT_ROOMS.find(r=>r.id==='it-storage')!;for(let z=store.z+1.5;z<store.z+4.6;z+=.25)assert.ok(floorCanStand({x:store.x,z},'1'));for(const side of[-1,1])for(let z=store.z-3.5;z<store.z+4.6;z+=.25)assert.ok(floorCanStand({x:store.x+side*1.7,z},'1'),`storage side aisle ${z}`);assert.equal(NEW_FURNITURE.filter(f=>f.kind==='lockerBench').length,2);assert.ok(NEW_FURNITURE.some(f=>f.kind==='bandCorner'));assert.ok(NEW_FURNITURE.some(f=>f.kind==='hyeriStandee'));});

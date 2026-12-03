@@ -10,13 +10,13 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (114 tests on 2026-12-01)
+    npm test                      # node:test suite (121 tests on 2026-12-03)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview
     npm run loadtest:building     # isolated 50-client local load test
 
-Preview links (dev only, no login):
+Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an exact spot):
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
 - IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
 - Social Media: http://127.0.0.1:5177/?preview-floor=3&preview-room=lounge
@@ -41,6 +41,10 @@ Key places: `shared/world.ts` (geometry, `PROTOCOL_VERSION`), `shared/building.t
 - Never set `NODE_ENV=test`, `ENABLE_LOAD_TEST` or `LOAD_TEST_KEY` on Render.
 - Supabase changes go through migrations in `supabase/`; row-level security stays on and the browser never touches tables directly.
 - Keep the microphone fix: prepare tracks and audio context before attaching gain/gate processors.
+
+## Floor plans
+
+Rooms are cut to their contents and share walls; see `docs/department-room-defaults.md` (fitting, elevator standard, NPC spacing) and `tests/it-fitment.test.ts`.
 
 ## Still open (as of 2026-12-01)
 

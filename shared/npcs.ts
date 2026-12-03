@@ -1,5 +1,5 @@
 import {LOBBY_LAYOUT} from './lobby.js';
-import {IT_CAT_SPOTS,floorCanStand,floorConfig,floorRoomAt,floorRooms,npcAllowedRoom,type FloorId} from './building.js';
+import {IT_CAT_SPOTS,IT_ROOMS,floorCanStand,floorConfig,floorRoomAt,floorRooms,npcAllowedRoom,type FloorId} from './building.js';
 import {inside,entrance,doorRect,type Vec,type Doors,type Player} from './world.js';
 export const GUARD_PHRASES=['OY GISING!!!','walang kanin busseeng?','oy ano yan? bawal yan ah!','bold ba yan pag bold di ako interesado','happe new year!!!'];
 export type NpcState=Vec&{id:string;name:string;floor:FloorId;profile:'guard'|'lobby-security'|'bartender'|'custodian'|'cat'|'musician'|'receptionist'|'ambient';variant:number;rotation:number;y:number;seat?:string;animation:'walk'|'idle'|'sweep'|'sit'|'sleep'|'look'|'shout'|'play'|'phone'|'read'|'coffee'|'type'|'chat'|'shake'|'serve'|'check';bubble:string;bubbleUntil:number;activityUntil?:number;activityAt?:number;};
@@ -9,9 +9,9 @@ export function npcDepartment(n:Pick<NpcState,'profile'|'floor'>):string {
 }
 // Keep the established staff indices stable: the three cats have individual render variants.
 const definitions:[string,FloorId,NpcState['profile'],number,number][]=[
- ['Chester','3','guard',-34,12],['Jay-R','1','guard',-18,-11],['Raymond','3','guard',12,12],
- ['Ate Neko','3','custodian',-30,12],['Ate Minda','1','custodian',-12,15],
- ['Wesley','1','cat',-30,2],['Nami','1','cat',-24,3],['Oli','1','cat',-23,-5],['Joms','1','musician',5,18],
+ ['Chester','3','guard',-34,12],['Jay-R','1','guard',-18,-10.5],['Raymond','3','guard',12,12],
+ ['Ate Neko','3','custodian',-30,12],['Ate Minda','1','custodian',-5,10.5],
+ ['Wesley','1','cat',-24,-1.5],['Nami','1','cat',-17,-1.5],['Oli','1','cat',-18.3,-.5],['Joms','1','musician',8,10.5],
  ['Mika','G','receptionist',LOBBY_LAYOUT.receptionist.x,LOBBY_LAYOUT.receptionist.z],
  ['Alex','G','ambient',-10.9,3.8],['Rafael','G','ambient',10.9,6.9],['Camille','G','ambient',-11,10],['Sam','G','ambient',3,-10.5],
  ['Sofia','G','receptionist',LOBBY_LAYOUT.receptionists[0].x,LOBBY_LAYOUT.receptionists[0].z],
@@ -21,6 +21,9 @@ const definitions:[string,FloorId,NpcState['profile'],number,number][]=[
  ['Mara','G','ambient',LOBBY_LAYOUT.barGuests[0].x,LOBBY_LAYOUT.barGuests[0].z],
  ['Lea','G','ambient',LOBBY_LAYOUT.barGuests[1].x,LOBBY_LAYOUT.barGuests[1].z],
 ];
+const CAT_ROOM=IT_ROOMS.find(r=>r.id==='it-manager')!;
+/** Personal space used by the separation pass: people keep about a metre apart, cats a little less. */
+const personalSpace=(n:Pick<NpcState,'profile'>)=>n.profile==='cat'?.35:.5;
 export function pathfind(from:Vec,to:Vec,floor:FloorId,doors:Doors,cat=false,profile='navigation'):Vec[]{const key=(p:Vec)=>`${p.x},${p.z}`,start={x:Math.round(from.x),z:Math.round(from.z)},goal={x:Math.round(to.x),z:Math.round(to.z)};
  const valid=(p:Vec)=>floorCanStand(p,floor,cat?.18:.3)&&(cat?floorRoomAt(p,floor)==='it-manager':(profile==='navigation'||npcAllowedRoom(floorRoomAt(p,floor),profile)))&&!floorRooms(floor).some(r=>doors[r.id]?.closed&&inside(p,doorRect(r.id),.45))&&Math.hypot(p.x-floorConfig(floor).landing.x,p.z-floorConfig(floor).landing.z)>1.5;
  if(!valid(goal))return [];const open=[start],came=new Map<string,Vec>(),cost=new Map([[key(start),0]]),closed=new Set<string>();let count=0;
@@ -98,6 +101,26 @@ export class NpcSystem {
  if(n.profile==='cat'&&t.activity==='tower'&&!t.path.length){if(this.time<t.wait){n.y=Math.min(1.65,n.y+dt*1.5);n.x+=(IT_CAT_SPOTS.tower.x-n.x)*Math.min(1,dt*3);n.animation='sleep';continue;}n.x+=(IT_CAT_SPOTS.towerApproach.x-n.x)*Math.min(1,dt*4);n.y=Math.max(0,n.y-dt*1.5);if(n.y>0||n.x<IT_CAT_SPOTS.towerApproach.x-.05)continue;n.x=IT_CAT_SPOTS.towerApproach.x;t.activity=undefined;}
  if(t.path.length){const q=t.path[0],distance=Math.hypot(q.x-n.x,q.z-n.z),step=Math.min(distance,dt*(n.profile==='cat'?.65:1.1)),p={x:n.x+(q.x-n.x)/Math.max(distance,.001)*step,z:n.z+(q.z-n.z)/Math.max(distance,.001)*step};const blocked=!floorCanStand(p,n.floor,n.profile==='cat'?.18:.28)||floorRooms(n.floor).some(r=>doors[r.id]?.closed&&inside(p,doorRect(r.id),.3))||this.states.some(o=>o!==n&&o.floor===n.floor&&Math.hypot(o.x-p.x,o.z-p.z)<.6)||players.some(o=>o.floor===n.floor&&!o.inElevator&&Math.hypot(o.x-p.x,o.z-p.z)<.65);if(blocked){n.animation='idle';t.blocked+=dt;if(t.blocked>2){t.path=[];t.wait=this.time+1000+this.random()*2000;}continue;}t.blocked=0;n.rotation=Math.atan2(q.x-n.x,q.z-n.z);Object.assign(n,p,{animation:'walk'});if(distance<.12)t.path.shift();if(!t.path.length){n.animation=n.profile==='custodian'?'sweep':n.profile==='cat'?(this.random()<.5?'sleep':'sit'):n.profile==='ambient'?(['phone','read','coffee','look'] as const)[Math.floor(this.random()*4)]:'look';t.wait=this.time+3000+this.random()*22000;}continue;}
  if(this.time<t.wait||planningBudget<=0)continue;
- const b=floorConfig(n.floor).bounds;for(let i=0;i<2&&planningBudget>0;i++){planningBudget--;const interest=Math.floor(this.random()*5);const destination=n.profile==='cat'?(interest===0?IT_CAT_SPOTS.towerApproach:interest===1?IT_CAT_SPOTS.food:interest===2?IT_CAT_SPOTS.water:{x:-32+this.random()*10,z:-6+this.random()*12}):{x:b.x+(this.random()-.5)*(b.w-2),z:b.z+(this.random()-.5)*(b.d-2)};if(this.states.some(o=>o!==n&&o.floor===n.floor&&(Math.hypot(o.x-destination.x,o.z-destination.z)<1||((this.tasks.get(o.id)?.goal)&&Math.hypot(this.tasks.get(o.id)!.goal!.x-destination.x,this.tasks.get(o.id)!.goal!.z-destination.z)<1))))continue;const path=pathfind(n,destination,n.floor,doors,n.profile==='cat',n.profile);if(path.length){t.path=path;t.goal=destination;t.activity=n.profile==='cat'&&interest===0?'tower':undefined;break;}}t.wait=this.time+2000;
- }}
+ const b=floorConfig(n.floor).bounds;for(let i=0;i<2&&planningBudget>0;i++){planningBudget--;const interest=Math.floor(this.random()*5);const destination=n.profile==='cat'?(interest===0?IT_CAT_SPOTS.towerApproach:interest===1?IT_CAT_SPOTS.food:interest===2?IT_CAT_SPOTS.water:{x:CAT_ROOM.x-CAT_ROOM.w/2+1+this.random()*(CAT_ROOM.w-2),z:CAT_ROOM.z-CAT_ROOM.d/2+1+this.random()*(CAT_ROOM.d-2)}):{x:b.x+(this.random()-.5)*(b.w-2),z:b.z+(this.random()-.5)*(b.d-2)};if(this.states.some(o=>o!==n&&o.floor===n.floor&&(Math.hypot(o.x-destination.x,o.z-destination.z)<1||((this.tasks.get(o.id)?.goal)&&Math.hypot(this.tasks.get(o.id)!.goal!.x-destination.x,this.tasks.get(o.id)!.goal!.z-destination.z)<1))))continue;const path=pathfind(n,destination,n.floor,doors,n.profile==='cat',n.profile);if(path.length){t.path=path;t.goal=destination;t.activity=n.profile==='cat'&&interest===0?'tower':undefined;break;}}t.wait=this.time+2000;
+ }this.separate(dt,doors);}
+ /** Fixed-post staff, seated guests, the playing musician and a cat up its tower hold their spot; everyone else yields. */
+ private anchored(n:NpcState){return n.profile==='receptionist'||n.profile==='bartender'||n.profile==='lobby-security'||Boolean(n.seat)||n.animation==='play'||(n.profile==='cat'&&(n.y>0||this.tasks.get(n.id)?.activity==='tower'));}
+ private nudge(n:NpcState,dx:number,dz:number,doors:Doors){
+  const landing=floorConfig(n.floor).landing,room=floorRoomAt(n,n.floor),radius=n.profile==='cat'?.18:.28;
+  const ok=(p:Vec)=>{const next=floorRoomAt(p,n.floor);return floorCanStand(p,n.floor,radius)&&(n.profile==='cat'?next==='it-manager':next===room||npcAllowedRoom(next,n.profile))&&!floorRooms(n.floor).some(r=>doors[r.id]?.closed&&inside(p,doorRect(r.id),.3))&&Math.hypot(p.x-landing.x,p.z-landing.z)>1.2;};
+  for(const [x,z] of [[dx,dz],[dx,0],[0,dz]]){const p={x:n.x+x,z:n.z+z};if((x||z)&&ok(p)){n.x=p.x;n.z=p.z;return;}}
+ }
+ /**
+  * Repel like magnets: when two NPCs come within personal space they ease apart (with a slight
+  * sidestep so people passing in a corridor slide by), so no two ever stand in the same spot.
+  */
+ private separate(dt:number,doors:Doors){const speed=1.6*Math.min(.1,Math.max(0,dt));if(!speed)return;
+  for(let i=0;i<this.states.length;i++)for(let j=i+1;j<this.states.length;j++){const a=this.states[i],b=this.states[j];if(a.floor!==b.floor)continue;
+   const reach=personalSpace(a)+personalSpace(b);let dx=a.x-b.x,dz=a.z-b.z;const distance=Math.hypot(dx,dz);if(distance>=reach)continue;
+   const fixedA=this.anchored(a),fixedB=this.anchored(b);if(fixedA&&fixedB)continue;
+   // Exactly on top of each other: split along a fixed per-pair direction so the result is deterministic.
+   if(distance<1e-4){const angle=(a.variant*2.399+b.variant*.7)%(Math.PI*2);dx=Math.cos(angle);dz=Math.sin(angle);}
+   const length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,push=Math.min(reach-distance,speed),px=(ux-uz*.5)*push,pz=(uz+ux*.5)*push,share=fixedA||fixedB?1:.5;
+   if(!fixedA)this.nudge(a,px*share,pz*share,doors);if(!fixedB)this.nudge(b,-px*share,-pz*share,doors);
+  }}
 }
