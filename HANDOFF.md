@@ -383,3 +383,13 @@ Branch `sm-floor-fitment-2026-12-04` (from the released `main`), pushed for back
 - Protocol 10 (floor 3 geometry changed); the Pages check expects 10. Release backend first.
 - Review round 2: floor 3 keeps its original floor finishes (no per-room colours); 3 m walkways either side of the Commons; veranda glazed on every indoor side with one doorway from the walkway; auditorium door moved to its east end; the Commons seating group (both floors, shared layout) sits 2.5 m nearer the TV; wall lockers and benches outside the lift as on IT.
 - Validation: 151 tests (new `tests/sm-fitment.test.ts`), typecheck and build pass.
+
+## Released — December 4, 2026, 14:47 Manila (Social Media floor fitment, protocol 10)
+
+Released on the user's approval ("Deploy it") after two local review rounds.
+
+- `main` fast-forwarded to `796ef1d` (branch `sm-floor-fitment-2026-12-04`).
+- Render: auto-deploy did not fire. Deploy `dep-dc963ijrjlhs73bc59ug` for `796ef1d` triggered through the Render connector; live at 06:47:28 UTC. Health: `ok=true, protocol=10, accounts=true`.
+- GitHub Pages: run `47283939735` waited for protocol 10, then built and published (06:47:50 UTC). The live bundle serves the new floor 3 plan (second Commons pool table, walled veranda).
+- Validation before release: 151 tests, typecheck and `/ooooffice/` build passed. No database migration.
+- Rollback: frontend and backend together to `5751779` (code `7fd9099`) / protocol 9, with the Pages check set back to 9.
