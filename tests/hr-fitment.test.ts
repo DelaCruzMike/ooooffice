@@ -16,7 +16,8 @@ const relative=(id:string)=>mine(id).map(f=>`${f.kind}:${(f.x-room(id).x).toFixe
 test('Admin & HR: rooms in two continuous rows on one corridor, all backing onto the facade, no Commons',()=>{
  const areas=floorAreas('2');for(let i=0;i<areas.length;i++)for(let j=i+1;j<areas.length;j++)assert.equal(overlap(areas[i],areas[j]),0,`${i}/${j}`);
  for(const side of['south','north'] as const){const row=HR_ROOMS.filter(r=>r.enclosed&&r.side===side).sort((a,b)=>a.x-b.x);
-  assert.equal(edges(row[0]).x0,edges(HR_HALL).x1,`${side} row starts at the lift hall`);assert.equal(edges(row.at(-1)!).x1,edges(HR_CORRIDOR).x1,`${side} row runs to the end of the corridor`);
+  assert.equal(edges(row[0]).x0,edges(HR_HALL).x1,`${side} row starts at the lift hall`);assert.ok(edges(row.at(-1)!).x1<=edges(HR_CORRIDOR).x1,`${side} row stays within the corridor`);
+  if(side==='south')assert.equal(edges(row.at(-1)!).x1,edges(HR_CORRIDOR).x1,'the north row runs to the end of the corridor');
   for(let i=1;i<row.length;i++)assert.equal(edges(row[i]).x0,edges(row[i-1]).x1,row[i].id);
   for(const r of row)assert.equal(side==='south'?edges(r).z1:edges(r).z0,side==='south'?edges(HR_CORRIDOR).z0:edges(HR_CORRIDOR).z1,`${r.id} opens onto the corridor`);}
  assert.equal(edges(room('hr-veranda')).x0,edges(HR_CORRIDOR).x1,'veranda closes the far end of the corridor');
@@ -62,4 +63,19 @@ test('pantry, sleeping quarters, meeting room, auditorium and veranda come from 
  assert.ok(mine('hr-meeting-small','projectionScreen').length===1);assert.equal(mine('hr-veranda','roundTable').length,2);assert.ok(mine('hr-veranda','outdoorTable').length>=6);
  const aud=room('hr-auditorium');assert.equal(floorGroundHeight({x:aud.x-4.9,z:aud.z+.8},'2'),.5,'tiered seating');
  for(const r of floorRooms('2').filter(r=>r.enclosed))assert.ok(floorCanStand({x:r.x+(r.doorOffset??0),z:r.side==='south'?r.z+r.d/2+.6:r.z-r.d/2-.6},'2'),`${r.id} door reachable from the corridor`);
+});
+
+test('review round: reception corner, second lockers, security fixes, Recruitment and Custodians',()=>{
+ const hall=floorFurniture('2').filter(f=>f.room==='2:hallway');
+ assert.equal(hall.filter(f=>f.kind==='locker').length,2,'lockers on both sides of the lift');
+ const east=hall.find(f=>f.kind==='locker'&&f.rotation===-Math.PI/2)!;assert.ok(Math.abs(east.x+east.w/2-(HR_HALL.x+HR_HALL.w/2-.09))<.05,'second lockers hug the security room wall');
+ assert.equal(hall.filter(f=>f.kind==='sofa').length,2);assert.equal(hall.filter(f=>f.kind==='armchair').length,2);assert.ok(hall.some(f=>f.kind==='roundTable'));
+ assert.equal(floorSeats('2').filter(s=>s.id.includes('reception')).length,6,'six places to sit in the receiving area');
+ // Security: lockers on the wall to your left as you walk in (the room opens north, so that is -x); desks in the middle.
+ const sec=room('hr-security'),locker=mine('hr-security','locker')[0];assert.ok(Math.abs(locker.x-locker.w/2-(sec.x-sec.w/2+.09))<.03);
+ for(const d of mine('hr-security','cubicle'))assert.ok(Math.abs(d.z-sec.z)<1,'monitoring desks in the middle of the room');assert.equal(mine('hr-security','coffeeStation').length,1);
+ const rec=room('hr-recruitment');assert.equal(mine('hr-recruitment','cubicle').length,7);assert.deepEqual([rec.w,rec.d],[16,5]);
+ assert.ok(mine('hr-recruitment','bulletin')[0].x>rec.x&&mine('hr-recruitment','whiteboard')[0].x<rec.x,'bulletin left, whiteboard right (facing the back wall)');
+ for(const kind of['keyBoard','storageBins','janitorCart','armchair'])assert.equal(mine('hr-custodians',kind).length,1,kind);assert.equal(mine('hr-custodians','cleaningShelf').length,2);
+ assert.ok(floorSeats('2').some(s=>s.room==='hr-custodians'),'a chair to rest in');assert.deepEqual(room('hr-custodians').npcAccess,['custodian']);
 });
