@@ -9,8 +9,8 @@ export function npcDepartment(n:Pick<NpcState,'profile'|'floor'>):string {
 }
 // Keep the established staff indices stable: the three cats have individual render variants.
 const definitions:[string,FloorId,NpcState['profile'],number,number][]=[
- ['Chester','3','guard',-34,12],['Jay-R','1','guard',-18,-10.5],['Raymond','3','guard',12,12],
- ['Ate Neko','3','custodian',-30,12],['Ate Minda','1','custodian',-5,10.5],
+ ['Chester','3','guard',-28,7],['Jay-R','1','guard',-18,-10.5],['Raymond','3','guard',12,10.5],
+ ['Ate Neko','3','custodian',-24,-10.5],['Ate Minda','1','custodian',-5,10.5],
  ['Wesley','1','cat',-24,-1.5],['Nami','1','cat',-17,-1.5],['Oli','1','cat',-18.3,-.5],['Joms','1','musician',8,10.5],
  ['Mika','G','receptionist',LOBBY_LAYOUT.receptionist.x,LOBBY_LAYOUT.receptionist.z],
  ['Alex','G','ambient',-10.9,3.8],['Rafael','G','ambient',10.9,6.9],['Camille','G','ambient',-11,10],['Sam','G','ambient',3,-10.5],

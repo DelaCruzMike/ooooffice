@@ -10,13 +10,17 @@ export const DEPARTMENT_INTERIOR_FORMATS = {
   auditorium: {sourceRoom:'meeting', minWidth:20, minDepth:14, kinds:['stage','screen']},
 } as const;
 export type DepartmentInteriorFormat = keyof typeof DEPARTMENT_INTERIOR_FORMATS;
+/** A pantry smaller than the standard uses the compact arrangement: the same six tables in three columns of two. */
+export const COMPACT_PANTRY={minWidth:12.5,minDepth:10};
 export type DepartmentInterior = {furniture:Furniture[]; seats:Seat[]; beds:Bed[]; activities:Activity[]};
 export type DepartmentInteriorStore = Pick<DepartmentInterior,'furniture'|'seats'|'beds'> & {activities?:Activity[]};
 
 /** Build relative to a room, never a floor's global coordinates. Personal objects are added separately. */
 export function createDepartmentInterior(format:DepartmentInteriorFormat, room:OfficeRoom):DepartmentInterior {
   const spec=DEPARTMENT_INTERIOR_FORMATS[format];
-  if(room.w<spec.minWidth||room.d<spec.minDepth)throw new Error(`${room.id}: ${format} needs at least ${spec.minWidth} × ${spec.minDepth} metres`);
+  const compact=format==='pantry'&&(room.w<spec.minWidth||room.d<spec.minDepth);
+  const min=compact?COMPACT_PANTRY:spec;
+  if(room.w<min.minWidth||room.d<min.minDepth)throw new Error(`${room.id}: ${format} needs at least ${min.minWidth} × ${min.minDepth} metres`);
   const result:DepartmentInterior={furniture:[],seats:[],beds:[],activities:[]};
   const counts:Record<string,number>={};
   const furniture=(kind:string,x:number,z:number,w:number,d:number,h:number,extra:Partial<Furniture>={})=>{
@@ -29,6 +33,15 @@ export function createDepartmentInterior(format:DepartmentInteriorFormat, room:O
     seat('guest-1',-.95,2,Math.PI-.15);seat('guest-2',.95,2,Math.PI+.15);
     furniture('aquarium',2.6,-2.8,2,.7,1.6);
     furniture('bookshelf',.3,-room.d/2+.45,Math.min(6,room.w-5.5),.55,2.6);
+  }else if(format==='pantry'&&compact){
+    // Counter along the back wall between the water dispenser and fridge, lockers on the left wall, three columns of two tables.
+    const back=room.side==='north'?1:-1,wall=(edge:number,half:number)=>Math.sign(edge)*(Math.abs(edge)-.09-half);
+    for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+      const x=-2.4+col*3.5,z=back*(1-row*3.6);furniture('canteen',x,z,2.1,1,.85);
+      for(let side=0;side<2;side++)for(let i=0;i<2;i++)seat(`table-${row}-${col}-${side}-${i}`,x+(i?.6:-.6),z+(side?1.05:-1.05),side?Math.PI:0);
+    }
+    furniture('counter',.1,back*wall(room.d/2,.55),8.8,1.1,1);furniture('fridge',wall(room.w/2,.5),back*wall(room.d/2,.5),1,1,2);
+    furniture('water',wall(-room.w/2,.33),back*wall(room.d/2,.35),.65,.7,1.3);furniture('locker',wall(-room.w/2,.33),0,.65,7,2.2,{count:20});
   }else if(format==='pantry'){
     for(let row=0;row<3;row++)for(let col=0;col<2;col++){
       const x=-3.3+col*6.3,z=-3.5+row*3.7;furniture('canteen',x,z,2.1,1,.85);
@@ -88,9 +101,10 @@ export function applyDepartmentInterior(format:DepartmentInteriorFormat,room:Off
   store.seats.splice(0,store.seats.length,...store.seats.filter(s=>s.room!==room.id),...interior.seats);
   store.beds.splice(0,store.beds.length,...store.beds.filter(b=>b.room!==room.id),...interior.beds);
   if(store.activities){
-    const previous=store.activities.filter(a=>a.room===room.id);
-    for(const a of interior.activities)a.id=previous.find(p=>p.kind===a.kind)?.id??a.id;
-    store.activities.splice(0,store.activities.length,...store.activities.filter(a=>a.room!==room.id),...interior.activities);
+    // Template games take over the matching ids (shortest first); extra games a floor added, such as a second pool table, stay.
+    const previous=store.activities.filter(a=>a.room===room.id).sort((a,b)=>a.id.length-b.id.length),used=new Set<string>();
+    for(const a of interior.activities){const match=previous.find(p=>p.kind===a.kind&&!used.has(p.id));if(match){a.id=match.id;used.add(match.id);}}
+    store.activities.splice(0,store.activities.length,...store.activities.filter(a=>a.room!==room.id),...interior.activities,...previous.filter(p=>!used.has(p.id)));
   }
 }
 

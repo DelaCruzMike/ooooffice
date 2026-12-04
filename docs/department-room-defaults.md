@@ -5,7 +5,7 @@ Social Media supplies the interior standard for every finished department floor.
 | Format | Standard contents | Minimum room footprint |
 | --- | --- | --- |
 | Commons | TV and console, three sofas, coffee table, pool, bowling, chess, Connect Four, darts, bookshelf | 30 × 18 |
-| Pantry | Six canteen tables with 24 bench positions, service counter, refrigerator, water dispenser, lockers | 14 × 16 |
+| Pantry | Six canteen tables with 24 bench positions, service counter, refrigerator, water dispenser, lockers | 14 × 16 (compact layout from 12.5 × 10) |
 | Sleeping quarters | Twenty beds in four columns and five rows, individual privacy panels, accessible bed exits | 12 × 17 |
 | Department manager | Executive workstation, two guest seats, bookshelf and aquarium | 9 × 10 |
 | Small meeting room | Conference table, eight chairs, presentation screen, whiteboard and cabinet | 11 × 10 |

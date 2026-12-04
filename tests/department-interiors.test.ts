@@ -40,5 +40,7 @@ test('future department rooms inherit the same formats at their own floor-plan p
 
 test('room templates reject footprints too small for their circulation and seating',()=>{
   const source=ROOMS.find(r=>r.id==='pantry')!;
-  assert.throws(()=>createDepartmentInterior('pantry',{...source,w:8}),/needs at least 14 × 16/);
+  assert.throws(()=>createDepartmentInterior('pantry',{...source,w:8}),/needs at least 12.5 × 10/);
+  // The standard pantry and the compact one both seat 24 at six tables.
+  for(const [w,d] of [[14,16],[12.5,10]])assert.equal(createDepartmentInterior('pantry',{...source,w,d}).seats.length,24);
 });

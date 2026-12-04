@@ -6,7 +6,7 @@ import { SnapshotDiffer } from '../shared/sync.js';
 import { Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
 import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, type Identity } from './services.js';
-import { ROOMS, roomAt, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
+import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
 export let office: OfficeRoom;
 export class OfficeRoom extends Room {
   // Authenticate at HTTP matchmaking, before reserving any of the 50 seats.
@@ -47,7 +47,7 @@ export class OfficeRoom extends Room {
     this.setSimulationInterval(dt => this.simulate(dt / 1000), 50);
     this.clock.setInterval(() => { void this.reconcileVoice();const snapshot=this.engine.snapshot();for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const patch=differ.diff(this.engine.snapshotFor(client.sessionId,snapshot));if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
     if(loadTesting){this.onMessage('test:building',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,...(d.landing?floorConfig(floor).landing:floorConfig(floor).spawn)});const r=floorRooms(floor).find(r=>r.id===d.room);if(r){const e=entrance(r);Object.assign(p,{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)});}p.room=floorRoomAt(p,floor);});this.onMessage('test:metrics',c=>c.send('test:metrics',{...this.metrics,memory:process.memoryUsage(),players:this.engine.players.size}));}
-    if(loadTesting)this.onMessage('test:place',(c,d)=>{const p=this.engine.players.get(c.sessionId);const spots=[{x:-6,z:-.55,room:'lounge'},{x:-6,z:-.55,room:'lounge'},{x:2.8,z:8.5,room:'lounge'},{x:2.8,z:8.5,room:'lounge'},{x:-20.5,z:-13.2,room:'social'},{x:-20.5,z:-10.8,room:'hallway'}];if(p&&Number.isInteger(d?.slot)&&spots[d.slot])Object.assign(p,spots[d.slot],{y:0,grounded:true});});
+    if(loadTesting)this.onMessage('test:place',(c,d)=>{const p=this.engine.players.get(c.sessionId);const at=(id:string)=>({...ACTIVITIES.find(a=>a.id===id)!.position,room:'lounge'}),door=entrance(ROOMS.find(r=>r.id==='social')!),spots=[at('pool-commons'),at('pool-commons'),at('bowling-commons'),at('bowling-commons'),{x:door.x,z:door.z-1.2,room:'social'},{x:door.x,z:door.z+1.2,room:'3:hallway'}];if(p&&Number.isInteger(d?.slot)&&spots[d.slot])Object.assign(p,spots[d.slot],{y:0,grounded:true});});
     this.onMessage('sync', c => { if(this.permit(c.sessionId)) this.sendSnapshot(c); });
     this.clock.setInterval(() => { void this.revalidate(); }, 15000);
     this.clock.setInterval(()=>{for(const c of this.clients)c.send('door:requests',this.engine.requestsFor(c.sessionId));},500);
@@ -124,7 +124,7 @@ export class OfficeRoom extends Room {
   }
   transition(p: Player, next: Vec & Partial<Player>) {
     const current = this.voiceSessions.get(p.id);
-    const nextZone = resolveVoice({...p,inElevator:(next as Partial<Player>).inElevator??p.inElevator,room:p.floor==='3'?roomAt(next):floorRoomAt(next,p.floor)},this.engine.doors,this.engine.roomSettings);
+    const nextZone = resolveVoice({...p,inElevator:(next as Partial<Player>).inElevator??p.inElevator,room:floorRoomAt(next,p.floor)},this.engine.doors,this.engine.roomSettings);
     if (this.voiceTransitions.has(p.id)) return nextZone === resolveVoice(p,this.engine.doors,this.engine.roomSettings);
     if (!current || current === nextZone) return true;
     if (Date.now() < (this.nextVoiceAttempt.get(p.id) || 0)) return false;

@@ -370,3 +370,15 @@ Released on the user's approval after their local review ("All good").
 - GitHub Pages: run `47248147626` waited for protocol 9, then built and published (02:02:16 UTC). The live bundle serves the new Pool, Bowling, Darts, Chess and Connect Four panels; the page loads with no console errors.
 - Validation before release: 143 tests, typecheck, `/ooooffice/` build, 50-client load tests (building and games) passed. No database migration.
 - Rollback: frontend and backend together to `8b80927` (code `339d62b`) / protocol 8, with the Pages check set back to 8.
+
+## 2026-12-04 — Social Media floor fitment (local review)
+
+Branch `sm-floor-fitment-2026-12-04` (from the released `main`), pushed for backup; not merged or deployed.
+
+- Floor 3 now runs on the same floor system as IT: `shared/sm-plan.ts` (rooms, lift hall, two corridors), walls generated from the plan with shared walls, `floorStep` movement, `buildFloor` rendering. The old floor-3-only walls, renderer and movement code are gone; `canStand`/`groundHeight`/`roomAt` remain as thin wrappers. Room ids are unchanged; floor 3 hallway is now `3:hallway`.
+- Layout: offices along the north facade (Pantry, Manager, SMM, Creator Support, Editors, Meeting), lift hall + Sleeping Quarters + Commons + Veranda in the middle, CDT, QA, Posters and Auditorium along the south facade. No gaps between or behind rooms (flood-fill test). Lift uses the lobby standard and lines up with the IT shaft; the floor label on the lift panel is gone; an SM feature sign matches IT's.
+- Commons, Small Meeting Room and Auditorium duplicate IT (shared `arrangeCommons`/`arrangeMeeting`); the Commons has two playable pool tables (`pool-commons`, `pool-commons-2`).
+- Pantry uses a new compact template layout (12.5 × 10); CDT/QA are 16 × 5 with desks on the back wall.
+- Per-room fixes from the user's walkthrough: banners and "GOOD WORK, TOGETHER" art removed from the offices; whiteboards/bulletins/editing screen added on the requested walls; cabinets flush in corners facing in; plants and bins in corners; SMM bookshelf on the left wall; manager aquarium along the left wall; veranda gets six two-seat tables and two round group tables.
+- Protocol 10 (floor 3 geometry changed); the Pages check expects 10. Release backend first.
+- Validation: 151 tests (new `tests/sm-fitment.test.ts`), typecheck and build pass.

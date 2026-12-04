@@ -4,14 +4,16 @@ import {floorConfig,floorRooms,floorFurniture,type FloorId} from '../../shared/b
 import type {OfficeArt} from './art';
 export function glass(a:OfficeArt,x:number,z:number,w:number,d:number,h:number,base=0){a.box('readable glass',x,base+h/2,z,w,h,d,'#8dbac3',undefined,.18);const horizontal=w>d,length=Math.max(w,d);for(let i=0;i<=Math.ceil(length/3);i++){const offset=(i/Math.ceil(length/3)-.5)*length;a.box('glazing mullion',x+(horizontal?offset:0),base+h/2,z+(horizontal?0:offset),.055,h,.055,'#61787a');}a.box('glass base rail',x,base+.04,z,w,.08,d,'#637c7d');}
 export function decorateFloor(a:OfficeArt,floor:FloorId){for(const [i,f] of floorFurniture(floor).filter(f=>['desk','cubicle','executive'].includes(f.kind)).entries()){const side=i%2?1:-1;a.cyl('coffee cup',f.x+side*.65,.88,f.z,.13,.18,'#e8dfc9');a.box('filing tray',f.x-side*.65,.8,f.z,.28,.06,.22,'#5f7d80');a.box('paper stack',f.x-side*.65,.85,f.z,.24,.04,.19,'#dddccd');a.box('cable management',f.x,.3,f.z,.9,.05,.08,'#4b5e62');}
-for(const [index,r] of floorRooms(floor).entries()){if(!r.enclosed)continue;
+// Floor 3 offices have whiteboards, bulletin boards or a screen instead of the printed banner and framed motto.
+const PLAIN_WALLS=['operations','social','csr','editor','cdt','qa','poster'];
+for(const [index,r] of floorRooms(floor).entries()){if(!r.enclosed)continue;const plain=PLAIN_WALLS.includes(r.id);
  const rear=r.side==='north'?r.z+r.d/2-.16:r.z-r.d/2+.16;
- a.text(r.id==='it-sleeping'?'QUIET ZONE · REST & RECHARGE':r.id.includes('server')?'NETWORK OPERATIONS':r.id.includes('qa')?'REVIEW · QUALITY · CARE':r.id.includes('editor')?'CREATE · EDIT · DELIVER':r.id.includes('cdt')?'DISTRIBUTION · DAILY CHECKLIST':r.id.includes('pantry')?'A LITTLE BREAK':r.id.includes('veranda')?'TAKE A BREATH':'TOGETHER, ABOVE THE EVERYDAY',r.x,2.8,rear,Math.min(5,r.w-2),.35,'#4d6663','#e4e0ce',r.side==='north'?0:Math.PI);
+ if(!plain)a.text(r.id==='it-sleeping'?'QUIET ZONE · REST & RECHARGE':r.id.includes('server')?'NETWORK OPERATIONS':r.id.includes('qa')?'REVIEW · QUALITY · CARE':r.id.includes('editor')?'CREATE · EDIT · DELIVER':r.id.includes('cdt')?'DISTRIBUTION · DAILY CHECKLIST':r.id.includes('pantry')?'A LITTLE BREAK':r.id.includes('veranda')?'TAKE A BREATH':'TOGETHER, ABOVE THE EVERYDAY',r.x,2.8,rear,Math.min(5,r.w-2),.35,'#4d6663','#e4e0ce',r.side==='north'?0:Math.PI);
  // Wall-mounted details stay above circulation and collision bounds. Rooms with a big team board skip the small pinboard.
- const board=floorFurniture(floor).some(f=>f.room===r.id&&f.kind==='bulletin')||r.id==='it-manager';
+ const board=floorFurniture(floor).some(f=>f.room===r.id&&(f.kind==='bulletin'||plain&&['whiteboard','editWall'].includes(f.kind)))||['it-manager','operations'].includes(r.id);
  if(!board){a.box('pinboard frame',r.x-r.w/2+1.5,1.8,rear,1.5,1,.08,'#9e8765');for(let i=0;i<3;i++)a.box('pinned notice',r.x-r.w/2+1.05+i*.4,1.8,rear+(r.side==='north'?-.06:.06),.28,.65,.02,['#dfd3b1','#b7cfcc','#d0bdca'][i]);}
  a.cyl('wall clock',r.x+r.w/2-1.3,2.45,rear,.48,.05,'#ece8d9').rotation.x=Math.PI/2;a.text('10 : 10',r.x+r.w/2-1.3,2.45,rear+(r.side==='north'?-.05:.05),.4,.14,'#425951','',r.side==='north'?0:Math.PI);
- if(r.seats&&!board&&!['it-krams','it-augustine','it-lead','it-manager'].includes(r.id)){a.box('framed department art',r.x+2,2.1,rear,1.5,1.1,.06,index%2?'#8ea8aa':'#ac9878');a.text(r.id.includes('manager')?'LEAD WITH CARE':r.id.includes('krams')?'EA · KRAMS':r.id.includes('augustine')?'EA · AUGUSTINE':'GOOD WORK, TOGETHER',r.x+2,2.1,rear+(r.side==='north'?-.05:.05),1.3,.6,'#fff5df','',r.side==='north'?0:Math.PI);}
+ if(r.seats&&!board&&!plain&&!['it-krams','it-augustine','it-lead','it-manager'].includes(r.id)){a.box('framed department art',r.x+2,2.1,rear,1.5,1.1,.06,index%2?'#8ea8aa':'#ac9878');a.text(r.id.includes('manager')?'LEAD WITH CARE':r.id.includes('krams')?'EA · KRAMS':r.id.includes('augustine')?'EA · AUGUSTINE':'GOOD WORK, TOGETHER',r.x+2,2.1,rear+(r.side==='north'?-.05:.05),1.3,.6,'#fff5df','',r.side==='north'?0:Math.PI);}
  }
  if(floor==='G')decorateLobby(a);
 }

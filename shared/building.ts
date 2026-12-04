@@ -1,7 +1,7 @@
 import {applyDepartmentDefaults} from './department-interiors.js';
 import {LOBBY_LAYOUT,LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
 export {LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
-import {ROOMS,FURNITURE,SEATS,WALLS,inside,entrance,canStand,type OfficeRoom,type Furniture,type Seat,type Rect,type Vec,type Player,type Doors,type Bed,doorRect,BEDS,SPEED,SPRINT_SPEED} from './world.js';
+import {ROOMS,FURNITURE,SEATS,inside,entrance,type OfficeRoom,type Furniture,type Seat,type Rect,type Vec,type Player,type Doors,type Bed,doorRect,BEDS,SPEED,SPRINT_SPEED} from './world.js';
 export type FloorId='G'|'1'|'2'|'3'|'4';
 export const FLOOR_IDS:FloorId[]=['G','1','2','3','4'];
 /** areas: walkable floor rectangles when the outline is not a single rectangle. liftWall: solid core behind the elevator. */
@@ -22,10 +22,14 @@ export function liftColliders(landing:Vec,facing:'east'|'south',shell=true):Rect
  // Local +z is the car's front; on west-wall landings that points east (+x) and local +x points north (-z).
  return local.map(r=>facing==='east'?{x:landing.x+r.z,z:landing.z-r.x,w:r.d,d:r.w}:{x:landing.x+r.x,z:landing.z+r.z,w:r.w,d:r.d});
 }
-import {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS,IT_COMMONS} from './it-plan.js';
+import {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
+import {SM_ROOMS,SM_HALL,SM_CORRIDORS} from './sm-plan.js';
+import {arrangeCommons,arrangeMeeting} from './commons-layout.js';
 export {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
 const IT_AREAS:Rect[]=[IT_HALL,...IT_CORRIDORS,...IT_WALKWAYS,...IT_ROOMS];
 const IT_LANDING:Vec={x:IT_HALL.x-IT_HALL.w/2+LIFT.setback,z:0};
+const SM_AREAS:Rect[]=[SM_HALL,...SM_CORRIDORS,...SM_ROOMS];
+const SM_LANDING:Vec={x:SM_HALL.x-SM_HALL.w/2+LIFT.setback,z:SM_HALL.z};
 function boundsOf(areas:Rect[]):Rect{const x0=Math.min(...areas.map(a=>a.x-a.w/2)),x1=Math.max(...areas.map(a=>a.x+a.w/2)),z0=Math.min(...areas.map(a=>a.z-a.d/2)),z1=Math.max(...areas.map(a=>a.z+a.d/2));return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0};}
 export const IT_GLASS_OFFICES=['it-manager','it-lead','it-engineering','it-employees','it-krams','it-augustine'];
 
@@ -33,7 +37,7 @@ export const FLOORS:FloorConfig[]=[
  {id:'G',number:0,name:'Lobby',department:'Building',spawn:LOBBY_LAYOUT.spawn,landing:LOBBY_LAYOUT.landing,bounds:LOBBY_LAYOUT.bounds,prepared:true},
  {id:'1',number:1,name:'IT Department',department:'IT',spawn:{x:IT_LANDING.x+2.75,z:0},landing:IT_LANDING,bounds:boundsOf(IT_AREAS),prepared:true,areas:IT_AREAS,liftWall:{x:IT_HALL.x-IT_HALL.w/2,z:IT_HALL.z,w:.4,d:IT_HALL.d}},
  {id:'2',number:2,name:'Administration & HR',department:'Administration & HR',spawn:{x:0,z:5},landing:{x:0,z:-12+LIFT.setback},bounds:{x:0,z:0,w:26,d:24},prepared:false},
- {id:'3',number:3,name:'Social Media / Marketing',department:'Social Media / Marketing',spawn:{x:-35,z:12},landing:{x:-38,z:12},bounds:{x:0,z:.5,w:76,d:57},prepared:true},
+ {id:'3',number:3,name:'Social Media / Marketing',department:'Social Media / Marketing',spawn:{x:SM_LANDING.x+2.75,z:SM_LANDING.z},landing:SM_LANDING,bounds:boundsOf(SM_AREAS),prepared:true,areas:SM_AREAS,liftWall:{x:SM_HALL.x-SM_HALL.w/2,z:SM_HALL.z,w:.4,d:SM_HALL.d}},
  {id:'4',number:4,name:'Chatting / Sales',department:'Chatting / Sales',spawn:{x:0,z:5},landing:{x:0,z:-12+LIFT.setback},bounds:{x:0,z:0,w:26,d:24},prepared:false},
 ];
 export const floorConfig=(id:FloorId)=>FLOORS.find(f=>f.id===id)!;
@@ -111,7 +115,6 @@ rel('it-pantry','bin',6.4,7.4,.6,.6,.8);rel('it-pantry','planter',6.4,-5.6,.65,.
 rel('it-sleeping','bin',5.45,7.95,.6,.6,.8);rel('it-sleeping','planter',-5.4,-7.9,.65,.65,1.2);
 rel('it-meeting-small','bin',4.9,-4.4,.6,.6,.8);rel('it-meeting-small','planter',-4.9,-4.4,.65,.65,1.2);
 rel('it-auditorium','bin',9.4,6.4,.6,.6,.8);rel('it-auditorium','planter',9.4,-6.2,.65,.65,1.2);
-rel('it-common','tvStand',-10,-8.55,5.4,.3,1.2,{solid:false});rel('it-common','planter',-14,-8,.65,.65,1.2);rel('it-common','planter',14,-8,.65,.65,1.2);rel('it-common','bin',14,8,.6,.6,.8);rel('it-common','dartStand',14.9,-6,.12,.8,2.4);
 // Lift hall: lockers and benches south of the lift, planters to the north, lift core behind the doors.
 // Lockers start just past the lift shell and benches sit right against them, leaving no trapped slivers.
 prop('locker','1:hallway',IT_HALL.x-IT_HALL.w/2+.4,5.9,.65,5.5,2.2);
@@ -125,29 +128,18 @@ applyDepartmentDefaults({common:itRoom('it-common'),pantry:itRoom('it-pantry'),s
  place('executive',{x:DESK.x,z:0,w:1.3,d:3,rotation:Math.PI/2});place('bookshelf',{x:flush(-r.w/2,.275),z:0,w:.55,d:5.8});place('aquarium',{x:flush(-r.w/2,.35),z:flush(-r.d/2,1),w:.7,d:2});
  const seats=NEW_SEATS.filter(s=>s.room===r.id);Object.assign(seats.find(s=>s.kind==='desk')!,{x:r.x+DESK.seat,z:r.z,rotation:Math.PI/2});
  seats.filter(s=>s.kind!=='desk').forEach((s,i)=>{const side=i?1:-1;Object.assign(s,{x:r.x+DESK.guests,z:r.z+side*.95,rotation:-Math.PI/2-side*.15});});}
-// IT Commons: sofas in a U open toward the TV (the screen-facing sofa moves behind the coffee table), and
-// Connect Four beside the chess table.
-{const r=itRoom('it-common'),mine=NEW_FURNITURE.filter(f=>f.room===r.id),seats=NEW_SEATS.filter(s=>s.room===r.id);
- const back=mine.find(f=>f.kind==='sofa'&&f.w>f.d)!,dz=r.z+IT_COMMONS.backSofa.z-back.z;back.z+=dz;back.w=6;for(const s of seats.filter(s=>s.id.includes('-sofa-0-')))s.z+=dz;
- // Two pool tables side by side with room for cues between; the second is added after the shared standard,
- // which keeps only its own single table.
- Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z,w:4,d:2.15});
- rel('it-common','billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,4,2.15,.95);
- const c4=mine.find(f=>f.kind==='connect4')!,cx=r.x+IT_COMMONS.connect4.x,cz=r.z+IT_COMMONS.connect4.z;Object.assign(c4,{x:cx,z:cz,w:1.2,d:1.9});
- seats.filter(s=>s.id.includes('connect4')).forEach((s,i)=>Object.assign(s,{x:cx+(i?1.3:-1.3),z:cz,rotation:i?-Math.PI/2:Math.PI/2}));}
-// IT meeting room: a wide projection screen instead of the printed panel, and the cabinet tucked into the
-// south-west corner facing the table.
-{const r=itRoom('it-meeting-small');for(const f of NEW_FURNITURE.filter(f=>f.room===r.id)){
- if(f.kind==='cabinet')Object.assign(f,{x:r.x+flush(-r.w/2,.35),z:r.z+flush(r.d/2,.75),w:.7,d:1.5,rotation:Math.PI/2});
- if(f.kind==='screen')Object.assign(f,{kind:'projectionScreen',w:6,h:2.6});
-}}
+// IT Commons and meeting room: the shared arrangements (also used on floor 3).
+arrangeCommons(itRoom('it-common'),NEW_FURNITURE,NEW_SEATS,(kind,dx,dz,w,d,h,extra)=>{rel('it-common',kind,dx,dz,w,d,h,extra);});
+arrangeMeeting(itRoom('it-meeting-small'),NEW_FURNITURE);
 /** Elevator shell and door-surround colliders. The lobby already has its own shell, so it only adds the surround. */
-const LIFT_FURNITURE:Partial<Record<FloorId,Furniture[]>>=Object.fromEntries((['G','1','2','4'] as FloorId[]).map(id=>[id,liftColliders(floorConfig(id).landing,liftFacing(id),id!=='G').map((r,i):Furniture=>({id:`${id}-lift-${i}`,kind:'liftCore',room:`${id}:hallway`,...r,h:3.4}))]));
-export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?FURNITURE:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?[...LOBBY_FURNITURE,...LIFT_FURNITURE.G!]:LIFT_FURNITURE[f]??[];
+const LIFT_FURNITURE:Partial<Record<FloorId,Furniture[]>>=Object.fromEntries((['G','1','2','3','4'] as FloorId[]).map(id=>[id,liftColliders(floorConfig(id).landing,liftFacing(id),id!=='G').map((r,i):Furniture=>({id:`${id}-lift-${i}`,kind:'liftCore',room:`${id}:hallway`,...r,h:3.4}))]));
+export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?[...FURNITURE,...LIFT_FURNITURE['3']!]:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?[...LOBBY_FURNITURE,...LIFT_FURNITURE.G!]:LIFT_FURNITURE[f]??[];
 export const floorSeats=(f:FloorId)=>f==='3'?SEATS:f==='1'?NEW_SEATS:f==='G'?LOBBY_SEATS:[];
 export const floorBeds=(f:FloorId):Bed[]=>f==='1'?IT_BEDS:f==='3'?BEDS:[];
-/** IT auditorium stage and stepped seating, relative to wherever the room sits on the plan. */
-export function floorGroundHeight(p:Vec,floor:FloorId){if(floor!=='1')return 0;const r=itRoom('it-auditorium');if(inside(p,{x:r.x,z:r.z-5.4,w:12,d:1.4}))return .25;if(!inside(p,{x:r.x,z:r.z+1.2,w:18,d:10})||p.z<r.z-3.7)return 0;if(Math.abs(p.x-r.x)<1)return Math.max(0,Math.min(1,(p.z-(r.z-2.8))/7.2));return Math.max(0,Math.min(4,Math.floor((p.z-(r.z-3.7))/1.8)))*.25;}
+/** Each floor's auditorium: stage and stepped seating heights, relative to wherever the room sits on the plan. */
+const AUDITORIUM:Partial<Record<FloorId,string>>={'1':'it-auditorium','3':'meeting'};
+export const floorAuditorium=(floor:FloorId)=>floorRooms(floor).find(r=>r.id===AUDITORIUM[floor]);
+export function floorGroundHeight(p:Vec,floor:FloorId){const r=floorAuditorium(floor);if(!r)return 0;if(inside(p,{x:r.x,z:r.z-5.4,w:12,d:1.4}))return .25;if(!inside(p,{x:r.x,z:r.z+1.2,w:18,d:10})||p.z<r.z-3.7)return 0;if(Math.abs(p.x-r.x)<1)return Math.max(0,Math.min(1,(p.z-(r.z-2.8))/7.2));return Math.max(0,Math.min(4,Math.floor((p.z-(r.z-3.7))/1.8)))*.25;}
 
 type Interval=[number,number];
 const cut=(parts:Interval[],s:number,e:number):Interval[]=>parts.flatMap(([a,b]):Interval[]=>e<=a||s>=b?[[a,b]]:[...(s>a?[[a,s] as Interval]:[]),...(e<b?[[e,b] as Interval]:[])]);
@@ -168,7 +160,7 @@ export function floorOutline(floor:FloorId):Rect[]{if(!outlineCache.has(floor))o
 /** True when a wall lies on the building's outer skin (rendered as facade glazing, except the lift core). */
 export function isExteriorWall(floor:FloorId,w:Rect){const horizontal=w.w>=w.d;return floorOutline(floor).some(s=>(s.w>=s.d)===horizontal&&(horizontal?Math.abs(s.z-w.z)<.01&&w.x-w.w/2>=s.x-s.w/2-.01&&w.x+w.w/2<=s.x+s.w/2+.01:Math.abs(s.x-w.x)<.01&&w.z-w.d/2>=s.z-s.d/2-.01&&w.z+w.d/2<=s.z+s.d/2+.01));}
 /** Room walls (door gap on enclosed rooms, plus any open pathways), then the outer skin where no room wall stands. */
-export function floorWalls(floor:FloorId):Rect[]{if(floor==='3')return WALLS;if(wallCache.has(floor))return wallCache.get(floor)!;const walls:Rect[]=[];
+export function floorWalls(floor:FloorId):Rect[]{if(wallCache.has(floor))return wallCache.get(floor)!;const walls:Rect[]=[];
  for(const r of floorRooms(floor).filter(r=>r.enclosed||r.walled)){const e=entrance(r);
   for(const side of ['north','south','west','east'] as const){const horizontal=side==='north'||side==='south',line=horizontal?(side==='north'?r.z-r.d/2:r.z+r.d/2):(side==='west'?r.x-r.w/2:r.x+r.w/2),center=horizontal?r.x:r.z;
    let parts:Interval[]=horizontal?[[r.x-r.w/2,r.x+r.w/2]]:[[r.z-r.d/2,r.z+r.d/2]];
@@ -176,7 +168,7 @@ export function floorWalls(floor:FloorId):Rect[]{if(floor==='3')return WALLS;if(
    for(const o of r.openings??[])if(o.side===side)parts=cut(parts,center+o.offset-o.width/2,center+o.offset+o.width/2);
    for(const [a,b] of parts)if(b-a>.05)addWall(walls,horizontal?{x:(a+b)/2,z:line,w:b-a,d:.18}:{x:line,z:(a+b)/2,w:.18,d:b-a});}}
  for(const w of floorOutline(floor))addWall(walls,w);wallCache.set(floor,walls);return walls;}
-export function floorCanStand(p:Vec,floor:FloorId,radius=.28){if(floor==='3')return canStand(p,radius);const areas=floorConfig(floor).areas;return (areas?areas.some(a=>inside(p,a,.001)):inside(p,floorConfig(floor).bounds,-radius))&&![...floorWalls(floor),...floorFurniture(floor).filter(f=>f.solid!==false&&!['tv','screen','projectionScreen','bulletin','whiteboard','inventory','cctvWall'].includes(f.kind))].some(r=>inside(p,r,radius));}
+export function floorCanStand(p:Vec,floor:FloorId,radius=.28){const areas=floorConfig(floor).areas;return (areas?areas.some(a=>inside(p,a,.001)):inside(p,floorConfig(floor).bounds,-radius))&&![...floorWalls(floor),...floorFurniture(floor).filter(f=>f.solid!==false&&!['tv','screen','projectionScreen','bulletin','whiteboard','inventory','cctvWall'].includes(f.kind))].some(r=>inside(p,r,radius));}
 export function floorStep(p:Player,input:Vec,dt:number,doors:Doors,sprint=false,locks:Record<string,{locked:boolean}>={}){const len=Math.max(1,Math.hypot(input.x,input.z)),dist=Math.min(.1,Math.max(0,dt))*(sprint?SPRINT_SPEED:SPEED),steps=Math.max(1,Math.ceil(dist/.12)),start={x:p.x,z:p.z};for(let n=0;n<steps;n++)for(const axis of ['x','z'] as const){const q={x:p.x,z:p.z};q[axis]+=input[axis]/len*dist/steps;if(floorCanStand(q,p.floor)&&floorGroundHeight(q,p.floor)-floorGroundHeight(p,p.floor)<=.301&&!(floorRoomAt(q,p.floor)!==p.room&&locks[floorRoomAt(q,p.floor)]?.locked)&&!floorRooms(p.floor).some(r=>p.room!==r.id&&doors[r.id]?.closed&&inside(q,doorRect(r.id),.28)))Object.assign(p,q);}p.moving=Math.hypot(start.x-p.x,start.z-p.z)>.001;if(p.moving)p.rotation=Math.atan2(input.x,input.z);p.room=floorRoomAt(p,p.floor);}
 export const ROOM_ENTRANCES:Record<string,string[]>={};
 export const roomEntrances=(id:string)=>ROOM_ENTRANCES[id]||[id];

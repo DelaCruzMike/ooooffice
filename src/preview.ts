@@ -1,6 +1,6 @@
 import {floorConfig,floorRooms,floorCanStand,floorRoomAt} from '../shared/building';
 import { OfficeEngine } from '../shared/engine';
-import { DEFAULT_AVATAR, ACTIVITIES, ROOMS, canStand, entrance, roomAt, type Avatar, type MoveInput, type Player } from '../shared/world';
+import { DEFAULT_AVATAR, ACTIVITIES, ROOMS, entrance, type Avatar, type MoveInput, type Player } from '../shared/world';
 export const PREVIEW_ID='you-preview';
 export class LocalPreview {
  engine=new OfficeEngine(true);
@@ -9,11 +9,11 @@ export class LocalPreview {
   for(const a of actors){const p=this.engine.add(a.id!,a.id!,a.name!,a.avatar!,'member','Demo');Object.assign(p,a);}
   try{this.engine.inventory=localStorage.getItem('ooooffice.inventory')||'';}catch{/* Preview also works when browser storage is unavailable. */}if(!options?.room&&!options?.activity&&!options?.crowd)this.engine.lobby(this.me);
   if(options?.floor){Object.assign(this.me,{floor:options.floor,...floorConfig(options.floor).spawn,rotation:options.floor==='1'?Math.PI/2:Math.PI,room:`${options.floor}:hallway`});}
-  if(options?.room){const r=floorRooms(this.me.floor).find(r=>r.id===options.room);if(r){const e=entrance(r);const candidates=r.id==='it-common'?[{x:r.x,z:r.z+7}]:r.id==='lounge'?[{x:-5,z:9}]:r.id==='smoking'?[{x:24,z:2}]:[{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)}];if(r.side==='east'||r.side==='west')candidates.splice(0,candidates.length,{x:e.x+(r.side==='east'?-1.2:1.2),z:e.z});const point=candidates.find(p=>floorCanStand(p,this.me.floor));if(point)Object.assign(this.me,point,{room:floorRoomAt(point,this.me.floor),rotation:r.id==='it-common'?Math.PI:r.side==='north'?0:r.side==='west'?Math.PI/2:r.side==='east'?-Math.PI/2:Math.PI});}}
+  if(options?.room){const r=floorRooms(this.me.floor).find(r=>r.id===options.room);if(r){const e=entrance(r);const candidates=r.id==='it-common'?[{x:r.x,z:r.z+7}]:r.id==='lounge'?[{x:r.x+2,z:r.z+7.6}]:r.id==='smoking'?[{x:r.x-5.5,z:r.z}]:[{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)}];if(r.side==='east'||r.side==='west')candidates.splice(0,candidates.length,{x:e.x+(r.side==='east'?-1.2:1.2),z:e.z});const point=candidates.find(p=>floorCanStand(p,this.me.floor));if(point)Object.assign(this.me,point,{room:floorRoomAt(point,this.me.floor),rotation:r.id==='it-common'?Math.PI:r.side==='north'?0:r.side==='west'?Math.PI/2:r.side==='east'?-Math.PI/2:Math.PI});}}
   if(options?.activity){const a=ACTIVITIES.find(a=>a.id===options.activity);if(a){for(const dx of[0,.8,-.8,1.5,-1.5]){const point={x:a.position.x+dx,z:a.position.z};if(floorCanStand(point,this.me.floor)&&floorRoomAt(point,this.me.floor)===a.room){Object.assign(this.me,point,{room:a.room});break;}}}}
   // Development-only visual QA: ?preview-at=x,z,yawDegrees places you at an exact standable point.
   if(options?.at){const [x,z,yaw]=options.at.split(',').map(Number);const point={x,z};if(Number.isFinite(x)&&Number.isFinite(z)&&floorCanStand(point,this.me.floor))Object.assign(this.me,point,{room:floorRoomAt(point,this.me.floor),rotation:Number.isFinite(yaw)?yaw*Math.PI/180:this.me.rotation});}
-  if(options?.crowd){for(let i=0;i<400&&this.engine.players.size<50;i++){const q={x:this.me.x+(i%20-10)*.72,z:this.me.z+(Math.floor(i/20)-10)*.72};if(!canStand(q)||roomAt(q)!=='lounge')continue;const id=`crowd-${i}`,p=this.engine.add(id,id,`Demo ${i}`,{...DEFAULT_AVATAR,shirt:['#7c8871','#8c9fba','#cc9f79','#bba3c7'][i%4]},'member','Demo');Object.assign(p,q,{room:'lounge'});}}
+  if(options?.crowd){for(let i=0;i<400&&this.engine.players.size<50;i++){const q={x:this.me.x+(i%20-10)*.72,z:this.me.z+(Math.floor(i/20)-10)*.72};if(!floorCanStand(q,'3')||floorRoomAt(q,'3')!=='lounge')continue;const id=`crowd-${i}`,p=this.engine.add(id,id,`Demo ${i}`,{...DEFAULT_AVATAR,shirt:['#7c8871','#8c9fba','#cc9f79','#bba3c7'][i%4]},'member','Demo');Object.assign(p,q,{room:'lounge'});}}
 
  }
  get me(){return this.engine.players.get(PREVIEW_ID)!;}

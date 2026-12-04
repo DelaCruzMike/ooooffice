@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OfficeRoom } from '../server/OfficeRoom.js';
-import { DEFAULT_AVATAR, PROTOCOL_VERSION, makePlayer, emptySnapshot, type Snapshot } from '../shared/world.js';
+import { DEFAULT_AVATAR, ROOMS, PROTOCOL_VERSION, makePlayer, emptySnapshot, type Snapshot } from '../shared/world.js';
 import { SnapshotDiffer, applyPatch } from '../shared/sync.js';
 import type { Client } from '@colyseus/core';
 
@@ -40,7 +40,7 @@ test('outdated browser protocol is rejected before authentication',async()=>{con
 
 test('HTTP matchmaking authenticates before seat reservation and rejects mismatched protocol/origin',async()=>{await assert.rejects(OfficeRoom.onAuth('',{protocol:PROTOCOL_VERSION},{headers:{}}),/sign|auth|token/i);await assert.rejects(OfficeRoom.onAuth('',{protocol:PROTOCOL_VERSION-1},{headers:{}}),/version/);await assert.rejects(OfficeRoom.onAuth('',{protocol:PROTOCOL_VERSION},{headers:{origin:'https://evil.invalid'}}),/allowed/);});
 
-test('voice preparation or denied-mic cleanup allows walking inside the current audio zone while protecting its boundary',()=>{const room=new OfficeRoom();const p=room.engine.add('a','a','A',DEFAULT_AVATAR,'member','Team');room.engine.doors.csr.closed=true;room.voiceTransitions.add('a');assert.equal(room.transition(p,{x:p.x+.1,z:p.z}),true);assert.equal(room.transition(p,{x:-8.5,z:-14}),false);});
+test('voice preparation or denied-mic cleanup allows walking inside the current audio zone while protecting its boundary',()=>{const room=new OfficeRoom();const p=room.engine.add('a','a','A',DEFAULT_AVATAR,'member','Team');room.engine.doors.csr.closed=true;room.voiceTransitions.add('a');assert.equal(room.transition(p,{x:p.x+.1,z:p.z}),true);const csr=ROOMS.find(r=>r.id==='csr')!;assert.equal(room.transition(p,{x:csr.x,z:csr.z+3}),false);});
 
 test('door privacy waits for stationary outside listeners and fails closed on cleanup failure',async()=>{
  const r=new OfficeRoom();const a=r.engine.add('a','a','A',DEFAULT_AVATAR,'member','Team'),b=r.engine.add('b','b','B',DEFAULT_AVATAR,'member','Team');a.room='csr';b.room='hallway';r.voiceSessions.set('b','3:proximity:v0');const before=structuredClone(r.engine.doors);let finish!:(v:boolean)=>void;r.voiceRemoval=()=>new Promise(done=>finish=done);r.engine.doors.csr.closed=true;r.coordinateDoors(before);assert.equal(r.engine.doors.csr.closed,false);assert.equal(r.engine.doors.csr.pending,true);finish(true);await new Promise(done=>setTimeout(done,0));assert.equal(r.engine.doors.csr.closed,true);assert.equal(r.engine.doors.csr.version,1);assert.equal(r.voiceSessions.size,0);
