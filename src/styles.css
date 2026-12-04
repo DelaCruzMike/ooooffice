@@ -87,3 +87,38 @@
 .dart-hint{font-size:12px;color:#5f7254;margin:2px 0 0;min-height:16px}
 .dart-scores>span b{font-size:13px;color:#4f6247}
 .darts-stage .darts-board:focus:not(:focus-visible){outline:none}
+/* Chess, 1 v 1. */
+.modal.wide.board-modal{width:min(880px,100%)}
+.chess-layout{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:16px;align-items:start;margin-top:8px}
+.chess-main{display:grid;gap:8px}.chess-main .chess-board{position:relative;margin:0}
+.chess-board button span{line-height:1;pointer-events:none}.chess-board button[draggable=true]{cursor:grab}
+.chess-board .last{background-image:linear-gradient(#f2d36b66,#f2d36b66)}.chess-board .check{background-image:radial-gradient(circle,#e0473b 0,#e0473bcc 35%,transparent 72%)}
+.chess-board .capture:after{content:'';position:absolute;inset:4px;border-radius:50%;border:4px solid #536f4b88}
+.chess-board small.file{left:auto;right:3px;bottom:2px}.chess-board small.rank{left:3px;top:2px;bottom:auto}
+.chess-player{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;border:1px solid #e0e5d5;font-size:13px}.chess-player.active{background:#e8efdd;border-color:#8a9d73}
+.chess-dot{width:14px;height:14px;border-radius:50%;border:1px solid #556}.chess-dot.w{background:#fff9e9}.chess-dot.b{background:#263d31}
+.chess-captures{margin-left:auto;display:flex;align-items:center;gap:1px;font-size:17px;font-family:Georgia,serif}.chess-captures small{font-size:11px;color:#6d7a63;margin-left:4px}
+.chess-captures .white-piece{color:#fff9e9;text-shadow:0 0 1px #253c24,0 0 1px #253c24}.chess-captures .black-piece{color:#263d31}
+.chess-side .game-status{padding-top:0;font-weight:600}
+.chess-moves{margin:0;padding:8px 8px 8px 30px;max-height:360px;overflow:auto;border:1px solid #e0e5d5;border-radius:10px;font-size:12px;display:grid;gap:3px}.chess-moves li span{display:inline-block;width:58px}
+.chess-promote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;background:#1c2421cc;z-index:2}.chess-promote>span{color:#fff;font-size:13px}.chess-promote>button:not(.button){width:56px;height:56px;border-radius:10px;border:0;background:#ded8bd;font:36px Georgia,serif;cursor:pointer}
+.chess-promote .white-piece{color:#fff9e9;text-shadow:0 1px 1px #253c24,1px 0 #253c24,-1px 0 #253c24}.chess-promote .black-piece{color:#263d31}
+@media(max-width:700px){.chess-layout{grid-template-columns:1fr}.chess-moves{max-height:140px}}
+/* Connect Four, online style: hover preview, drop animation, winning line. */
+.c4-players{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
+.c4-players>div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;padding:9px 12px;border:1px solid #d6dcc9;border-radius:12px}.c4-players>div.active{background:#e8eedb;border-color:#6f8a57;box-shadow:0 0 0 2px #6f8a5733}.c4-players>div.won{background:#f7efd9;border-color:#c79b3a}
+.c4-players i{grid-row:span 2}.c4-players small{font-size:11px;color:#738067}
+.c4-chip{width:22px;height:22px;border-radius:50%;display:block}
+.c4-1{background:radial-gradient(circle at 35% 30%,#f07a6b,#d6473b 55%,#a8322a)}.c4-2{background:radial-gradient(circle at 35% 30%,#fbe28a,#f0c233 55%,#c79a1d)}
+.c4-board{width:min(100%,520px);margin:0 auto;outline:none}.c4-board:focus-visible .c4-grid{box-shadow:0 0 0 3px #9ab27f}
+.c4-preview{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 12px;height:56px;align-items:end}.c4-preview span{display:flex;justify-content:center;padding-bottom:6px}
+.c4-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:12px;border-radius:16px;background:#3b66b0;box-shadow:inset 0 -6px 0 #2c4f8c,0 8px 20px #2c4f8c40}
+.c4-column{display:grid;gap:6px;padding:0;border:0;background:none;border-radius:999px;cursor:pointer;opacity:1!important}.c4-column:disabled{cursor:default}.c4-column.hover{background:#ffffff1c}
+.c4-cell{position:relative;aspect-ratio:1;border-radius:50%;background:#f4f1e6;box-shadow:inset 0 4px 6px #1d2f5a66}
+.c4-disc{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 -4px 0 #0003}.c4-preview .c4-disc{position:static;display:block;width:calc((min(100vw,520px) - 60px)/7*.86);max-width:58px;aspect-ratio:1}
+.c4-disc.ghost{opacity:.55;animation:c4-bob 1s ease-in-out infinite}
+.c4-disc.dropped{animation:c4-drop calc(.18s + var(--fall)*.05s) cubic-bezier(.45,0,.9,.5)}
+.c4-disc.winning{box-shadow:inset 0 -4px 0 #0003,0 0 0 4px #fff inset;animation:c4-win 1s ease-in-out infinite}.c4-disc.dim{opacity:.45}
+@keyframes c4-drop{from{transform:translateY(calc(var(--fall)*-118%))}}
+@keyframes c4-bob{50%{transform:translateY(-4px)}}
+@keyframes c4-win{50%{filter:brightness(1.25)}}

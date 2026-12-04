@@ -172,9 +172,12 @@ export function cleanAvatar(value:unknown):Avatar{const a=value&&typeof value===
 export function makePlayer(id:string,name:string,avatar=DEFAULT_AVATAR):Player{return {floor:'3',approved:true,floors:['3'],managedFloors:[],inElevator:false,...SPAWN,id,userId:id,name:name.slice(0,32),department:'Team',role:'member',rotation:Math.PI,y:0,vy:0,grounded:true,moving:false,room:'lounge',status:'available',avatar:cleanAvatar(avatar),emote:'',emoteAt:0,seat:null,bed:null,voice:false,mic:false,forcedMute:false};}
 export type ChatMessage={zone:string;floor:FloorId;cabin:boolean;id:string;author:string;text:string;scope:'office'|'room';room:string;at:number};
 export type WorkLink={label:string;url:string};
-export type Game={board:number[];players:string[];turn:number;winner:number|null;draw:boolean};
-export const newGame=():Game=>({board:Array(42).fill(0),players:[],turn:1,winner:null,draw:false});
-export function dropDisc(g:Game,p:string,col:number){if(!Number.isInteger(col)||col<0||col>6||g.players.length!==2||g.players[g.turn-1]!==p||g.winner||g.draw)return false;let row=5;while(row>=0&&g.board[row*7+col])row--;if(row<0)return false;g.board[row*7+col]=g.turn;for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){let n=1;for(const sign of[-1,1])for(let k=1;k<4;k++){const x=col+dx*k*sign,y=row+dy*k*sign;if(x<0||x>6||y<0||y>5||g.board[y*7+x]!==g.turn)break;n++;}if(n>=4)g.winner=g.turn;}g.draw=!g.winner&&g.board.every(Boolean);if(!g.winner&&!g.draw)g.turn=3-g.turn;return true;}
+/** Connect Four: 7 x 6 board, row 0 at the top. `first` is who opened this game (it alternates on rematch); `line` holds the winning cells. */
+export type Game={board:number[];players:string[];turn:number;first:number;last:number|null;line:number[];winner:number|null;draw:boolean};
+export const newGame=(first=1):Game=>({board:Array(42).fill(0),players:[],turn:first,first,last:null,line:[],winner:null,draw:false});
+export function dropDisc(g:Game,p:string,col:number){if(!Number.isInteger(col)||col<0||col>6||g.players.length!==2||g.players[g.turn-1]!==p||g.winner||g.draw)return false;let row=5;while(row>=0&&g.board[row*7+col])row--;if(row<0)return false;const at=row*7+col;g.board[at]=g.turn;g.last=at;
+ for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){const cells=[at];for(const sign of[-1,1])for(let k=1;k<7;k++){const x=col+dx*k*sign,y=row+dy*k*sign;if(x<0||x>6||y<0||y>5||g.board[y*7+x]!==g.turn)break;cells.push(y*7+x);}if(cells.length>=4){g.winner=g.turn;g.line=[...new Set([...g.line,...cells])];}}
+ g.draw=!g.winner&&g.board.every(Boolean);if(!g.winner&&!g.draw)g.turn=3-g.turn;return true;}
 export type DartsGame={players:string[];scores:number[];turn:number;darts:number;start:number;winner:string|null;throws:{x:number;y:number;score:number}[]};
 export type ChessGame={players:string[];fen:string;turn:'w'|'b';lastMove:string;history:string[];result:string;winner:string|null};
 export type ActivityGames={connect4:Game;darts:Record<string,DartsGame>;chess:ChessGame;pool:Record<string,PoolGame>;bowling:BowlingGame};

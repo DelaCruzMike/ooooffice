@@ -1,29 +1,13 @@
-import { lazy,Suspense,useEffect,useMemo,useState } from 'react';
-import { Chess,type Square } from 'chess.js';
-import { SEATS,type Snapshot,type Activity } from '../shared/world';
+import {lazy,Suspense} from 'react';
+import {SEATS,type Snapshot,type Activity} from '../shared/world';
+const PoolPanel=lazy(()=>import('./PoolPanel'));
 const BowlingPanel=lazy(()=>import('./BowlingPanel'));
 const DartsPanel=lazy(()=>import('./DartsPanel'));
-const PoolPanel=lazy(()=>import('./PoolPanel'));
-const symbols:Record<string,string>={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
-export default function GamePanel({activity,snapshot,myId,practice,action}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void}){
- if(activity.kind==='pool')return <Suspense fallback={<p>Opening the table…</p>}><PoolPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
- if(activity.kind==='bowling')return <Suspense fallback={<p>Opening game…</p>}><BowlingPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
- if(activity.kind==='darts')return <Suspense fallback={<p>Opening the board…</p>}><DartsPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
- return <BoardGamePanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/>;
-}
-function BoardGamePanel({activity,snapshot,myId,practice,action}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void}){
- const[time,setTime]=useState(0);useEffect(()=>{if(activity.kind!=='darts')return;const timer=setInterval(()=>setTime(performance.now()/1000),50);return()=>clearInterval(timer);},[activity.kind]);
- const[selected,setSelected]=useState<Square|null>(null),[promotion,setPromotion]=useState('q'),[dartAim,setDartAim]=useState({x:0,y:0});const game=activity.kind==='darts'?snapshot.games.darts[activity.id]:activity.kind==='chess'?snapshot.games.chess:snapshot.games.connect4;
- const joined=game.players.includes(myId),ready=joined&&(practice||game.players.length===2),send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id});
- const name=(id:string)=>snapshot.players.find(p=>p.id===id)?.name||'Player';const chess=useMemo(()=>new Chess(snapshot.games.chess.fen),[snapshot.games.chess.fen]);
- const legal=selected?chess.moves({square:selected,verbose:true}).map(m=>m.to):[];
- function chessClick(square:Square){const g=snapshot.games.chess;if(!ready||g.result||(!practice&&g.players[g.turn==='w'?0:1]!==myId))return;if(selected&&legal.includes(square)){send('game:chess',{from:selected,to:square,promotion});setSelected(null);}else{const p=chess.get(square);setSelected(p?.color===chess.turn()?square:null);}}
- const me=snapshot.players.find(p=>p.id===myId);
- function startGame(){if(me&&!me.seat&&activity.kind!=='darts'){const prefix=activity.kind==='chess'?'chess-':'connect4-';const s=SEATS.filter(s=>s.id.startsWith(prefix)&&s.room===me.room&&!snapshot.players.some(p=>p.seat===s.id)&&Math.hypot(s.x-me.x,s.z-me.z)<2.2).sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z))[0];if(s)action('seat',{id:s.id});}send('game:join');}
- const ended=activity.kind==='chess'?Boolean(snapshot.games.chess.result):activity.kind==='darts'?Boolean(snapshot.games.darts[activity.id].winner):Boolean(snapshot.games.connect4.winner||snapshot.games.connect4.draw);
- return <><span className="eyebrow">TAKE A LITTLE BREAK</span><h2>{activity.kind==='chess'?'Your next move.':activity.kind==='darts'?'Aim a little higher.':'Four in a row.'}</h2><p className="muted">{practice?activity.kind==='darts'?'Solo 301 practice · three darts per turn.':'Local pass-and-play · both sides on this device.':`${game.players.length}/2 players · spectators welcome`}</p>
- {activity.kind==='chess'&&<><div className="game-status">{snapshot.games.chess.result||`${snapshot.games.chess.turn==='w'?'White':'Black'} to move`}{snapshot.games.chess.lastMove&&<small>Last move: {snapshot.games.chess.lastMove}</small>}</div><div className="chess-board" role="grid" aria-label="Chess board">{chess.board().flatMap((row,r)=>row.map((piece,c)=>{const square=`${'abcdefgh'[c]}${8-r}` as Square;return <button role="gridcell" key={square} aria-label={`${square}${piece?' '+piece.color+' '+piece.type:''}`} className={`${(r+c)%2?'dark':'light'} ${selected===square?'selected':''} ${legal.includes(square)?'legal':''} ${piece?.color==='w'?'white-piece':'black-piece'}`} disabled={!ready||ended} onClick={()=>chessClick(square)}>{piece?symbols[piece.color+piece.type]:''}<small>{c===0?8-r:''}{r===7?'abcdefgh'[c]:''}</small></button>;}))}</div><div className="promotion-control"><label htmlFor="promotion">Promote a pawn to</label><select id="promotion" value={promotion} onChange={e=>setPromotion(e.target.value)}><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></div></>}
- {activity.kind==='connect4'&&<><div className="game-status">{snapshot.games.connect4.winner?`Player ${snapshot.games.connect4.winner} wins!`:snapshot.games.connect4.draw?'A draw.':`Player ${snapshot.games.connect4.turn} to move`}</div><div className="connect-board">{Array.from({length:7},(_,col)=><button className="game-column" key={col} aria-label={`Drop disc in column ${col+1}`} disabled={!ready||ended||(!practice&&game.players[snapshot.games.connect4.turn-1]!==myId)} onClick={()=>send('game:drop',{column:col})}>{Array.from({length:6},(_,row)=><i key={row} className={`disc disc-${snapshot.games.connect4.board[row*7+col]}`}/>)}</button>)}</div></>}
- <div className="game-actions">{!joined?<button className="button primary" disabled={game.players.length>=2} onClick={startGame}>{practice?'Start playing':'Join game'}</button>:<button className="button" onClick={()=>send('game:leave')}>Leave game</button>}{ended&&joined&&<button className="button primary" onClick={()=>send('game:reset')}>Play again</button>}<span className="muted">{!ready&&joined&&!practice?'Waiting for another player.':'Leaving the activity area releases the game.'}</span></div>
- </>;
+const ChessPanel=lazy(()=>import('./ChessPanel'));
+const Connect4Panel=lazy(()=>import('./Connect4Panel'));
+type Props={activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void};
+/** Opens the panel for the game you walked up to. Chess and Connect Four seat you at the table when you join. */
+export default function GamePanel(props:Props){const {activity,snapshot,myId,action}=props;
+ const join=()=>{const me=snapshot.players.find(p=>p.id===myId),prefix=activity.kind==='chess'?'chess-':'connect4-';if(me&&!me.seat){const s=SEATS.filter(s=>s.id.startsWith(prefix)&&s.room===me.room&&!snapshot.players.some(p=>p.seat===s.id)&&Math.hypot(s.x-me.x,s.z-me.z)<2.2).sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z))[0];if(s)action('seat',{id:s.id});}action('game:join',{activity:activity.id});};
+ return <Suspense fallback={<p>Opening the game…</p>}>{activity.kind==='pool'?<PoolPanel {...props}/>:activity.kind==='bowling'?<BowlingPanel {...props}/>:activity.kind==='darts'?<DartsPanel {...props}/>:activity.kind==='chess'?<ChessPanel {...props} join={join}/>:<Connect4Panel {...props} join={join}/>}</Suspense>;
 }
