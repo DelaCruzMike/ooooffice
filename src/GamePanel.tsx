@@ -2,12 +2,12 @@ import ThrowMeter from './ThrowMeter';
 import { lazy,Suspense,useEffect,useMemo,useState } from 'react';
 import { Chess,type Square } from 'chess.js';
 import { SEATS,type Snapshot,type Activity } from '../shared/world';
-const SportsPanel=lazy(()=>import('./SportsPanel'));
+const BowlingPanel=lazy(()=>import('./BowlingPanel'));
 const PoolPanel=lazy(()=>import('./PoolPanel'));
 const symbols:Record<string,string>={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
 export default function GamePanel({activity,snapshot,myId,practice,action}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void}){
  if(activity.kind==='pool')return <Suspense fallback={<p>Opening the table…</p>}><PoolPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
- if(activity.kind==='bowling')return <Suspense fallback={<p>Opening game…</p>}><SportsPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
+ if(activity.kind==='bowling')return <Suspense fallback={<p>Opening game…</p>}><BowlingPanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/></Suspense>;
  return <BoardGamePanel activity={activity} snapshot={snapshot} myId={myId} practice={practice} action={action}/>;
 }
 function BoardGamePanel({activity,snapshot,myId,practice,action}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void}){
