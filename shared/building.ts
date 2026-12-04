@@ -25,31 +25,38 @@ export function liftColliders(landing:Vec,facing:'east'|'south',shell=true):Rect
 import {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
 import {SM_ROOMS,SM_HALL,SM_CORRIDORS,SM_WALKWAYS} from './sm-plan.js';
 import {arrangeCommons,arrangeMeeting} from './commons-layout.js';
+import {HR_ROOMS,HR_HALL,HR_CORRIDOR,SALES_HALL} from './hr-plan.js';
+import {HR_FURNITURE,HR_SEATS,HR_BEDS,SALES_FURNITURE,SALES_SEATS} from './hr-floor.js';
+export {HR_ROOMS} from './hr-plan.js';
 export {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
 const IT_AREAS:Rect[]=[IT_HALL,...IT_CORRIDORS,...IT_WALKWAYS,...IT_ROOMS];
 const IT_LANDING:Vec={x:IT_HALL.x-IT_HALL.w/2+LIFT.setback,z:0};
 const SM_AREAS:Rect[]=[SM_HALL,...SM_CORRIDORS,...SM_WALKWAYS,...SM_ROOMS];
 const SM_LANDING:Vec={x:SM_HALL.x-SM_HALL.w/2+LIFT.setback,z:SM_HALL.z};
+const HR_AREAS:Rect[]=[HR_HALL,HR_CORRIDOR,...HR_ROOMS];
+/** Every department floor has the same lift hall, so all the landings line up in one shaft. */
+const hallLanding=(hall:Rect):Vec=>({x:hall.x-hall.w/2+LIFT.setback,z:hall.z});
+const liftWallOf=(hall:Rect):Rect=>({x:hall.x-hall.w/2,z:hall.z,w:.4,d:hall.d});
 function boundsOf(areas:Rect[]):Rect{const x0=Math.min(...areas.map(a=>a.x-a.w/2)),x1=Math.max(...areas.map(a=>a.x+a.w/2)),z0=Math.min(...areas.map(a=>a.z-a.d/2)),z1=Math.max(...areas.map(a=>a.z+a.d/2));return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0};}
 export const IT_GLASS_OFFICES=['it-manager','it-lead','it-engineering','it-employees','it-krams','it-augustine'];
 
 export const FLOORS:FloorConfig[]=[
  {id:'G',number:0,name:'Lobby',department:'Building',spawn:LOBBY_LAYOUT.spawn,landing:LOBBY_LAYOUT.landing,bounds:LOBBY_LAYOUT.bounds,prepared:true},
  {id:'1',number:1,name:'IT Department',department:'IT',spawn:{x:IT_LANDING.x+2.75,z:0},landing:IT_LANDING,bounds:boundsOf(IT_AREAS),prepared:true,areas:IT_AREAS,liftWall:{x:IT_HALL.x-IT_HALL.w/2,z:IT_HALL.z,w:.4,d:IT_HALL.d}},
- {id:'2',number:2,name:'Administration & HR',department:'Administration & HR',spawn:{x:0,z:5},landing:{x:0,z:-12+LIFT.setback},bounds:{x:0,z:0,w:26,d:24},prepared:false},
+ {id:'2',number:2,name:'Administration & HR',department:'Administration & HR',spawn:{x:hallLanding(HR_HALL).x+2.75,z:HR_HALL.z},landing:hallLanding(HR_HALL),bounds:boundsOf(HR_AREAS),prepared:true,areas:HR_AREAS,liftWall:liftWallOf(HR_HALL)},
  {id:'3',number:3,name:'Social Media / Marketing',department:'Social Media / Marketing',spawn:{x:SM_LANDING.x+2.75,z:SM_LANDING.z},landing:SM_LANDING,bounds:boundsOf(SM_AREAS),prepared:true,areas:SM_AREAS,liftWall:{x:SM_HALL.x-SM_HALL.w/2,z:SM_HALL.z,w:.4,d:SM_HALL.d}},
- {id:'4',number:4,name:'Chatting / Sales',department:'Chatting / Sales',spawn:{x:0,z:5},landing:{x:0,z:-12+LIFT.setback},bounds:{x:0,z:0,w:26,d:24},prepared:false},
+ {id:'4',number:4,name:'Chatting / Sales',department:'Chatting / Sales',spawn:{x:hallLanding(SALES_HALL).x+2.75,z:SALES_HALL.z},landing:hallLanding(SALES_HALL),bounds:boundsOf([SALES_HALL]),prepared:false,areas:[SALES_HALL],liftWall:liftWallOf(SALES_HALL)},
 ];
 export const floorConfig=(id:FloorId)=>FLOORS.find(f=>f.id===id)!;
 export const floorAreas=(id:FloorId):Rect[]=>floorConfig(id).areas??[floorConfig(id).bounds];
-/** The direction an elevator's doors face on each floor (floors 1 and 3 have it on the west wall). */
-export const liftFacing=(id:FloorId):'east'|'south'=>id==='1'||id==='3'?'east':'south';
+/** The direction an elevator's doors face: the lobby's face south; every department floor has them on the west wall. */
+export const liftFacing=(id:FloorId):'east'|'south'=>id==='G'?'south':'east';
 const mgr=IT_ROOMS[0];
 // Cat spots match the manager's office plan: tower in the south-west corner, bowls in front of the aquarium.
 export const IT_CAT_SPOTS={tower:{x:mgr.x-4.5,z:mgr.z+4},towerApproach:{x:mgr.x-3.5,z:mgr.z+4},food:{x:mgr.x-3.45,z:mgr.z-4.4},water:{x:mgr.x-3.45,z:mgr.z-3.4}};
-export const floorRooms=(floor:FloorId)=>floor==='3'?ROOMS:floor==='1'?IT_ROOMS:[];
-export const allRooms=()=>[...ROOMS,...IT_ROOMS];
-export const roomFloor=(id:string):FloorId=>id.startsWith('it-')?'1':'3';
+export const floorRooms=(floor:FloorId)=>floor==='3'?ROOMS:floor==='1'?IT_ROOMS:floor==='2'?HR_ROOMS:[];
+export const allRooms=()=>[...ROOMS,...IT_ROOMS,...HR_ROOMS];
+export const roomFloor=(id:string):FloorId=>id.includes(':')?id.split(':')[0] as FloorId:id.startsWith('it-')?'1':id.startsWith('hr-')?'2':'3';
 export function floorRoomAt(p:Vec,floor:FloorId){return floorRooms(floor).find(r=>inside(p,r))?.id||`${floor}:hallway`;}
 export function cleanFloors(value:unknown):FloorId[]{return Array.isArray(value)?FLOOR_IDS.filter(f=>f!=='G'&&value.includes(f)):[];}
 export function mayEnter(p:Pick<Player,'role'|'approved'|'floors'>,floor:FloorId){return floor==='G'||p.approved&&(p.role!=='member'||p.floors.includes(floor));}
@@ -133,11 +140,11 @@ arrangeCommons(itRoom('it-common'),NEW_FURNITURE,NEW_SEATS,(kind,dx,dz,w,d,h,ext
 arrangeMeeting(itRoom('it-meeting-small'),NEW_FURNITURE);
 /** Elevator shell and door-surround colliders. The lobby already has its own shell, so it only adds the surround. */
 const LIFT_FURNITURE:Partial<Record<FloorId,Furniture[]>>=Object.fromEntries((['G','1','2','3','4'] as FloorId[]).map(id=>[id,liftColliders(floorConfig(id).landing,liftFacing(id),id!=='G').map((r,i):Furniture=>({id:`${id}-lift-${i}`,kind:'liftCore',room:`${id}:hallway`,...r,h:3.4}))]));
-export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?[...FURNITURE,...LIFT_FURNITURE['3']!]:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?[...LOBBY_FURNITURE,...LIFT_FURNITURE.G!]:LIFT_FURNITURE[f]??[];
-export const floorSeats=(f:FloorId)=>f==='3'?SEATS:f==='1'?NEW_SEATS:f==='G'?LOBBY_SEATS:[];
-export const floorBeds=(f:FloorId):Bed[]=>f==='1'?IT_BEDS:f==='3'?BEDS:[];
+export const floorFurniture=(f:FloorId):Furniture[]=>f==='3'?[...FURNITURE,...LIFT_FURNITURE['3']!]:f==='2'?[...HR_FURNITURE,...LIFT_FURNITURE['2']!]:f==='4'?[...SALES_FURNITURE,...LIFT_FURNITURE['4']!]:f==='1'?[...NEW_FURNITURE,...LIFT_FURNITURE['1']!]:f==='G'?[...LOBBY_FURNITURE,...LIFT_FURNITURE.G!]:LIFT_FURNITURE[f]??[];
+export const floorSeats=(f:FloorId)=>f==='3'?SEATS:f==='1'?NEW_SEATS:f==='G'?LOBBY_SEATS:f==='2'?HR_SEATS:f==='4'?SALES_SEATS:[];
+export const floorBeds=(f:FloorId):Bed[]=>f==='1'?IT_BEDS:f==='3'?BEDS:f==='2'?HR_BEDS:[];
 /** Each floor's auditorium: stage and stepped seating heights, relative to wherever the room sits on the plan. */
-const AUDITORIUM:Partial<Record<FloorId,string>>={'1':'it-auditorium','3':'meeting'};
+const AUDITORIUM:Partial<Record<FloorId,string>>={'1':'it-auditorium','2':'hr-auditorium','3':'meeting'};
 export const floorAuditorium=(floor:FloorId)=>floorRooms(floor).find(r=>r.id===AUDITORIUM[floor]);
 export function floorGroundHeight(p:Vec,floor:FloorId){const r=floorAuditorium(floor);if(!r)return 0;if(inside(p,{x:r.x,z:r.z-5.4,w:12,d:1.4}))return .25;if(!inside(p,{x:r.x,z:r.z+1.2,w:18,d:10})||p.z<r.z-3.7)return 0;if(Math.abs(p.x-r.x)<1)return Math.max(0,Math.min(1,(p.z-(r.z-2.8))/7.2));return Math.max(0,Math.min(4,Math.floor((p.z-(r.z-3.7))/1.8)))*.25;}
 

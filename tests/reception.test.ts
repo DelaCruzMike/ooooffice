@@ -8,7 +8,9 @@ test('reception describes the actual directory without advertising unfinished of
  const answer=receptionAnswer('Which floors are open?',preview);
  assert.equal(answer.topic,'directory');
  for(const floor of FLOORS)assert.ok(answer.text.includes(floor.name));
- for(const name of ['HR','Sales','Floor 2','fourth floor'])assert.match(receptionAnswer(`Where is ${name}?`,preview).text,/Under preparation/);
+ for(const name of ['Sales','fourth floor'])assert.match(receptionAnswer(`Where is ${name}?`,preview).text,/Under preparation/);
+ // Administration & HR is open now.
+ for(const name of ['HR','Floor 2'])assert.doesNotMatch(receptionAnswer(`Where is ${name}?`,preview).text,/Under preparation/);
  assert.equal(receptionAnswer('Where is the fourth floor?',preview).topic,'departments');
  assert.doesNotMatch(receptionAnswer('What is on floor two?',preview).text,/Social Media/);
  assert.match(receptionAnswer('Where are IT and social media?',preview).text,/Floor 1.*IT Department[\s\S]*Floor 3.*Social Media/);

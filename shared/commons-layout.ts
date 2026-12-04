@@ -38,3 +38,19 @@ export function arrangeMeeting(r:OfficeRoom,furniture:Furniture[]){const back=r.
   if(f.kind==='cabinet')Object.assign(f,{x:r.x+flush(-r.w/2,.35),z:r.z+flush(back*r.d/2,.75),w:.7,d:1.5,rotation:Math.PI/2});
   if(f.kind==='screen')Object.assign(f,{id:f.id.replace('-screen-','-projectionScreen-'),kind:'projectionScreen',w:6,h:2.6});
  }}
+
+type AddSeat=(name:string,dx:number,dz:number,rotation:number)=>void;
+/**
+ * Veranda (14 x 18, doorway on the west side, building edge to the east): six two-seat tables and two round tables
+ * with four chairs each, clear of the doorway; ashtray, bin and corner plants.
+ */
+export function arrangeVeranda(add:Add,seat:AddSeat){
+ for(const [dx,dz] of [[-3.8,-6.3],[3,-6.3],[3.6,-2],[3.6,2.6],[-3.8,6.5],[3,6.5]]){add('outdoorTable',dx,dz,1.2,1.2,.75);seat(`${dx}-${dz}-1`,dx-1.2,dz,Math.PI/2);seat(`${dx}-${dz}-2`,dx+1.2,dz,-Math.PI/2);}
+ for(const [dx,dz] of [[-2.8,-2],[-2.8,2.6]]){add('roundTable',dx,dz,1.5,1.5,.75);for(let k=0;k<4;k++){const a=k*Math.PI/2;seat(`round-${dz}-${k}`,dx+Math.sin(a)*1.25,dz+Math.cos(a)*1.25,a+Math.PI);}}
+ add('ashtrayBin',6.4,-.8,.6,.6,1);add('bin',6.4,.8,.6,.6,.8);for(const sz of [-1,1])for(const sx of [-1,1])add('planter',sx*6.4,sz*8.4,.7,.7,1.2);
+}
+
+/** Standard lift hall (8 x 18, lift on the west wall): wall lockers with benches south of the lift, planters framing the feature sign. */
+export function arrangeLiftHall(hall:{x:number;z:number;w:number},add:Add,seat:AddSeat){const west=-hall.w/2;
+ add('locker',west+.4,5.9,.65,5.5,2.2,{count:16});for(const dz of [-3.65,-8.55])add('planter',west+.6,dz,.8,.8,1.4);
+ for(const dz of [4.65,7.35]){add('lockerBench',west+1.35,dz,1,2.5,.5);seat(`bench-${dz}`,west+1.35,dz,Math.PI/2);}}

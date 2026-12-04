@@ -58,8 +58,8 @@ test('every floor uses the lobby elevator standard with a solid shell behind ope
   assert.ok(floorFurniture(floor).some(x=>x.kind==='liftCore'),floor);
   assert.ok(floorCanStand(f.landing,floor),`${floor} landing`);assert.ok(floorCanStand(elevator.exitPosition(floor),floor),`${floor} exit`);assert.ok(floorCanStand(f.spawn,floor),`${floor} spawn`);
  }
- const it=floorConfig('1');assert.equal(it.landing.x-it.liftWall!.x,LIFT.setback);
- for(const floor of ['2','4'] as FloorId[]){const f=floorConfig(floor);assert.equal(f.landing.z-(f.bounds.z-f.bounds.d/2),LIFT.setback);}
+ // Every department floor has the same lift hall, so the landings line up in one shaft.
+ for(const floor of ['1','2','3','4'] as FloorId[]){const f=floorConfig(floor);assert.equal(f.landing.x-f.liftWall!.x,LIFT.setback,floor);assert.deepEqual(f.landing,floorConfig('1').landing,floor);}
 });
 
 test('NPCs repel like magnets: two staff dropped on one spot ease apart and stay valid',()=>{

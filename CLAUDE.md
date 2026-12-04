@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (151 tests on 2026-12-04)
+    npm test                      # node:test suite (157 tests on 2026-12-04)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview
@@ -19,13 +19,14 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an exact spot):
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
 - IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
+- Admin & HR: http://127.0.0.1:5177/?preview-floor=2
 - Social Media: http://127.0.0.1:5177/?preview-floor=3 (lift hall) or &preview-room=lounge
 
 ## Building
 
-Five stops: G Lobby, 1 IT, 2 Administration & HR (under preparation), 3 Social Media, 4 Sales (under preparation). Don't invent rooms on floors 2 and 4 without a request. New department floors use the six shared room templates in `shared/department-interiors.ts` (see `docs/department-room-defaults.md`) with their own floor plan; no two floors are copies.
+Five stops: G Lobby, 1 IT, 2 Administration & HR, 3 Social Media, 4 Sales (under preparation: lift hall only). Don't invent rooms on floor 4 without a request. New department floors use the six shared room templates in `shared/department-interiors.ts` (see `docs/department-room-defaults.md`) with their own floor plan; no two floors are copies.
 
-Key places: `shared/it-plan.ts` and `shared/sm-plan.ts` (floor plans), `shared/world.ts` (floor 3 furniture, games, `PROTOCOL_VERSION`), `shared/building.ts` (floors, roles, access), `shared/lobby.ts`, `shared/npcs.ts`, `shared/chat.ts`, `server/OfficeRoom.ts`, `src/scene.ts`, `src/render/*`, `src/voice-session.ts`.
+Key places: `shared/it-plan.ts`, `shared/sm-plan.ts` and `shared/hr-plan.ts` (floor plans; floor 2 furniture in `shared/hr-floor.ts`), `shared/world.ts` (floor 3 furniture, games, `PROTOCOL_VERSION`), `shared/building.ts` (floors, roles, access), `shared/lobby.ts`, `shared/npcs.ts`, `shared/chat.ts`, `server/OfficeRoom.ts`, `src/scene.ts`, `src/render/*`, `src/voice-session.ts`.
 
 ## Deploying
 

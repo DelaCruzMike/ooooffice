@@ -393,3 +393,16 @@ Released on the user's approval ("Deploy it") after two local review rounds.
 - GitHub Pages: run `47283939735` waited for protocol 10, then built and published (06:47:50 UTC). The live bundle serves the new floor 3 plan (second Commons pool table, walled veranda).
 - Validation before release: 151 tests, typecheck and `/ooooffice/` build passed. No database migration.
 - Rollback: frontend and backend together to `5751779` (code `7fd9099`) / protocol 9, with the Pages check set back to 9.
+
+## 2026-12-04 — Administration & HR floor and elevator controls (local review)
+
+Branch `hr-floor-2026-12-04` (from the released `main`), pushed for backup; not merged or deployed. Protocol 11 (Pages check expects 11).
+
+- Elevator: doors open and close in 0.45 s (was 1 s) and stay open 3.5 s (was 5 s) (`DOOR_MS`, `HOLD_MS` in `shared/elevator.ts`). Keys inside the car: G 1 2 3 4 go to a floor, ↑ ↓ + Enter, O open, X close, E exit; the buttons show their keys.
+- Every department floor now has the same lift hall (west-wall lift lined up in one shaft, lockers, benches, planters, feature sign); floor 4 (Sales) got the hall only and still says it is under preparation. The floor label on the lift panel is gone on all department floors (lobby keeps it).
+- Floor 2 (`shared/hr-plan.ts`, `shared/hr-floor.ts`): one corridor from the lift hall with a row of rooms either side and the veranda at its end; no gaps or dead pockets (flood fill in `tests/hr-fitment.test.ts`); no Commons.
+  - North: HR Manager, VP — RJ, VP — Ding Dong (three identical manager suites in the SM manager layout), HR Employees (the Posters room mirrored), Small Meeting Room (IT arrangement).
+  - South: Security Room (CCTV wall, two monitoring desks, control panel, personnel lockers, locked M16 rack and weapons locker), Pantry (compact), Sleeping Quarters, Auditorium.
+  - Veranda: the shared SM veranda layout (glass on the indoor sides, one doorway, guardrail on the edge).
+- Shared helpers: `arrangeVeranda`, `arrangeLiftHall` in `shared/commons-layout.ts`; CCTV wall art now turns to face its room.
+- Validation: 157 tests, typecheck and build pass.

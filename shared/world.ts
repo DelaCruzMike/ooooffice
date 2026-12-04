@@ -1,14 +1,14 @@
 import {applyDepartmentDefaults} from './department-interiors.js';
 import {floorStep,floorBeds,floorGroundHeight,floorCanStand,floorWalls,floorFurniture,floorRooms,allRooms,type FloorId} from './building.js';
 import {SM_ROOMS} from './sm-plan.js';
-import {arrangeCommons,arrangeCommonsGames,arrangeMeeting} from './commons-layout.js';
+import {arrangeCommons,arrangeCommonsGames,arrangeMeeting,arrangeVeranda} from './commons-layout.js';
 import {IT_ROOMS} from './it-plan.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
 import type {RoomSettingsMap} from './room-settings.js';
 import { newPool, newBowling, type PoolGame, type BowlingGame } from './sports.js';
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 export type Vec = { x: number; z: number };
 export type Avatar = { cosmetics?:Cosmetics; skin: string; hair: string; style: 'crop' | 'bob' | 'bun' | 'quiff' | 'ponytail' | 'curls'; shirt: string; trousers: string; accessory: 'none' | 'glasses' | 'cap' | 'headset'; top?:'tshirt'|'polo'|'buttondown'|'hoodie'; bottom?:'trousers'|'jeans'|'shorts'; shoes?:'sneakers'|'office' };
 export type Role = 'owner' | 'administrator' | 'member';
@@ -25,7 +25,7 @@ const smRoom=(id:string)=>ROOMS.find(r=>r.id===id)!;
 /** New arrivals start in the Commons, just south of the pool tables. */
 export const SPAWN: Vec = { x:smRoom('lounge').x+2, z:smRoom('lounge').z+7.6 };
 export const SPEED = 3.8, SPRINT_SPEED = 8.4, RADIUS = .28, TURN_SPEED = 2.5, GRAVITY = 14;
-export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium'];
+export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium','hr-meeting-small','hr-auditorium'];
 export type RoomLock = { locked:boolean; host:string|null };
 export type Locks = Record<string,RoomLock>;
 export const newLocks = ():Locks => Object.fromEntries(MEETING_ROOMS.map(id=>[id,{locked:false,host:null}]));
@@ -85,10 +85,8 @@ for(const id of ['csr','editor']){const r=smRoom(id),editor=id==='editor',pitch=
 for(const id of ['cdt','qa']){const r=smRoom(id);for(let i=0;i<7;i++)relDesk(id,i,(i-3)*2,r.d/2-.7,1.85,0);
  rel(id,'cabinet',flush(r.w/2,.7),flush(-r.d/2,.3),1.4,.6,1.35,{rotation:0});rel(id,'planter',flush(r.w/2,1.4)-.45,flush(-r.d/2,.33),.66,.66,1.2);
  corner(id,'bin',-1,-1);rel(id,'bulletin',flush(-r.w/2,.04),-.3,.08,2.6,2.6,{rotation:Math.PI/2});rel(id,'whiteboard',flush(r.w/2,.07),-.3,.14,2.6,2.1,{rotation:-Math.PI/2});}
-// Veranda: two-seat tables and round tables for groups, clear of the doorway from the Commons and the corridor edges.
-{const id='smoking';for(const [dx,dz] of [[-3.8,-6.3],[3,-6.3],[3.6,-2],[3.6,2.6],[-3.8,6.5],[3,6.5]]){rel(id,'outdoorTable',dx,dz,1.2,1.2,.75);const r=smRoom(id);seat(`terrace-${dx}-${dz}-1`,id,r.x+dx-1.2,r.z+dz,Math.PI/2);seat(`terrace-${dx}-${dz}-2`,id,r.x+dx+1.2,r.z+dz,-Math.PI/2);}
- for(const [dx,dz] of [[-2.8,-2],[-2.8,2.6]]){rel(id,'roundTable',dx,dz,1.5,1.5,.75);const r=smRoom(id);for(let k=0;k<4;k++){const a=k*Math.PI/2;seat(`terrace-round-${dz}-${k}`,id,r.x+dx+Math.sin(a)*1.25,r.z+dz+Math.cos(a)*1.25,a+Math.PI);}}
- rel(id,'ashtrayBin',6.4,-.8,.6,.6,1);rel(id,'bin',6.4,.8,.6,.6,.8);for(const sz of [-1,1])for(const sx of [-1,1])rel(id,'planter',sx*6.4,sz*8.4,.7,.7,1.2);}
+// Veranda: two-seat tables and round tables for groups, clear of the doorway from the Commons (shared veranda layout).
+{const r=smRoom('smoking');arrangeVeranda((kind,dx,dz,w,d,h,extra={})=>{rel('smoking',kind,dx,dz,w,d,h,extra);},(name,dx,dz,rotation)=>seat(`terrace-${name}`,'smoking',r.x+dx,r.z+dz,rotation));}
 // Pantry, sleeping quarters, meeting rooms and Commons come from the shared department standard (below); these are extras.
 corner('pantry','bin',1,1);corner('pantry','planter',-1,1);corner('sleeping','bin',1,-1);corner('sleeping','planter',-1,-1);
 rel('meeting-small','bin',4.9,4.4,.6,.6,.8);rel('meeting-small','planter',-4.9,4.4,.65,.65,1.2);rel('meeting','bin',9.4,6.4,.6,.6,.8);rel('meeting','planter',9.4,-6.2,.65,.65,1.2);
