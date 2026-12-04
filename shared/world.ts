@@ -85,7 +85,7 @@ prop('table','lounge',-16,.7,2.6,1.4,{h:.5});prop('billiards','lounge',-6,-2.6,4
 prop('chess','lounge',-14,6.5,1.5,1.5,{h:.85});seat('chess-white','lounge',-15.3,6.5,Math.PI/2);seat('chess-black','lounge',-12.7,6.5,-Math.PI/2);
 prop('connect4','lounge',-8.4,5,1.9,1.2,{h:.9});seat('connect4-1','lounge',-8.4,3.8,0);seat('connect4-2','lounge',-8.4,6.2,Math.PI);
 prop('bookshelf','lounge',-20.5,8.5,.65,2,{h:2});
-export type Activity = {id:string;kind:'darts'|'chess'|'connect4'|'pool'|'bowling';room:string;position:Vec;board:Vec;rotation:number};
+export type Activity = {id:string;kind:'darts'|'chess'|'connect4'|'pool'|'bowling';room:string;position:Vec;board:Vec;rotation:number;name?:string};
 export const ACTIVITIES:Activity[]=[
  {id:'pool-commons',kind:'pool',room:'lounge',position:{x:-6,z:-.55},board:{x:-6,z:-2.6},rotation:0},
  {id:'bowling-commons',kind:'bowling',room:'lounge',position:{x:2.8,z:8.5},board:{x:4.9,z:4.5},rotation:0},
@@ -97,7 +97,16 @@ export const ACTIVITIES:Activity[]=[
 {const lounge=ROOMS.find(r=>r.id==='lounge')!,it=IT_ROOMS.find(r=>r.id==='it-common')!,dx=it.x-lounge.x,dz=it.z-lounge.z;for(const a of [...ACTIVITIES])ACTIVITIES.push({...a,id:`it-${a.id}`,room:'it-common',position:{x:a.position.x+dx,z:a.position.z+dz},board:{x:a.board.x+dx,z:a.board.z+dz}});
  // Connect Four sits beside the chess table, and the playable pool table moves to make room for a second one.
  const c4=ACTIVITIES.find(a=>a.id==='it-connect4-commons')!,b={x:it.x+IT_COMMONS.connect4.x,z:it.z+IT_COMMONS.connect4.z};Object.assign(c4,{board:b,position:{x:b.x-1.3,z:b.z}});
- const pool=ACTIVITIES.find(a=>a.id==='it-pool-commons')!,t={x:it.x+IT_COMMONS.poolTable.x,z:it.z+IT_COMMONS.poolTable.z};Object.assign(pool,{board:t,position:{x:t.x+2.7,z:t.z}});}
+ // Both pool tables are playable, each with its own rack; you can step up to either from any side.
+ const pool=ACTIVITIES.find(a=>a.id==='it-pool-commons')!,t={x:it.x+IT_COMMONS.poolTable.x,z:it.z+IT_COMMONS.poolTable.z},t2={x:it.x+IT_COMMONS.secondPoolTable.x,z:it.z+IT_COMMONS.secondPoolTable.z};Object.assign(pool,{board:t,position:{x:t.x+2.7,z:t.z},name:'South table'});
+ ACTIVITIES.splice(ACTIVITIES.indexOf(pool),0,{...pool,id:'it-pool-commons-2',board:t2,position:{x:t2.x+2.7,z:t2.z},name:'North table'});}
+/** Every pool table is 4 x 2.15 m and runs east-west. */
+export const POOL_TABLE={w:4,d:2.15};
+/**
+ * How far a player is from an activity, for the reach checks (3 m to see the prompt, 3.1 m to act, 4.2 m before you leave).
+ * Pool tables are played from any side, so their distance is 1.4 m plus the gap to the table edge: you can play within 1.6 m of the rail.
+ */
+export function activityDistance(a:Activity,p:Vec){if(a.kind!=='pool')return Math.hypot(p.x-a.position.x,p.z-a.position.z);return 1.4+Math.hypot(Math.max(0,Math.abs(p.x-a.board.x)-POOL_TABLE.w/2),Math.max(0,Math.abs(p.z-a.board.z)-POOL_TABLE.d/2));}
 for(const a of ACTIVITIES.filter(a=>a.kind==='darts'&&a.room==='lounge'))prop('dartboard',a.room,a.board.x,a.board.z,.15,.75,{h:2,rotation:a.rotation});
 for(const [x,z] of [[25,-3],[32,-3],[25,6],[32,6]]){prop('outdoorTable','smoking',x,z,1.2,1.2,{h:.75});seat(`terrace-${x}-${z}-1`,'smoking',x-1.2,z,Math.PI/2);seat(`terrace-${x}-${z}-2`,'smoking',x+1.2,z,-Math.PI/2);}
 prop('ashtray','smoking',35.2,8.8,.5,.5,{h:1});
@@ -168,9 +177,9 @@ export const newGame=():Game=>({board:Array(42).fill(0),players:[],turn:1,winner
 export function dropDisc(g:Game,p:string,col:number){if(!Number.isInteger(col)||col<0||col>6||g.players.length!==2||g.players[g.turn-1]!==p||g.winner||g.draw)return false;let row=5;while(row>=0&&g.board[row*7+col])row--;if(row<0)return false;g.board[row*7+col]=g.turn;for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){let n=1;for(const sign of[-1,1])for(let k=1;k<4;k++){const x=col+dx*k*sign,y=row+dy*k*sign;if(x<0||x>6||y<0||y>5||g.board[y*7+x]!==g.turn)break;n++;}if(n>=4)g.winner=g.turn;}g.draw=!g.winner&&g.board.every(Boolean);if(!g.winner&&!g.draw)g.turn=3-g.turn;return true;}
 export type DartsGame={players:string[];scores:number[];turn:number;darts:number;start:number;winner:string|null;throws:{x:number;y:number;score:number}[]};
 export type ChessGame={players:string[];fen:string;turn:'w'|'b';lastMove:string;history:string[];result:string;winner:string|null};
-export type ActivityGames={connect4:Game;darts:Record<string,DartsGame>;chess:ChessGame;pool:PoolGame;bowling:BowlingGame};
+export type ActivityGames={connect4:Game;darts:Record<string,DartsGame>;chess:ChessGame;pool:Record<string,PoolGame>;bowling:BowlingGame};
 export const newDarts=():DartsGame=>({players:[],scores:[301,301],turn:0,darts:0,start:301,winner:null,throws:[]});
 export const newChess=():ChessGame=>({players:[],fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',turn:'w',lastMove:'',history:[],result:'',winner:null});
-export const newGames=():ActivityGames=>({connect4:newGame(),darts:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='darts').map(a=>[a.id,newDarts()])),chess:newChess(),pool:newPool(),bowling:newBowling()});
+export const newGames=():ActivityGames=>({connect4:newGame(),darts:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='darts').map(a=>[a.id,newDarts()])),chess:newChess(),pool:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='pool').map(a=>[a.id,newPool()])),bowling:newBowling()});
 export type Snapshot={elevator:ElevatorState;npcs:NpcState[];inventory:string;roomSettings:RoomSettingsMap;protocol:number;players:Player[];locks:Locks;doors:Doors;games:ActivityGames;links:WorkLink[]};
 export const emptySnapshot=():Snapshot=>({elevator:newElevator(),npcs:[],inventory:'',roomSettings:{},protocol:PROTOCOL_VERSION,players:[],locks:newLocks(),doors:newDoors(),games:newGames(),links:[]});

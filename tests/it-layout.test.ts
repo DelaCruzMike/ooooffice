@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IT_ROOMS,NEW_FURNITURE,NEW_SEATS,IT_BEDS,floorConfig,floorCanStand,floorRoomAt,floorGroundHeight,resolveVoice} from '../shared/building';
-import {ACTIVITIES,DEFAULT_AVATAR,entrance,stepPlayer,newLocks,newDoors} from '../shared/world';
+import {ACTIVITIES,DEFAULT_AVATAR,entrance,stepPlayer,newLocks,newDoors,type ActivityGames} from '../shared/world';
 import {OfficeEngine} from '../shared/engine';
 import {LocalPreview} from '../src/preview';
 
@@ -34,12 +34,13 @@ test('every IT seat can be used and exited without trapping the player',()=>{
  const e=new OfficeEngine(true),p=player(e,'tester','1');for(const s of NEW_SEATS){Object.assign(p,{x:s.x,z:s.z,room:s.room,y:s.y,seat:null,bed:null});e.action(p.id,'seat',{id:s.id});assert.equal(p.seat,s.id);e.action(p.id,'stand',{});assert.equal(p.seat,null,s.id);assert.ok(floorCanStand(p,'1'),s.id);assert.equal(floorRoomAt(p,'1'),s.room);}
 });
 test('IT games use independent floor state, and remote game actions are rejected',()=>{
+ const pick=(g:ActivityGames,kind:string,id:string)=>kind==='darts'?g.darts[id]:kind==='pool'?g.pool[id]:g[kind as 'chess'];
  for(const kind of ['pool','bowling','chess','connect4','darts']){const e=new OfficeEngine(true),it=player(e,'it','1'),sm=player(e,'social','3'),a=ACTIVITIES.find(a=>a.kind===kind&&a.room==='it-common')!,b=ACTIVITIES.find(a=>a.kind===kind&&a.room==='lounge')!;
- Object.assign(it,a.position,{room:a.room});Object.assign(sm,b.position,{room:b.room});e.action(it.id,'game:join',{activity:a.id});e.action(sm.id,'game:join',{activity:b.id});
- const ig=e.snapshotFor(it.id).games,sg=e.snapshotFor(sm.id).games;
- assert.deepEqual((kind==='darts'?ig.darts[a.id]:ig[kind as 'pool']).players,['it']);assert.deepEqual((kind==='darts'?sg.darts[b.id]:sg[kind as 'pool']).players,['social']);
- e.action(it.id,'game:join',{activity:b.id});assert.deepEqual((kind==='darts'?e.games.darts[b.id]:e.games[kind as 'pool']).players,['social']);
- e.remove(it.id);assert.deepEqual((kind==='darts'?e.games.darts[b.id]:e.games[kind as 'pool']).players,['social']);}
+  Object.assign(it,a.position,{room:a.room});Object.assign(sm,b.position,{room:b.room});e.action(it.id,'game:join',{activity:a.id,mode:'solo'});e.action(sm.id,'game:join',{activity:b.id,mode:'solo'});
+  const ig=e.snapshotFor(it.id).games,sg=e.snapshotFor(sm.id).games;
+  assert.deepEqual(pick(ig,kind,a.id).players,['it']);assert.deepEqual(pick(sg,kind,b.id).players,['social']);
+  e.action(it.id,'game:join',{activity:b.id,mode:'solo'});assert.deepEqual(pick(e.games,kind,b.id).players,['social']);
+  e.remove(it.id);assert.deepEqual(pick(e.games,kind,b.id).players,['social']);}
 });
 test('commons stay public and closed glass rooms block entry and isolate voice',()=>{
  const e=new OfficeEngine(),p=player(e,'a','1');p.room='it-common';assert.match(resolveVoice(p,e.doors),/^1:proximity/);assert.equal(e.doors['it-common'],undefined);

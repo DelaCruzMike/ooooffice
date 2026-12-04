@@ -4,10 +4,10 @@ import {NpcSystem} from './npcs.js';
 import {allRooms,floorGroundHeight,floorBeds,floorCanStand,floorSeats,mayEnter,mayManageFloor,roomFloor,floorRoomAt,floorConfig,resolveVoice} from './building.js';
 import {dartLanding} from './aim.js';
 import {cleanRoomSettings,type RoomSettingsMap} from './room-settings.js';
-import {newPool,newBowling,rackPins,groupOf,bowlingProgress,type PoolGame,type BowlingGame} from './sports.js';
+import {newPool,rackPool,poolSide,onEight,canPlaceCue,poolShotClock,POOL_SEATS,newBowling,rackPins,bowlingProgress,type PoolMode,type BowlingGame} from './sports.js';
 import type {SportsPhysics} from './sports-physics.js';
 import { Chess } from 'chess.js';
-import { ACTIVITIES,BEDS,SEATS,EMOTES,PROTOCOL_VERSION,makePlayer,stepPlayer,jumpPlayer,groundHeight,canStand,roomAt,newLocks,newGames,newDarts,newChess,newGame,dropDisc,cleanAvatar,type Avatar,type Player,type Vec,type ChatMessage,type WorkLink,type Snapshot,type Role,type MoveInput,type Activity,newDoors,doorRect,inside,ROOMS,type EntryRequest } from './world.js';
+import { ACTIVITIES,BEDS,SEATS,EMOTES,PROTOCOL_VERSION,makePlayer,stepPlayer,jumpPlayer,groundHeight,canStand,roomAt,newLocks,newGames,newDarts,activityDistance,newChess,newGame,dropDisc,cleanAvatar,type Avatar,type Player,type Vec,type ChatMessage,type WorkLink,type Snapshot,type Role,type MoveInput,type Activity,newDoors,doorRect,inside,ROOMS,type EntryRequest } from './world.js';
 export function dartScore(x:number,y:number){const radius=Math.hypot(x,y);if(radius>1)return 0;if(radius<.037)return 50;if(radius<.094)return 25;const sectors=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];const angle=(Math.atan2(x,-y)+Math.PI*2+Math.PI/20)%(Math.PI*2);const base=sectors[Math.floor(angle/(Math.PI/10))];return base*(radius>.94?2:radius>.57&&radius<.63?3:1);}
 export class OfficeEngine {
  roomSettings:RoomSettingsMap={};inventory='';npcs=new NpcSystem();
@@ -31,7 +31,7 @@ export class OfficeEngine {
  if(type==='door:admit'&&!locked){const request=this.requests.get(String(d.request));if(request?.room===room&&request.expires>Date.now()){door.closed=false;door.until=Date.now()+5000;this.requests.delete(request.id);}}
  if(type==='door:dismiss'){const request=this.requests.get(String(d.request));if(request?.room===room)this.requests.delete(request.id);}
  }
- tick(dt:number,approveTransition:(p:Player,next:Vec)=>boolean=()=>true){for(const physics of this.physics.values())physics.tick(dt);this.updateDoors();this.elevator.tick(dt);this.npcs.tick(dt,this.doors,[...this.players.values()]);for(const p of this.players.values()){
+ tick(dt:number,approveTransition:(p:Player,next:Vec)=>boolean=()=>true){for(const physics of this.physics.values())physics.tick(dt);const now=Date.now();for(const set of[this.games,this.itGames])for(const g of Object.values(set.pool))poolShotClock(g,now);this.updateDoors();this.elevator.tick(dt);this.npcs.tick(dt,this.doors,[...this.players.values()]);for(const p of this.players.values()){
   if(!p.inElevator&&!mayEnter(p,p.floor)){p.moving=false;continue;}
   const input=this.inputs.get(p.id),i=input&&Date.now()-input.at<300?input:{x:0,z:0};if(p.inElevator){this.elevator.move(p,i,dt);if(p.z>1.35&&i.z>0&&this.elevator.state.phase==='open'&&approveTransition(p,{...this.elevator.exitPosition(p.floor),inElevator:false} as Vec))this.elevator.action(p,'elevator:exit',null);continue;}const next={...p};stepPlayer(next,i,dt,this.locks,this.doors);
   const settings=this.roomSettings[next.room];const access=next.room===p.room||p.role!=='member'||!settings||settings.access==='team'||settings.department===p.department;
@@ -41,9 +41,13 @@ export class OfficeEngine {
   for(const[room,lock]of Object.entries(this.locks))if(lock.host===p.id&&p.room!==room){lock.host=null;lock.locked=false;}
   for(const a of ACTIVITIES)if(this.isPlaying(p.id,a)&&!this.near(p,a,4.2))this.leaveGame(p.id,a);
  }}
- near(p:Player,a:Activity,distance=3.1){return p.floor===roomFloor(a.room)&&!p.inElevator&&p.room===a.room&&Math.hypot(p.x-a.position.x,p.z-a.position.z)<distance;}
- private isPlaying(id:string,a:Activity){return (a.kind==='darts'?this.gamesFor(a).darts[a.id].players:a.kind==='chess'?this.gamesFor(a).chess.players:a.kind==='pool'?this.gamesFor(a).pool.players:a.kind==='bowling'?this.gamesFor(a).bowling.players:this.gamesFor(a).connect4.players).includes(id);}
- private leaveGame(id:string,a:Activity){if(!this.isPlaying(id,a))return;if(a.kind==='pool'){const g=this.gamesFor(a).pool;this.physics.get(roomFloor(a.room))?.stopPool();if(g.phase!=='finished'){g.phase='finished';g.winner=g.players.find(p=>p!==id)||null;g.message='Opponent left. Rack forfeited.';}g.players=g.players.filter(p=>p!==id);if(!g.players.length)this.gamesFor(a).pool=newPool();return;}if(a.kind==='bowling'){const g=this.gamesFor(a).bowling,index=g.players.indexOf(id);if(index===g.turn){this.physics.get(roomFloor(a.room))?.stopBowling();if(g.phase==='rolling')g.phase='aim';g.pins=rackPins();}g.players.splice(index,1);if(index<g.turn)g.turn--;g.turn%=Math.max(1,g.players.length);if(!g.players.length)this.gamesFor(a).bowling=newBowling();return;}if(a.kind==='darts')this.gamesFor(a).darts[a.id]=newDarts();else if(a.kind==='chess')this.gamesFor(a).chess=newChess();else this.gamesFor(a).connect4=newGame();}
+ near(p:Player,a:Activity,distance=3.1){return p.floor===roomFloor(a.room)&&!p.inElevator&&p.room===a.room&&activityDistance(a,p)<distance;}
+ private isPlaying(id:string,a:Activity){return (a.kind==='darts'?this.gamesFor(a).darts[a.id].players:a.kind==='chess'?this.gamesFor(a).chess.players:a.kind==='pool'?this.gamesFor(a).pool[a.id].players:a.kind==='bowling'?this.gamesFor(a).bowling.players:this.gamesFor(a).connect4.players).includes(id);}
+ private leaveGame(id:string,a:Activity){if(!this.isPlaying(id,a))return;if(a.kind==='pool'){this.leavePool(id,a);return;}if(a.kind==='bowling'){const g=this.gamesFor(a).bowling,index=g.players.indexOf(id);if(index===g.turn){this.physics.get(roomFloor(a.room))?.stopBowling();if(g.phase==='rolling')g.phase='aim';g.pins=rackPins();}g.players.splice(index,1);if(index<g.turn)g.turn--;g.turn%=Math.max(1,g.players.length);if(!g.players.length)this.gamesFor(a).bowling=newBowling();return;}if(a.kind==='darts')this.gamesFor(a).darts[a.id]=newDarts();else if(a.kind==='chess')this.gamesFor(a).chess=newChess();else this.gamesFor(a).connect4=newGame();}
+ /** Leaving a rack in play forfeits it for your side; an empty table (or a solo rack) clears for the next players. */
+ private leavePool(id:string,a:Activity){const games=this.gamesFor(a),g=games.pool[a.id],seat=g.players.indexOf(id);if(seat<0)return;this.physics.get(roomFloor(a.room))?.stopPool(a.id);
+  if((g.phase==='aim'||g.phase==='rolling')&&g.mode!=='solo'){g.phase='finished';g.winner=1-poolSide(g,seat);g.inHand=null;g.turnAt=0;g.message=`${this.players.get(id)?.name||'A player'} left. Rack forfeited.`;}
+  g.players[seat]='';g.confirm=g.confirm.filter(p=>p!==id);if(g.mode==='solo'||!g.players.some(p=>p&&!p.startsWith('guest-')))games.pool[a.id]=newPool();}
  private leaveGames(id:string){for(const a of ACTIVITIES)this.leaveGame(id,a);}
  private stand(p:Player){const bed=floorBeds(p.floor).find(b=>b.id===p.bed);const candidates:Vec[]=bed?[bed.exit]:[];
   for(const radius of [.4,.7,1,1.4,1.8,2.4,3])for(let angle=0;angle<Math.PI*2;angle+=Math.PI/8)candidates.push({x:p.x+Math.sin(angle)*radius,z:p.z+Math.cos(angle)*radius});
@@ -88,22 +92,36 @@ export class OfficeEngine {
   if(type==='chat'){const zone=chatZone(p).id,text=cleanChat(d.text);if(d.zone!==zone||!text||Date.now()-rate.chat<800)return null;rate.chat=Date.now();return {zone,floor:p.floor,cabin:p.inElevator,id:crypto.randomUUID(),author:p.name,text,room:p.room,scope:d.scope==='room'?'room':'office',at:Date.now()};}
   return null;
  }
- private sportsAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){const pool=a.kind==='pool',g=pool?this.gamesFor(a).pool:this.gamesFor(a).bowling;
- if(type==='game:join'&&!g.players.includes(p.id)&&g.players.length<(pool?2:4)&&(pool?g.phase!=='rolling':g.phase==='lobby')){this.leaveGames(p.id);g.players.push(p.id);if(!pool)(g as BowlingGame).rolls[p.id]=[];return;}
+ private sportsAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){if(a.kind==='pool'){this.poolAction(p,a,type,d);return;}const g=this.gamesFor(a).bowling;
+ if(type==='game:join'&&!g.players.includes(p.id)&&g.players.length<4&&g.phase==='lobby'){this.leaveGames(p.id);g.players.push(p.id);g.rolls[p.id]=[];return;}
  if(type==='game:leave'){this.leaveGame(p.id,a);return;}
  if(!g.players.includes(p.id))return;
  const allowed=this.practice&&g.players[0]===p.id||g.players[g.turn]===p.id;
- if(type==='game:reset'&&g.phase==='finished'){
- if(pool){const game=g as PoolGame;if(!game.confirm.includes(p.id))game.confirm.push(p.id);if(this.practice||game.players.length===2&&game.confirm.length===2)this.gamesFor(a).pool={...newPool(),players:[...game.players]};}
- else this.gamesFor(a).bowling={...newBowling(),players:[...g.players],rolls:Object.fromEntries(g.players.map(id=>[id,[]]))};return;}
- if(type==='game:start'&&!pool&&g.phase==='lobby'&&g.players[0]===p.id){g.phase='aim';g.message='Aim your first roll.';return;}
- if(!allowed||g.phase!=='aim'||(!this.practice&&pool&&g.players.length!==2))return;
- if(type==='game:place'&&pool){const game=g as PoolGame,x=Number(d.x),z=Number(d.z);if(!game.inHand||!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1.69||Math.abs(z)>.74||game.inHand==='kitchen'&&x>-.9||game.balls.some(b=>b.id>0&&b.pocket===null&&Math.hypot(b.x-x,b.z-z)<.115))return;Object.assign(game.balls.find(b=>b.id===0)!,{x,z,pocket:null});return;}
- if(type!=='game:shot')return;const angle=Number(d.angle),power=Number(d.power);if(!Number.isFinite(angle)||!Number.isFinite(power)||power<.05||power>1||Math.abs(angle)>Math.PI)return;
- if(pool){const spinX=Number(d.spinX||0),spinY=Number(d.spinY||0);if(!Number.isFinite(spinX)||!Number.isFinite(spinY)||Math.hypot(spinX,spinY)>1.001)return;const game=g as PoolGame,ball=Number(d.ball),pocket=Number(d.pocket),cue=game.balls.find(b=>b.id===0)!;if(game.inHand==='kitchen'&&cue.x>-.9||game.inHand&&game.balls.some(b=>b.id>0&&b.pocket===null&&Math.hypot(b.x-cue.x,b.z-cue.z)<.115))return;
- if(!game.break&&(!Number.isInteger(pocket)||pocket<0||pocket>5||!game.balls.some(b=>b.id===ball&&b.id>0&&b.pocket===null)||game.groups[game.turn]&&ball!==8&&groupOf(ball)!==game.groups[game.turn]))return;
- game.phase='rolling';game.message='Setting up the game…';void this.sports(a).then(physics=>{if(this.gamesFor(a).pool!==game||game.phase!=='rolling')return;physics.startPool(game,angle,power,ball,pocket,spinX,spinY);}).catch(()=>{game.phase='aim';game.message='Physics could not load. Retry or reload the page.';});
- }else{const timing=Number(d.timing||0);if(!Number.isFinite(timing)||Math.abs(timing)>1)return;const game=g as BowlingGame,x=Number(d.x),hook=Number(d.hook);if(!Number.isFinite(x)||!Number.isFinite(hook)||Math.abs(x)>.8||Math.abs(hook)>1||Math.abs(angle)>.2||bowlingProgress(game.rolls[p.id]||[]).done)return;game.phase='rolling';game.message='Setting up the game…';void this.sports(a).then(physics=>{if(this.gamesFor(a).bowling!==game||game.phase!=='rolling')return;physics.startBowling(game,x,Math.max(-.24,Math.min(.24,angle+timing*.04)),power,hook);}).catch(()=>{game.phase='aim';game.message='Physics could not load. Retry or reload the page.';});}
+ if(type==='game:reset'&&g.phase==='finished'){this.gamesFor(a).bowling={...newBowling(),players:[...g.players],rolls:Object.fromEntries(g.players.map(id=>[id,[]]))};return;}
+ if(type==='game:start'&&g.phase==='lobby'&&g.players[0]===p.id){g.phase='aim';g.message='Aim your first roll.';return;}
+ if(!allowed||g.phase!=='aim'||type!=='game:shot')return;const angle=Number(d.angle),power=Number(d.power);if(!Number.isFinite(angle)||!Number.isFinite(power)||power<.05||power>1||Math.abs(angle)>Math.PI)return;
+ const timing=Number(d.timing||0);if(!Number.isFinite(timing)||Math.abs(timing)>1)return;const x=Number(d.x),hook=Number(d.hook);if(!Number.isFinite(x)||!Number.isFinite(hook)||Math.abs(x)>.8||Math.abs(hook)>1||Math.abs(angle)>.2||bowlingProgress(g.rolls[p.id]||[]).done)return;g.phase='rolling';g.message='Setting up the game…';void this.sports(a).then(physics=>{if(this.gamesFor(a).bowling!==g||g.phase!=='rolling')return;physics.startBowling(g,x,Math.max(-.24,Math.min(.24,angle+timing*.04)),power,hook);}).catch(()=>{g.phase='aim';g.message='Physics could not load. Retry or reload the page.';});
+ }
+ /**
+  * Eight-ball at one table. The first player picks the mode and takes seat 1; others fill the open seats and the rack
+  * starts when every seat is taken. In the local preview the host plays every seat (placeholders `guest-N`).
+  */
+ private poolAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){const games=this.gamesFor(a),g=games.pool[a.id],now=Date.now();
+ if(type==='game:leave'){this.leaveGame(p.id,a);return;}
+ if(type==='game:join'){if(g.players.includes(p.id)||g.phase==='rolling')return;
+  if(!g.players.some(Boolean)){const mode=d.mode as PoolMode;if(!Object.hasOwn(POOL_SEATS,String(mode)))return;this.leaveGames(p.id);const table=newPool(mode);table.players=Array.from({length:POOL_SEATS[mode]},(_,i)=>i===0?p.id:this.practice?`guest-${i}`:'');games.pool[a.id]=table;
+   if(table.players.every(Boolean))rackPool(table,0,now);else table.message='Waiting for players to take the open seats.';return;}
+  const want=Number(d.seat),seat=Number.isInteger(want)&&g.players[want]===''?want:g.players.indexOf('');if(seat<0)return;this.leaveGames(p.id);g.players[seat]=p.id;if(g.phase==='lobby'&&g.players.every(Boolean))rackPool(g,0,now);return;}
+ if(!g.players.includes(p.id))return;
+ if(type==='game:reset'&&g.phase==='finished'){if(!g.confirm.includes(p.id))g.confirm.push(p.id);if(g.players.every(Boolean)&&(this.practice||g.players.every(id=>id.startsWith('guest-')||g.confirm.includes(id))))rackPool(g,(g.breaker+1)%g.players.length,now);return;}
+ const allowed=this.practice&&g.players[0]===p.id||g.players[g.turn]===p.id;if(!allowed||g.phase!=='aim')return;
+ const cue=g.balls.find(b=>b.id===0)!;
+ if(type==='game:place'){const x=Number(d.x),z=Number(d.z);if(g.inHand&&canPlaceCue(g,x,z))Object.assign(cue,{x,z,pocket:null});return;}
+ if(type!=='game:shot')return;const angle=Number(d.angle),power=Number(d.power),spinX=Number(d.spinX||0),spinY=Number(d.spinY||0);
+ if(![angle,power,spinX,spinY].every(Number.isFinite)||power<.03||power>1||Math.abs(angle)>Math.PI+1e-6||Math.hypot(spinX,spinY)>1.001)return;
+ if(g.inHand&&!canPlaceCue(g,cue.x,cue.z))return;
+ const pocket=onEight(g)?Number(d.pocket):null;if(pocket!==null&&!(Number.isInteger(pocket)&&pocket>=0&&pocket<=5))return;
+ g.phase='rolling';g.message='Setting up the table…';void this.sports(a).then(physics=>{if(this.gamesFor(a).pool[a.id]!==g||g.phase!=='rolling')return;physics.startPool(a.id,g,angle,power,pocket,spinX,spinY);}).catch(()=>{g.phase='aim';g.message='Physics could not load. Retry or reload the page.';});
  }
  dispose(){for(const physics of this.physics.values())physics.dispose();}
  snapshotFor(id:string,s=this.snapshot()):Snapshot{const p=this.players.get(id);if(!p||(!p.inElevator&&!mayEnter(p,p.floor)))return {...s,players:[],npcs:[],doors:{},locks:{},games:newGames(),roomSettings:{},links:[],inventory:''};const visible=(q:Player)=>p.inElevator?q.inElevator:q.floor===p.floor&&!q.inElevator;return {...s,locks:p.inElevator?{}:Object.fromEntries(Object.entries(s.locks).filter(([id])=>roomFloor(id)===p.floor)),players:s.players.filter(visible),npcs:p.inElevator?[]:s.npcs.filter(n=>n.floor===p.floor),doors:p.inElevator?{}:Object.fromEntries(Object.entries(s.doors).filter(([id])=>roomFloor(id)===p.floor)),roomSettings:p.inElevator?{}:Object.fromEntries(Object.entries(s.roomSettings).filter(([id])=>roomFloor(id)===p.floor)),games:p.inElevator?newGames():p.floor==='3'?s.games:p.floor==='1'?structuredClone(this.itGames):newGames(),links:p.approved&&mayEnter(p,'3')?s.links:[],inventory:!p.inElevator&&p.floor==='1'&&mayEnter(p,'1')?s.inventory:''};}
