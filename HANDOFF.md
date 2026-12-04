@@ -407,3 +407,14 @@ Branch `hr-floor-2026-12-04` (from the released `main`), pushed for backup; not 
 - Shared helpers: `arrangeVeranda`, `arrangeLiftHall` in `shared/commons-layout.ts`; CCTV wall art now turns to face its room.
 - Review round 1: feature sign on two lines (ADMINISTRATION / & HR); a receiving area in the lift hall's north corner (L of sofas, round coffee table, two armchairs); a second bank of lockers on the security-room wall; security room re-arranged (lockers on the left as you enter, rebuilt sloped control console, desks in the middle, guards' coffee station, no pinboard or clock over the CCTV wall); one default floor finish for all rooms (pantry and veranda as on the other floors); two new rooms: Recruitment (the QA layout, mirrored) beside HR Employees, and Custodians (key board, storage bins, cleaning shelves, janitor cart, rest corner) beside Security. The corridor and north row now run to x 44.5 with the veranda after it.
 - Validation: 157 tests, typecheck and build pass.
+
+## Released — December 4, 2026, 15:29 Manila (Administration & HR floor, protocol 11)
+
+Released on the user's approval ("Deploy it") after one review round.
+
+- `main` fast-forwarded to `63f347f` (branch `hr-floor-2026-12-04`).
+- Render: auto-deploy did not fire. Deploy `dep-dc96n4eq1p3s73cm4730` for `63f347f` triggered through the Render connector; live at 07:29:09 UTC. Health: `ok=true, protocol=11, accounts=true`.
+- GitHub Pages: run `47289431743` waited for protocol 11, then built and published (07:29:30 UTC). The live bundle serves the floor 2 rooms.
+- Validation before release: 158 tests, typecheck and `/ooooffice/` build passed. No database migration.
+- Rollback: frontend and backend together to `802f973` (code `796ef1d`) / protocol 10, with the Pages check set back to 10.
+- Next: Admin & HR NPCs (user said they will come back to it).
