@@ -125,23 +125,16 @@ applyDepartmentDefaults({common:itRoom('it-common'),pantry:itRoom('it-pantry'),s
  place('executive',{x:DESK.x,z:0,w:1.3,d:3,rotation:Math.PI/2});place('bookshelf',{x:flush(-r.w/2,.275),z:0,w:.55,d:5.8});place('aquarium',{x:flush(-r.w/2,.35),z:flush(-r.d/2,1),w:.7,d:2});
  const seats=NEW_SEATS.filter(s=>s.room===r.id);Object.assign(seats.find(s=>s.kind==='desk')!,{x:r.x+DESK.seat,z:r.z,rotation:Math.PI/2});
  seats.filter(s=>s.kind!=='desk').forEach((s,i)=>{const side=i?1:-1;Object.assign(s,{x:r.x+DESK.guests,z:r.z+side*.95,rotation:-Math.PI/2-side*.15});});}
-// IT Commons laid out by zone (IT_COMMONS): the shared Commons pieces are re-placed, never re-shaped.
-{const r=itRoom('it-common'),L=IT_COMMONS,mine=NEW_FURNITURE.filter(f=>f.room===r.id),seats=NEW_SEATS.filter(s=>s.room===r.id),one=(kind:string)=>mine.find(f=>f.kind===kind)!;
- const move=(f:Furniture,x:number,z:number,seatIds:string[]=[])=>{const dx=r.x+x-f.x,dz=r.z+z-f.z;f.x+=dx;f.z+=dz;for(const s of seats.filter(s=>seatIds.some(id=>s.id.includes(id))))Object.assign(s,{x:s.x+dx,z:s.z+dz});};
- // North-west: the U of sofas drawn up to the TV, open end facing the screen, coffee table inside.
- for(const f of mine.filter(f=>f.kind==='sofa')){const back=f.w>f.d;if(back)f.w=6;move(f,back?L.backSofa.x:f.x-r.x,back?L.backSofa.z:L.sofaZ,[`-sofa-${f.id.split('-').pop()}-`]);}
- move(one('table'),one('table').x-r.x,L.sofaZ);move(one('bookshelf'),L.bookshelf.x,L.bookshelf.z);
- // North-east: chess, with Connect Four right beside it in the same row and turned the same way.
- move(one('chess'),L.chess.x,L.chess.z,['chess-']);
- const c4=one('connect4'),cx=r.x+L.connect4.x,cz=r.z+L.connect4.z;Object.assign(c4,{x:cx,z:cz,w:1.2,d:1.9});
- seats.filter(s=>s.id.includes('connect4')).forEach((s,i)=>Object.assign(s,{x:cx+(i?1.3:-1.3),z:cz,rotation:i?-Math.PI/2:Math.PI/2}));
- // Middle: two pool tables side by side, long sides facing across a walkway (the second is added after the
- // shared standard, which keeps only its own single table).
- Object.assign(one('billiards'),{x:r.x+L.poolTable.x,z:r.z+L.poolTable.z,w:2.15,d:4});
- rel('it-common','billiards',L.secondPoolTable.x,L.secondPoolTable.z,2.15,4,.95);
- // South: the bowling lane runs east-west. South-west: the dartboard on its stand, facing east.
- Object.assign(one('bowling'),{x:r.x+L.bowling.x,z:r.z+L.bowling.z,w:10,d:2.7});
- Object.assign(one('dartboard'),{x:r.x+L.darts.x,z:r.z+L.darts.z,rotation:-Math.PI/2});Object.assign(one('dartStand'),{x:r.x+L.darts.x-.15,z:r.z+L.darts.z});}
+// IT Commons: sofas in a U open toward the TV (the screen-facing sofa moves behind the coffee table), and
+// Connect Four beside the chess table.
+{const r=itRoom('it-common'),mine=NEW_FURNITURE.filter(f=>f.room===r.id),seats=NEW_SEATS.filter(s=>s.room===r.id);
+ const back=mine.find(f=>f.kind==='sofa'&&f.w>f.d)!,dz=r.z+IT_COMMONS.backSofa.z-back.z;back.z+=dz;back.w=6;for(const s of seats.filter(s=>s.id.includes('-sofa-0-')))s.z+=dz;
+ // Two pool tables side by side with room for cues between; the second is added after the shared standard,
+ // which keeps only its own single table.
+ Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z,w:2.15,d:4});
+ rel('it-common','billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,2.15,4,.95);
+ const c4=mine.find(f=>f.kind==='connect4')!,cx=r.x+IT_COMMONS.connect4.x,cz=r.z+IT_COMMONS.connect4.z;Object.assign(c4,{x:cx,z:cz,w:1.2,d:1.9});
+ seats.filter(s=>s.id.includes('connect4')).forEach((s,i)=>Object.assign(s,{x:cx+(i?1.3:-1.3),z:cz,rotation:i?-Math.PI/2:Math.PI/2}));}
 // IT meeting room: a wide projection screen instead of the printed panel, and the cabinet tucked into the
 // south-west corner facing the table.
 {const r=itRoom('it-meeting-small');for(const f of NEW_FURNITURE.filter(f=>f.room===r.id)){

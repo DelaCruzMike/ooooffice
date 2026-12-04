@@ -106,15 +106,3 @@ Validation: 128/128 tests (updated: centred desks and bookshelves, lead bin in t
 - [x] **Connect Four** in the chess table's row and turned the same way (players sit east and west of both), right beside the chess table instead of behind it. Its game position moved with it. (`rev5-chess-connect4.jpg`)
 
 Validation: 128/128 tests, typecheck, `/ooooffice/` build and the 50-client load test pass.
-
-## Revision 6 — Commons zone plan from the sketch (local, not deployed)
-
-Each group keeps the arrangement already approved and moves into its zone (north is the top of the floor plan):
-
-- [x] **North-west**: TV and PS5 with the U of sofas, now drawn up closer to the screen; coffee table inside the U. Bookshelf moved along the west edge to make room for darts.
-- [x] **North-east**: chess, with Connect Four right beside it in the same row, turned the same way.
-- [x] **Middle**: the two pool tables side by side, long sides facing (table 1 mid-west, table 2 mid-east, about 2.45 m apart). Table 2 is the playable one.
-- [x] **South**: the bowling lane now runs east-west (ball at the west end, pins at the east end); "Play bowling" is at the west end.
-- [x] **South-west**: the dartboard on its stand, facing east, with the throwing line 2.85 m in front of it.
-
-Validation: 128/128 tests (zone checks added), typecheck, `/ooooffice/` build, 50-client load test. (`rev6-commons-zones.jpg`)

@@ -34,7 +34,6 @@ export const IT_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const IT_CORRIDORS:Rect[]=[{x:2,z:-10.5,w:66,d:3},{x:2,z:10.5,w:66,d:3}];
 export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];
 /** IT Commons pieces placed differently from the shared Commons standard (relative to the room centre). */
-// IT Commons zone plan (relative to the room centre; north is -z):
-// north-west: TV, PS5 and the U of sofas · north-east: chess with Connect Four beside it ·
-// middle: two pool tables side by side, long sides facing · south: bowling lane east-west · south-west: darts.
-export const IT_COMMONS={sofaZ:-4.9,backSofa:{x:-10,z:-2.2},chess:{x:7,z:-6.4},connect4:{x:7,z:-3.7},poolTable:{x:2.3,z:1.6},secondPoolTable:{x:-2.3,z:1.6},bowling:{x:3,z:6.9},darts:{x:-14.75,z:7.6},bookshelf:{x:-14.5,z:2.5}};
+// Pool tables stand parallel like a pool hall: long sides facing, a 1.85 m walkway between.
+// Connect Four sits in the chess table's row, turned the same way (players east and west), right beside it.
+export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-8,z:7.2},poolTable:{x:3.5,z:-4.5},secondPoolTable:{x:-.5,z:-4.5}};
