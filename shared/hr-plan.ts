@@ -27,5 +27,3 @@ for(const r of HR_ROOMS){r.roomType=r.id==='hr-veranda'?'veranda':r.id==='hr-pan
 /** Lift hall on the west facade, identical to the other floors' (the shaft lines up), and the corridor. */
 export const HR_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const HR_CORRIDOR:Rect={x:9.25,z:0,w:70.5,d:3};
-/** Sales (floor 4) is still being prepared: for now it has only the standard lift hall. */
-export const SALES_HALL:Rect={x:-30,z:0,w:8,d:18};

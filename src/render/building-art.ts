@@ -5,13 +5,43 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {glass,decorateFloor,cityBackdrop} from './office-life';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
+import '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Materials/multiMaterial';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {FLOORS,floorConfig,floorRooms,floorWalls,floorFurniture,floorSeats,floorAreas,floorAuditorium,isExteriorWall,liftFacing,IT_GLASS_OFFICES,type FloorId} from '../../shared/building';
 import {entrance,type Furniture,type Snapshot} from '../../shared/world';
 import {DOOR_MS} from '../../shared/elevator';
 import type {OfficeArt} from './art';
+/** Rooms whose desk chairs are drawn as instances of one chair. */
+const CROWD_ROOMS=['sales-production','sales-qa'];
+const INSTANCED_DESKS=['callDesk','qaDesk','tlDesk'];
+type Placed={x:number;y?:number;z:number;rotation?:number};
+/** Builds one piece from parts, merges it into a single multi-material mesh and stamps an instance wherever it is needed. */
+function stamp(a:OfficeArt,name:string,build:(root:TransformNode)=>void,items:Placed[]){if(!items.length)return;
+ const root=new TransformNode(name,a.scene);build(root);const parts=root.getChildMeshes(false).filter((m):m is Mesh=>m instanceof Mesh);
+ const template=Mesh.MergeMeshes(parts,true,true,undefined,false,true);root.dispose();if(!template)return;template.name=name;template.isPickable=false;
+ const [first,...rest]=items;template.position.set(first.x,first.y??0,first.z);template.rotation.y=first.rotation??0;
+ for(const it of rest){const copy=template.createInstance(name);copy.position.set(it.x,it.y??0,it.z);copy.rotation.y=it.rotation??0;copy.isPickable=false;}}
+/**
+ * Open-plan desks, built facing local -z (the seat side) with the partition on +z:
+ * callDesk — call-centre cubicle with red and purple panels and two monitors; qaDesk — grey cubicle with four monitors in a
+ * 2 x 2 array; tlDesk — the team lead's low desk at the end of a row, two monitors.
+ */
+function instancedDesks(a:OfficeArt,furniture:Furniture[]){
+ const of=(kind:string)=>furniture.filter(f=>f.kind===kind).map(f=>({x:f.x,z:f.z,rotation:f.rotation}));
+ const top=(root:TransformNode,w:number,d:number,color:string)=>{a.box('desk top',0,.74,0,w,.04,d,color,root);for(const s of[-1,1])a.box('desk leg panel',s*(w/2-.04),.37,0,.04,.72,d-.08,'#8f9a99',root);a.box('keyboard',0,.765,-.12,.44,.02,.15,'#dddccd',root);a.box('mouse',.32,.765,-.12,.06,.02,.1,'#3b4648',root);};
+ const screen=(root:TransformNode,x:number,y:number,z:number,w:number)=>{a.box('monitor stand',x,y-.2,z+.03,.05,.16,.05,'#3b4648',root);a.box('monitor',x,y,z,w,.3,.03,'#29383b',root);a.box('monitor screen',x,y,z-.017,w-.04,.26,.005,'#9cc0c4',root);};
+ stamp(a,'call desk',root=>{const w=1.5,d=.75;top(root,w,d,'#d9c6a5');
+  a.box('partition lower',0,.375,d/2+.025,w,.75,.05,'#4b3f73',root);a.box('partition upper',0,1,d/2+.025,w,.5,.05,'#b8463d',root);a.box('partition cap',0,1.26,d/2+.025,w,.03,.07,'#c9cdc9',root);
+  a.box('side panel lower',w/2,.375,0,.04,.75,d,'#4b3f73',root);a.box('side panel upper',w/2,1,0,.04,.5,d,'#b8463d',root);
+  for(const s of[-1,1])screen(root,s*.27,1.02,d/2-.2,.5);a.box('headset',-.45,.79,-.05,.16,.06,.14,'#2b3132',root);},of('callDesk'));
+ stamp(a,'four-monitor QA desk',root=>{const w=1.9,d=.85;top(root,w,d,'#d4c8ad');
+  a.box('partition',0,.75,d/2+.025,w,1.5,.05,'#9aa7a8',root);a.box('partition cap',0,1.51,d/2+.025,w,.03,.07,'#c9cdc9',root);a.box('side panel',w/2,.6,0,.04,1.2,d,'#9aa7a8',root);
+  for(const row of[0,1])for(const s of[-1,1])screen(root,s*.26,1.0+row*.32,d/2-.22,.5);},of('qaDesk'));
+ stamp(a,'team lead desk',root=>{const w=1.6,d=.8;top(root,w,d,'#b69b72');a.box('modesty panel',0,.45,d/2-.02,w,.6,.03,'#6f5a44',root);
+  for(const s of[-1,1])screen(root,s*.3,1.02,d/2-.22,.55);a.box('team lead nameplate',.55,.8,-.25,.3,.08,.05,'#b79b61',root);},of('tlDesk'));}
 /** Lift-core feature sign on each department floor: title and level line. */
-const FEATURE_SIGNS:Partial<Record<FloorId,[string,string]>>={'1':['IT DEPARTMENT','LEVEL 01  ·  ENGINEERING & OPERATIONS'],'2':['ADMINISTRATION\n& HR','LEVEL 02  ·  PEOPLE & OPERATIONS'],'3':['SOCIAL MEDIA','LEVEL 03  ·  SOCIAL MEDIA & MARKETING'],'4':['SALES','LEVEL 04  ·  CHATTING & SALES']};
+const FEATURE_SIGNS:Partial<Record<FloorId,[string,string]>>={'1':['IT DEPARTMENT','LEVEL 01  ·  ENGINEERING & OPERATIONS'],'2':['ADMINISTRATION\n& HR','LEVEL 02  ·  PEOPLE & OPERATIONS'],'3':['SOCIAL MEDIA','LEVEL 03  ·  SOCIAL MEDIA & MARKETING'],'4':['CHATTING\n& SALES','LEVEL 04  ·  CHATTING & SALES']};
 export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),b=f.bounds,height=floor==='G'?7:3.4;
  // Slab and ceiling follow the floor's own outline; open-air rooms such as the veranda have no ceiling.
  const areas=floorAreas(floor),outdoor=(r:object)=>(r as {roomType?:string}).roomType==='veranda';
@@ -19,12 +49,14 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  // Name placards hang beside doors; open rooms (Commons, veranda) have no door, so no floating title.
  // Floor 3 keeps its original floor finish: wood in the manager's office, warm stone in the Commons and on the veranda,
  // light stone in the pantry and the same grey everywhere else (no per-room colours).
- const finish=(r:{id:string;color:string;roomType?:string})=>floor==='3'?(r.id==='operations'?'#7f6c52':r.id==='lounge'?'#aa9778':r.id==='smoking'?'#af9b75':r.id==='pantry'?'#c9c9b9':'#929c9b'):floor==='2'?(r.roomType==='veranda'?'#af9b75':r.roomType==='pantry'?'#c9c9b9':'#929c9b'):r.color;
- for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,finish(r));if(r.enclosed)a.placard(r);}
+ const finish=(r:{id:string;color:string;roomType?:string})=>floor==='3'?(r.id==='operations'?'#7f6c52':r.id==='lounge'?'#aa9778':r.id==='smoking'?'#af9b75':r.id==='pantry'?'#c9c9b9':'#929c9b'):floor==='2'||floor==='4'?(r.roomType==='veranda'?'#af9b75':r.roomType==='pantry'?'#c9c9b9':r.roomType==='lounge'?'#aa9778':'#929c9b'):r.color;
+ for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,finish(r));if(r.enclosed)a.placard(r);
+  // An open-plan room with a main entrance gets its name beside that opening.
+  else if(r.walled&&r.roomType!=='veranda'){const main=r.openings?.find(o=>o.side===r.side&&o.offset===0);if(main)a.placard({...r,doorOffset:2-main.width/2-1.1});}}
  const office=floor!=='G';
  for(const w of floorWalls(floor)){const outside=isExteriorWall(floor,w),core=Boolean(f.liftWall&&Math.abs(w.x-f.liftWall.x)<=f.liftWall.w/2+.01&&Math.abs(w.z-f.liftWall.z)<=f.liftWall.d/2+.01);
  // A wall can belong to two neighbouring rooms; it is only see-through when every owner is glazed.
- const owners=floorRooms(floor).filter(r=>(r.enclosed||r.walled)&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda','it-common','lounge','smoking','hr-veranda'];
+ const owners=floorRooms(floor).filter(r=>(r.enclosed||r.walled)&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda','it-common','lounge','smoking','hr-veranda','sales-common','sales-veranda'];
  const balcony=office&&outside&&floorRooms(floor).some(r=>r.roomType==='veranda'&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1));
  if(core)a.box('lift core wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');
  // The veranda is an open balcony: a waist-high glass guardrail with a handrail along the building edge.
@@ -33,9 +65,11 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  else if(floor==='1'&&owners.length&&owners.every(id=>IT_GLASS_OFFICES.includes(id)||open.includes(id))){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
  else if(floor==='G'&&outside&&w.z>0)glass(a,w.x,w.z,w.w,w.d,height-.2);else a.box('wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');}
  decorateFloor(a,floor);if(floor==='G'||office)cityBackdrop(a,floor);
- for(const p of floorFurniture(floor))special(a,p);
+ // Desks on the big open-plan floors are drawn once and repeated (instances); everything else piece by piece.
+ for(const p of floorFurniture(floor))if(!INSTANCED_DESKS.includes(p.kind))special(a,p);instancedDesks(a,floorFurniture(floor));
  const roomOf=(id:string)=>floorRooms(floor).find(r=>r.id===id),auditorium=floorAuditorium(floor);
- for(const s of floorSeats(floor)){const type=roomOf(s.room)?.roomType;if(type==='pantry'||s.id.includes('-sofa-')||s.id.includes('-bench-')||s.id.startsWith('lobby-'))continue;a.chair(s.x,s.z,s.rotation,s.y,s.kind==='desk'&&['it-manager','operations','hr-manager','hr-vp-rj','hr-vp-dingdong'].includes(s.room),s.id.includes('-guest-'),s.room===auditorium?.id?'auditorium':type==='veranda'?'outdoor':s.room.includes('meeting-small')?'conference':'office');}
+ const crowd=floorSeats(floor).filter(s=>s.kind==='desk'&&CROWD_ROOMS.includes(s.room));stamp(a,'agent chair',root=>{const c=a.chair(0,0,0,0,false,false,'office');c.parent=root;},crowd);
+ for(const s of floorSeats(floor)){if(s.kind==='desk'&&CROWD_ROOMS.includes(s.room))continue;const type=roomOf(s.room)?.roomType;if(type==='pantry'||s.id.includes('-sofa-')||s.id.includes('-bench-')||s.id.startsWith('lobby-'))continue;a.chair(s.x,s.z,s.rotation,s.y,s.kind==='desk'&&['it-manager','operations','hr-manager','hr-vp-rj','hr-vp-dingdong','sales-manager'].includes(s.room),s.id.includes('-guest-'),s.room===auditorium?.id?'auditorium':type==='veranda'?'outdoor':s.room.includes('meeting-small')?'conference':'office');}
  if(office){
  const hall=auditorium,veranda=floorRooms(floor).find(r=>r.roomType==='veranda');
  if(hall)for(let row=1;row<5;row++)for(const side of[-1,1])a.box('auditorium tier',hall.x+side*4.9,row*.125,hall.z-2.8+row*1.8,7.8,row*.25,row===4?2.6:1.8,'#9b9e91');

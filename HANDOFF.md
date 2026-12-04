@@ -418,3 +418,13 @@ Released on the user's approval ("Deploy it") after one review round.
 - Validation before release: 158 tests, typecheck and `/ooooffice/` build passed. No database migration.
 - Rollback: frontend and backend together to `802f973` (code `796ef1d`) / protocol 10, with the Pages check set back to 10.
 - Next: Admin & HR NPCs (user said they will come back to it).
+
+## 2026-12-04 — Chatting & Sales floor (local review)
+
+Branch `sales-floor-2026-12-04` (from the released `main`), pushed for backup; not merged or deployed. Protocol 12 (Pages check expects 12).
+
+- Floor 4 (`shared/sales-plan.ts`, `shared/sales-floor.ts`), the largest floor: standard lift hall, one corridor. North: the Commons (IT arrangement, own game boards in `engine.salesGames`) in the north-west, a 3 m walkway, then the open-plan Production Floor (74 x 39, three entrances). South: QA (27.5 x 30), Department Manager (standard suite turned to face its north door), Small Meeting Room, compact Pantry, Sleeping Quarters, Auditorium, and the veranda in the south-east corner, diagonally opposite the Commons.
+- Production Floor: two banks of seven rows either side of a 4 m central aisle; each row is 20 + 20 dual-monitor call desks back to back (560), with a team lead desk at the outer end of every row, the lead seated facing down the row (14).
+- QA: five rows of 10 + 10 back to back (100), four monitors per desk; bulletin left, whiteboard right, cabinet and plant front-right, as on the SM QA room.
+- Performance: open-plan desks and their chairs are drawn as instances of one merged template each (about 3 ms per frame for the whole floor); collision checks use a 4 m grid index (`solidGrid` in `shared/building.ts`), which also makes the fitment flood fills fast.
+- Validation: 164 tests (new `tests/sales-fitment.test.ts`), typecheck and build pass.

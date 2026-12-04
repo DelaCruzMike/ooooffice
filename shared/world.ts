@@ -3,12 +3,13 @@ import {floorStep,floorBeds,floorGroundHeight,floorCanStand,floorWalls,floorFurn
 import {SM_ROOMS} from './sm-plan.js';
 import {arrangeCommons,arrangeCommonsGames,arrangeMeeting,arrangeVeranda} from './commons-layout.js';
 import {IT_ROOMS} from './it-plan.js';
+import {SALES_ROOMS} from './sales-plan.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
 import type {RoomSettingsMap} from './room-settings.js';
 import { newPool, newBowling, type PoolGame, type BowlingGame } from './sports.js';
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 export type Vec = { x: number; z: number };
 export type Avatar = { cosmetics?:Cosmetics; skin: string; hair: string; style: 'crop' | 'bob' | 'bun' | 'quiff' | 'ponytail' | 'curls'; shirt: string; trousers: string; accessory: 'none' | 'glasses' | 'cap' | 'headset'; top?:'tshirt'|'polo'|'buttondown'|'hoodie'; bottom?:'trousers'|'jeans'|'shorts'; shoes?:'sneakers'|'office' };
 export type Role = 'owner' | 'administrator' | 'member';
@@ -25,7 +26,7 @@ const smRoom=(id:string)=>ROOMS.find(r=>r.id===id)!;
 /** New arrivals start in the Commons, just south of the pool tables. */
 export const SPAWN: Vec = { x:smRoom('lounge').x+2, z:smRoom('lounge').z+7.6 };
 export const SPEED = 3.8, SPRINT_SPEED = 8.4, RADIUS = .28, TURN_SPEED = 2.5, GRAVITY = 14;
-export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium','hr-meeting-small','hr-auditorium'];
+export const MEETING_ROOMS = ['meeting','meeting-small','it-meeting-small','it-auditorium','hr-meeting-small','hr-auditorium','sales-meeting-small','sales-auditorium'];
 export type RoomLock = { locked:boolean; host:string|null };
 export type Locks = Record<string,RoomLock>;
 export const newLocks = ():Locks => Object.fromEntries(MEETING_ROOMS.map(id=>[id,{locked:false,host:null}]));
@@ -95,16 +96,16 @@ rel('meeting-small','bin',4.9,4.4,.6,.6,.8);rel('meeting-small','planter',-4.9,4
 {const hall=-34;prop('locker','3:hallway',hall+.4,5.9,.65,5.5,{h:2.2,count:16});for(const z of [-3.65,-8.55])prop('planter','3:hallway',hall+.6,z,.8,.8,{h:1.4});for(const z of [4.65,7.35]){prop('lockerBench','3:hallway',hall+1.35,z,1,2.5,{h:.5});seat(`hall-bench-${z}`,'3:hallway',hall+1.35,z,Math.PI/2);}}
 export type Activity = {id:string;kind:'darts'|'chess'|'connect4'|'pool'|'bowling';room:string;position:Vec;board:Vec;rotation:number;name?:string};
 // Commons games, relative to each Commons room (the shared standard re-places them, keeping these ids).
-const commonsGames=(room:string,prefix:string):Activity[]=>{const r=[...ROOMS,...IT_ROOMS].find(x=>x.id===room)!,at=(dx:number,dz:number)=>({x:r.x+dx,z:r.z+dz});return [
+const commonsGames=(room:string,prefix:string):Activity[]=>{const r=[...ROOMS,...IT_ROOMS,...SALES_ROOMS].find(x=>x.id===room)!,at=(dx:number,dz:number)=>({x:r.x+dx,z:r.z+dz});return [
  {id:`${prefix}pool-commons`,kind:'pool',room,position:at(0,-2.55),board:at(0,-4.6),rotation:0},
  {id:`${prefix}bowling-commons`,kind:'bowling',room,position:at(8.8,6.5),board:at(10.9,2.5),rotation:0},
  {id:`${prefix}darts-commons`,kind:'darts',room,position:at(11.9,-6),board:at(14.75,-6),rotation:Math.PI/2},
  {id:`${prefix}chess-commons`,kind:'chess',room,position:at(-9.3,4.5),board:at(-8,4.5),rotation:0},
  {id:`${prefix}connect4-commons`,kind:'connect4',room,position:at(-2.4,4.3),board:at(-2.4,3),rotation:0}];};
-export const ACTIVITIES:Activity[]=[...commonsGames('lounge',''),...commonsGames('it-common','it-')];
+export const ACTIVITIES:Activity[]=[...commonsGames('lounge',''),...commonsGames('it-common','it-'),...commonsGames('sales-common','sales-')];
 // Both Commons use the IT arrangement: Connect Four beside chess and two playable pool tables in the middle
 // (floor 3's is applied after the shared standard below, which would otherwise reset it).
-arrangeCommonsGames(IT_ROOMS.find(r=>r.id==='it-common')!,ACTIVITIES,'it-');
+arrangeCommonsGames(IT_ROOMS.find(r=>r.id==='it-common')!,ACTIVITIES,'it-');arrangeCommonsGames(SALES_ROOMS.find(r=>r.id==='sales-common')!,ACTIVITIES,'sales-');
 export const POOL_TABLE={w:4,d:2.15};
 /**
  * How far a player is from an activity, for the reach checks (3 m to see the prompt, 3.1 m to act, 4.2 m before you leave).

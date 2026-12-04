@@ -1,12 +1,11 @@
 import type {Bed,Furniture,Seat} from './world.js';
-import {HR_ROOMS,HR_HALL,SALES_HALL} from './hr-plan.js';
+import {HR_ROOMS,HR_HALL} from './hr-plan.js';
 import {applyDepartmentInterior} from './department-interiors.js';
 import {arrangeMeeting,arrangeVeranda,arrangeLiftHall} from './commons-layout.js';
 
 // Administration & HR furniture, placed relative to each room (see hr-plan.ts). North-row rooms open south, so facing the
 // back wall from the door the left wall is +x; south-row rooms open north, so their left wall is -x.
 export const HR_FURNITURE:Furniture[]=[],HR_SEATS:Seat[]=[],HR_BEDS:Bed[]=[];
-export const SALES_FURNITURE:Furniture[]=[],SALES_SEATS:Seat[]=[];
 const room=(id:string)=>HR_ROOMS.find(r=>r.id===id)!;
 /** Centre offset that puts a piece of the given half-size flush against a wall (walls are 0.18 m thick). */
 const flush=(edge:number,half:number)=>Math.sign(edge)*(Math.abs(edge)-.09-half);
@@ -67,4 +66,3 @@ arrangeVeranda(add('hr-veranda'),(name,dx,dz,rotation)=>relSeat('hr-veranda',`te
  put('locker',east-.42,5.25,.65,5.5,2.2,{count:16,rotation:-Math.PI/2});}
 // Lift halls: the same as on the IT and Social Media floors.
 arrangeLiftHall(HR_HALL,(kind,dx,dz,w,d,h,extra={})=>{HR_FURNITURE.push({id:`2:hallway-${kind}-${HR_FURNITURE.length}`,kind,room:'2:hallway',x:HR_HALL.x+dx,z:HR_HALL.z+dz,w,d,h,...extra});},(name,dx,dz,rotation)=>HR_SEATS.push({id:`2:hallway-${name}`,room:'2:hallway',x:HR_HALL.x+dx,z:HR_HALL.z+dz,rotation,kind:'shared',y:0}));
-arrangeLiftHall(SALES_HALL,(kind,dx,dz,w,d,h,extra={})=>{SALES_FURNITURE.push({id:`4:hallway-${kind}-${SALES_FURNITURE.length}`,kind,room:'4:hallway',x:SALES_HALL.x+dx,z:SALES_HALL.z+dz,w,d,h,...extra});},(name,dx,dz,rotation)=>SALES_SEATS.push({id:`4:hallway-${name}`,room:'4:hallway',x:SALES_HALL.x+dx,z:SALES_HALL.z+dz,rotation,kind:'shared',y:0}));
