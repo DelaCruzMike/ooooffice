@@ -12,3 +12,8 @@ export function poolAim(game:PoolGame,angle:number,from:{x:number;z:number}=game
  const nx=(ball.x-x)/touch,nz=(ball.z-z)/touch,share=dx*nx+dz*nz;
  return {x,z,distance,hit,object:{x:nx*share,z:nz*share},tangent:{x:(dx-nx*share),z:(dz-nz*share)}};}
 export function dartLanding(x:number,y:number,power:number,timing:number){return {x:x+timing*.055,y:y+(.72-power)*.32};}
+/** Dartboard sector order clockwise from the top. Board units: 1 is the outer edge of the double ring. */
+export const DART_SECTORS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+/** Where a dart at (x, y) scores, with its board name: "Bull", "25", "T20", "D16", "7" or "Miss". y grows downward. */
+export function dartHit(x:number,y:number){const radius=Math.hypot(x,y);if(radius>1)return {score:0,label:'Miss'};if(radius<.037)return {score:50,label:'Bull'};if(radius<.094)return {score:25,label:'25'};
+ const base=DART_SECTORS[Math.floor(((Math.atan2(x,-y)+Math.PI*2+Math.PI/20)%(Math.PI*2))/(Math.PI/10))],ring=radius>.94?2:radius>.57&&radius<.63?3:1;return {score:base*ring,label:`${ring===3?'T':ring===2?'D':''}${base}`};}

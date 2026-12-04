@@ -76,3 +76,14 @@
 .bowling-tap{margin-top:10px}.bowling-tap small{opacity:.75;font-weight:400;margin-left:6px}
 .bowling-scorecards{margin-top:14px}.bowling-scorecards>div{padding:8px;border-radius:10px;border:1px solid transparent}.bowling-scorecards>div.active{border-color:#8a9d73;background:#eef1e5}
 @media(max-width:700px){.bowling-steps li{font-size:9px;padding:3px 7px}.bowling-spin>div{width:140px}.bowling-tip{white-space:normal;width:90%;text-align:center}}
+/* Darts: press and hold on the board to aim, let go to throw. */
+.darts-stage{position:relative;display:grid;justify-items:center}
+.darts-stage .darts-board{width:min(100%,420px);margin:14px auto 6px;touch-action:none;user-select:none;-webkit-user-select:none}
+.darts-board.can-throw{cursor:crosshair}.darts-board.holding{cursor:none}.darts-board:focus-visible{outline:3px solid #9ab27f;border-radius:50%}
+.dart-stuck{animation:dart-in .22s ease-out}@keyframes dart-in{from{opacity:0;transform:scale(1.6);transform-box:fill-box;transform-origin:center}to{opacity:1}}
+.dart-flash{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;padding:8px 18px;border-radius:14px;background:#1c2421e6;color:#f8f2dc;pointer-events:none;animation:dart-pop 1.4s ease-out forwards}
+.dart-flash strong{font:700 26px Manrope,sans-serif}.dart-flash span{font-size:12px;opacity:.8}
+@keyframes dart-pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+.dart-hint{font-size:12px;color:#5f7254;margin:2px 0 0;min-height:16px}
+.dart-scores>span b{font-size:13px;color:#4f6247}
+.darts-stage .darts-board:focus:not(:focus-visible){outline:none}

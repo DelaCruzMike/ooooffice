@@ -2,13 +2,14 @@ import {chatZone,cleanChat} from './chat.js';
 import {Elevator} from './elevator.js';
 import {NpcSystem} from './npcs.js';
 import {allRooms,floorGroundHeight,floorBeds,floorCanStand,floorSeats,mayEnter,mayManageFloor,roomFloor,floorRoomAt,floorConfig,resolveVoice} from './building.js';
-import {dartLanding} from './aim.js';
+import {dartLanding,dartHit} from './aim.js';
 import {cleanRoomSettings,type RoomSettingsMap} from './room-settings.js';
 import {newPool,rackPool,poolSide,onEight,canPlaceCue,poolShotClock,POOL_SEATS,newBowling,rackPins,bowlingProgress,type PoolMode,type BowlingGame} from './sports.js';
 import type {SportsPhysics} from './sports-physics.js';
 import { Chess } from 'chess.js';
 import { ACTIVITIES,BEDS,SEATS,EMOTES,PROTOCOL_VERSION,makePlayer,stepPlayer,jumpPlayer,groundHeight,canStand,roomAt,newLocks,newGames,newDarts,activityDistance,newChess,newGame,dropDisc,cleanAvatar,type Avatar,type Player,type Vec,type ChatMessage,type WorkLink,type Snapshot,type Role,type MoveInput,type Activity,newDoors,doorRect,inside,ROOMS,type EntryRequest } from './world.js';
-export function dartScore(x:number,y:number){const radius=Math.hypot(x,y);if(radius>1)return 0;if(radius<.037)return 50;if(radius<.094)return 25;const sectors=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];const angle=(Math.atan2(x,-y)+Math.PI*2+Math.PI/20)%(Math.PI*2);const base=sectors[Math.floor(angle/(Math.PI/10))];return base*(radius>.94?2:radius>.57&&radius<.63?3:1);}
+/** Points for a dart at (x, y); see dartHit for the board geometry. */
+export function dartScore(x:number,y:number){return dartHit(x,y).score;}
 export class OfficeEngine {
  roomSettings:RoomSettingsMap={};inventory='';npcs=new NpcSystem();
  players=new Map<string,Player>();inputs=new Map<string,MoveInput & {at:number}>();locks=newLocks();doors=newDoors();requests=new Map<string,EntryRequest>();private requestAt=new Map<string,number>();private physics=new Map<string,SportsPhysics>();private physicsLoading=new Map<string,Promise<SportsPhysics>>();games=newGames();itGames=newGames();
