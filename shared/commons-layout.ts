@@ -4,6 +4,7 @@ import {IT_COMMONS} from './it-plan.js';
 // Layouts first built for the IT floor and now shared by every department floor. Everything is relative to the
 // room, so a floor only has to say which room is its Commons or meeting room.
 const flush=(edge:number,half:number)=>Math.sign(edge)*(Math.abs(edge)-.09-half);
+const SOFA_SHIFT=2.5;
 type Add=(kind:string,dx:number,dz:number,w:number,d:number,h:number,extra?:Partial<Furniture>)=>void;
 
 /**
@@ -13,6 +14,8 @@ type Add=(kind:string,dx:number,dz:number,w:number,d:number,h:number,extra?:Part
 export function arrangeCommons(r:OfficeRoom,furniture:Furniture[],seats:Seat[],add:Add){
  const mine=furniture.filter(f=>f.room===r.id),own=seats.filter(s=>s.room===r.id);
  const back=mine.find(f=>f.kind==='sofa'&&f.w>f.d)!,dz=r.z+IT_COMMONS.backSofa.z-back.z;back.z+=dz;back.w=6;for(const s of own.filter(s=>s.id.includes('-sofa-0-')))s.z+=dz;
+ // The whole seating group (U of sofas and coffee table) sits 2.5 m nearer the TV.
+ for(const f of mine.filter(f=>f.kind==='sofa'||f.kind==='table'))f.z-=SOFA_SHIFT;for(const s of own.filter(s=>s.id.includes('-sofa-')))s.z-=SOFA_SHIFT;
  // The shared standard keeps a single pool table; the second one is added here.
  Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z,w:4,d:2.15});
  add('billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,4,2.15,.95);

@@ -381,4 +381,5 @@ Branch `sm-floor-fitment-2026-12-04` (from the released `main`), pushed for back
 - Pantry uses a new compact template layout (12.5 × 10); CDT/QA are 16 × 5 with desks on the back wall.
 - Per-room fixes from the user's walkthrough: banners and "GOOD WORK, TOGETHER" art removed from the offices; whiteboards/bulletins/editing screen added on the requested walls; cabinets flush in corners facing in; plants and bins in corners; SMM bookshelf on the left wall; manager aquarium along the left wall; veranda gets six two-seat tables and two round group tables.
 - Protocol 10 (floor 3 geometry changed); the Pages check expects 10. Release backend first.
+- Review round 2: floor 3 keeps its original floor finishes (no per-room colours); 3 m walkways either side of the Commons; veranda glazed on every indoor side with one doorway from the walkway; auditorium door moved to its east end; the Commons seating group (both floors, shared layout) sits 2.5 m nearer the TV; wall lockers and benches outside the lift as on IT.
 - Validation: 151 tests (new `tests/sm-fitment.test.ts`), typecheck and build pass.

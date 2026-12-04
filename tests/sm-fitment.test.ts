@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LIFT,floorAreas,floorCanStand,floorConfig,floorFurniture,floorSeats,floorWalls,floorGroundHeight,floorRooms,IT_ROOMS,NEW_FURNITURE} from '../shared/building';
-import {SM_CORRIDORS,SM_HALL} from '../shared/sm-plan';
+import {SM_CORRIDORS,SM_HALL,SM_WALKWAYS} from '../shared/sm-plan';
 import {ACTIVITIES,ROOMS,FURNITURE,SEATS,type Furniture,type Rect} from '../shared/world';
 import {Elevator} from '../shared/elevator';
 
@@ -17,10 +17,15 @@ const touching=(f:Furniture)=>{const r=room(f.room),e=edges(r),near=(a:number,b:
 test('floor 3 rooms share walls in continuous rows with no gaps between them',()=>{
  const areas=floorAreas('3');for(let i=0;i<areas.length;i++)for(let j=i+1;j<areas.length;j++)assert.equal(overlap(areas[i],areas[j]),0,`${i}/${j}`);
  for(const side of['south','north'] as const){const row=ROOMS.filter(r=>r.enclosed&&r.side===side&&!['sleeping'].includes(r.id)).sort((a,b)=>a.x-b.x);
-  assert.equal(edges(row[0]).x0,edges(SM_HALL).x0,`${side} row starts at the lift hall's facade`);for(let i=1;i<row.length;i++)assert.equal(edges(row[i]).x0,edges(row[i-1]).x1,row[i].id);
+  // The south row starts at the lift hall's facade; the north row ends at the veranda's outer edge.
+  if(side==='north')assert.equal(edges(row[0]).x0,edges(SM_HALL).x0,'south row starts at the facade');else assert.equal(edges(row.at(-1)!).x1,edges(room('smoking')).x1,'north row ends at the building edge');
+  for(let i=1;i<row.length;i++)assert.equal(edges(row[i]).x0,edges(row[i-1]).x1,row[i].id);
   const corridor=SM_CORRIDORS[side==='south'?0:1];for(const r of row)assert.equal(side==='south'?edges(r).z1:edges(r).z0,side==='south'?edges(corridor).z0:edges(corridor).z1,`${r.id} opens onto its corridor`);}
- // Middle band: lift hall, sleeping quarters, Commons and veranda side by side between the corridors.
- const band=[SM_HALL,room('sleeping'),room('lounge'),room('smoking')];for(let i=1;i<band.length;i++)assert.equal(edges(band[i]).x0,edges(band[i-1]).x1);
+ // Middle band: lift hall, sleeping quarters, walkway, Commons, walkway, veranda, side by side between the corridors.
+ const band=[SM_HALL,room('sleeping'),SM_WALKWAYS[0],room('lounge'),SM_WALKWAYS[1],room('smoking')];for(let i=1;i<band.length;i++)assert.equal(edges(band[i]).x0,edges(band[i-1]).x1);
+ // As on the IT floor, the Commons keeps a 3 m walkway between it and its neighbours, with no wall in between.
+ assert.ok(edges(room('lounge')).x0-edges(room('sleeping')).x1>=3);assert.ok(edges(room('smoking')).x0-edges(room('lounge')).x1>=3);
+ for(const x of[edges(room('lounge')).x0,edges(room('lounge')).x1])assert.ok(!floorWalls('3').some(w=>w.d>w.w&&Math.abs(w.x-x)<.2&&Math.abs(w.z)<9),`no wall on the Commons edge at x=${x}`);
  for(const r of band)assert.deepEqual([edges(r).z0,edges(r).z1],[-9,9]);
  const area=areas.reduce((n,a)=>n+a.w*a.d,0);assert.ok(area<3000,`walkable area ${area}`);
 });
@@ -36,6 +41,7 @@ test('every standable spot on floor 3 is reachable from the elevator: no sealed 
 });
 
 test('floor 3 uses the lobby elevator standard, lined up with the IT floor shaft, with no floor label on the panel',()=>{
+ const locker=floorFurniture('3').find(f=>f.kind==='locker'&&f.room==='3:hallway')!;assert.ok(locker,'wall lockers outside the lift');assert.ok(Math.abs(locker.x-locker.w/2-(SM_HALL.x-SM_HALL.w/2))<.1,'lockers against the wall');
  const f=floorConfig('3'),it=floorConfig('1');assert.equal(f.landing.x-f.liftWall!.x,LIFT.setback);assert.deepEqual(f.landing,it.landing,'same shaft as floor 1');
  assert.ok(floorFurniture('3').some(x=>x.kind==='liftCore'));assert.ok(floorCanStand(f.spawn,'3'));assert.ok(floorCanStand(new Elevator(new Map()).exitPosition('3'),'3'));
 });
@@ -79,5 +85,7 @@ test('the veranda has more tables, round tables for groups, a doorway to the Com
  for(const t of mine('smoking','roundTable'))assert.equal(floorSeats('3').filter(s=>s.room==='smoking'&&Math.hypot(s.x-t.x,s.z-t.z)<1.4).length,4,'four chairs round each');
  assert.ok(floorCanStand({x:v.x-v.w/2,z:v.z},'3'),'doorway from the Commons');assert.equal(floorCanStand({x:v.x-v.w/2,z:v.z+4},'3'),false,'glass either side of it');
  for(const z of[v.z-6,v.z,v.z+6])assert.equal(floorCanStand({x:v.x+v.w/2,z},'3'),false,'guardrail along the edge');
+ // Walled on both long sides: the only way in is the doorway from the Commons walkway.
+ for(const x of[v.x-5,v.x,v.x+5])for(const z of[v.z-v.d/2,v.z+v.d/2])assert.equal(floorCanStand({x,z},'3'),false,`wall at ${x},${z}`);
  assert.ok(floorWalls('3').some(w=>Math.abs(w.x-(v.x+v.w/2))<.01));
 });

@@ -14,7 +14,10 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  const areas=floorAreas(floor),outdoor=(r:object)=>(r as {roomType?:string}).roomType==='veranda';
  for(const r of areas){a.box('stone floor',r.x,-.1,r.z,r.w,.2,r.d,'#c0c9c4');if(!outdoor(r))a.box('ceiling',r.x,height,r.z,r.w,.15,r.d,'#e3e5de');}
  // Name placards hang beside doors; open rooms (Commons, veranda) have no door, so no floating title.
- for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,r.color);if(r.enclosed)a.placard(r);}
+ // Floor 3 keeps its original floor finish: wood in the manager's office, warm stone in the Commons and on the veranda,
+ // light stone in the pantry and the same grey everywhere else (no per-room colours).
+ const finish=(r:{id:string;color:string})=>floor!=='3'?r.color:r.id==='operations'?'#7f6c52':r.id==='lounge'?'#aa9778':r.id==='smoking'?'#af9b75':r.id==='pantry'?'#c9c9b9':'#929c9b';
+ for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,finish(r));if(r.enclosed)a.placard(r);}
  const office=floor==='1'||floor==='3';
  for(const w of floorWalls(floor)){const outside=isExteriorWall(floor,w),core=Boolean(f.liftWall&&Math.abs(w.x-f.liftWall.x)<=f.liftWall.w/2+.01&&Math.abs(w.z-f.liftWall.z)<=f.liftWall.d/2+.01);
  // A wall can belong to two neighbouring rooms; it is only see-through when every owner is glazed.

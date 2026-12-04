@@ -92,8 +92,9 @@ for(const id of ['cdt','qa']){const r=smRoom(id);for(let i=0;i<7;i++)relDesk(id,
 // Pantry, sleeping quarters, meeting rooms and Commons come from the shared department standard (below); these are extras.
 corner('pantry','bin',1,1);corner('pantry','planter',-1,1);corner('sleeping','bin',1,-1);corner('sleeping','planter',-1,-1);
 rel('meeting-small','bin',4.9,4.4,.6,.6,.8);rel('meeting-small','planter',-4.9,4.4,.65,.65,1.2);rel('meeting','bin',9.4,6.4,.6,.6,.8);rel('meeting','planter',9.4,-6.2,.65,.65,1.2);
-// Lift hall: planters framing the feature sign on the lift-core wall, benches to the south of the lift.
-{const hall=-34;for(const z of [-3.65,-8.55])prop('planter','3:hallway',hall+.6,z,.8,.8,{h:1.4});for(const z of [4.65,7.35]){prop('lockerBench','3:hallway',hall+.65,z,1,2.5,{h:.5});seat(`hall-bench-${z}`,'3:hallway',hall+.65,z,Math.PI/2);}}
+// Lift hall, as on the IT floor: wall lockers just south of the lift with benches in front, and planters framing
+// the feature sign on the lift-core wall.
+{const hall=-34;prop('locker','3:hallway',hall+.4,5.9,.65,5.5,{h:2.2,count:16});for(const z of [-3.65,-8.55])prop('planter','3:hallway',hall+.6,z,.8,.8,{h:1.4});for(const z of [4.65,7.35]){prop('lockerBench','3:hallway',hall+1.35,z,1,2.5,{h:.5});seat(`hall-bench-${z}`,'3:hallway',hall+1.35,z,Math.PI/2);}}
 export type Activity = {id:string;kind:'darts'|'chess'|'connect4'|'pool'|'bowling';room:string;position:Vec;board:Vec;rotation:number;name?:string};
 // Commons games, relative to each Commons room (the shared standard re-places them, keeping these ids).
 const commonsGames=(room:string,prefix:string):Activity[]=>{const r=[...ROOMS,...IT_ROOMS].find(x=>x.id===room)!,at=(dx:number,dz:number)=>({x:r.x+dx,z:r.z+dz});return [

@@ -23,12 +23,12 @@ export function liftColliders(landing:Vec,facing:'east'|'south',shell=true):Rect
  return local.map(r=>facing==='east'?{x:landing.x+r.z,z:landing.z-r.x,w:r.d,d:r.w}:{x:landing.x+r.x,z:landing.z+r.z,w:r.w,d:r.d});
 }
 import {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
-import {SM_ROOMS,SM_HALL,SM_CORRIDORS} from './sm-plan.js';
+import {SM_ROOMS,SM_HALL,SM_CORRIDORS,SM_WALKWAYS} from './sm-plan.js';
 import {arrangeCommons,arrangeMeeting} from './commons-layout.js';
 export {IT_ROOMS,IT_HALL,IT_CORRIDORS,IT_WALKWAYS} from './it-plan.js';
 const IT_AREAS:Rect[]=[IT_HALL,...IT_CORRIDORS,...IT_WALKWAYS,...IT_ROOMS];
 const IT_LANDING:Vec={x:IT_HALL.x-IT_HALL.w/2+LIFT.setback,z:0};
-const SM_AREAS:Rect[]=[SM_HALL,...SM_CORRIDORS,...SM_ROOMS];
+const SM_AREAS:Rect[]=[SM_HALL,...SM_CORRIDORS,...SM_WALKWAYS,...SM_ROOMS];
 const SM_LANDING:Vec={x:SM_HALL.x-SM_HALL.w/2+LIFT.setback,z:SM_HALL.z};
 function boundsOf(areas:Rect[]):Rect{const x0=Math.min(...areas.map(a=>a.x-a.w/2)),x1=Math.max(...areas.map(a=>a.x+a.w/2)),z0=Math.min(...areas.map(a=>a.z-a.d/2)),z1=Math.max(...areas.map(a=>a.z+a.d/2));return {x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0};}
 export const IT_GLASS_OFFICES=['it-manager','it-lead','it-engineering','it-employees','it-krams','it-augustine'];
