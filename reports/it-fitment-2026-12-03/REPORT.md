@@ -106,3 +106,10 @@ Validation: 128/128 tests (updated: centred desks and bookshelves, lead bin in t
 - [x] **Connect Four** in the chess table's row and turned the same way (players sit east and west of both), right beside the chess table instead of behind it. Its game position moved with it. (`rev5-chess-connect4.jpg`)
 
 Validation: 128/128 tests, typecheck, `/ooooffice/` build and the 50-client load test pass.
+
+## Revision 7 — Commons restored, pool tables only (December 4, local, not deployed)
+
+- [x] **Undone**: the zone relocation from revision 6 was reverted in full (commit `9225da4`); the TV and U sofas, chess and Connect Four, bowling lane and darts are back exactly where they were approved.
+- [x] **Pool tables only**: moved to the middle of the Commons, parallel and side by side (long sides facing, 2.35 m walkway): table 1 mid-west, table 2 (the playable one) mid-east. Nothing else moved. (`rev7-pool-tables-middle.jpg`)
+
+Validation: 128/128 tests (pool-table check now requires one table each side of the Commons' centre line, in the middle band), typecheck and `/ooooffice/` build pass.
