@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (164 tests on 2026-12-04)
+    npm test                      # node:test suite (167 tests on 2026-12-04)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview
@@ -20,12 +20,12 @@ Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an ex
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
 - IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
 - Admin & HR: http://127.0.0.1:5177/?preview-floor=2
-- Chatting & Sales: http://127.0.0.1:5177/?preview-floor=4 (production floor: &preview-at=44,-2.4,180)
+- Chatting & Sales: http://127.0.0.1:5177/?preview-floor=4 (production floor: &preview-at=107,-5,180)
 - Social Media: http://127.0.0.1:5177/?preview-floor=3 (lift hall) or &preview-room=lounge
 
 ## Building
 
-Five stops: G Lobby, 1 IT, 2 Administration & HR, 3 Social Media, 4 Chatting & Sales (the largest: 560-seat production floor, 100-seat QA). New department floors use the six shared room templates in `shared/department-interiors.ts` (see `docs/department-room-defaults.md`) with their own floor plan; no two floors are copies.
+Five stops: G Lobby, 1 IT, 2 Administration & HR, 3 Social Media, 4 Chatting & Sales (the largest: 520-seat production floor, 100-seat QA, triple Commons). New department floors use the six shared room templates in `shared/department-interiors.ts` (see `docs/department-room-defaults.md`) with their own floor plan; no two floors are copies.
 
 Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `shared/sales-plan.ts` (floor plans; floors 2 and 4 furniture in `shared/hr-floor.ts` and `shared/sales-floor.ts`), `shared/world.ts` (floor 3 furniture, games, `PROTOCOL_VERSION`), `shared/building.ts` (floors, roles, access), `shared/lobby.ts`, `shared/npcs.ts`, `shared/chat.ts`, `server/OfficeRoom.ts`, `src/scene.ts`, `src/render/*`, `src/voice-session.ts`.
 
@@ -46,7 +46,7 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 
 ## Games
 
-Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`BowlingLane`, `DartsPanel`, `ChessPanel`, `Connect4Panel`); `GamePanel` only routes. Rules live in `shared/sports.ts` (pool, bowling) and `shared/engine.ts`; physics in `shared/sports-physics.ts` (one pool simulation per table). Pool state is keyed by activity id, so every table is independent. In the local preview one person plays every seat (pool placeholders are `guest-N`). Game state is per floor: `games` (SM), `itGames`, `salesGames`. Tests: `tests/pool.test.ts`, `tests/board-games.test.ts`, `tests/darts.test.ts`.
+Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`BowlingLane`, `DartsPanel`, `ChessPanel`, `Connect4Panel`); `GamePanel` only routes. Rules live in `shared/sports.ts` (pool, bowling) and `shared/engine.ts`; physics in `shared/sports-physics.ts` (one pool simulation per table). Every game's state is keyed by activity id (`games.pool[id]`, `games.chess[id]`, …), so every table, board and lane is independent; each pool table and bowling lane has its own physics. In the local preview one person plays every seat (pool placeholders are `guest-N`). Game state is per floor: `games` (SM), `itGames`, `salesGames`. Tests: `tests/pool.test.ts`, `tests/board-games.test.ts`, `tests/darts.test.ts`.
 
 ## Floor plans
 

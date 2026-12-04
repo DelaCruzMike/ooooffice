@@ -14,21 +14,21 @@ test('Connect Four records the last disc and every cell of the winning line',()=
 
 test('Connect Four rematch hands the first move to the other colour',()=>{
  const e=engine('a','b'),id='it-connect4-commons';for(const p of['a','b'])at(e,p,id);for(const p of['a','b'])e.action(p,'game:join',{activity:id});
- const before=e.itGames.connect4;assert.equal(before.turn,1);before.winner=1;e.action('a','game:reset',{activity:id});
- const g=e.itGames.connect4;assert.equal(g.first,2);assert.equal(g.turn,2);assert.deepEqual(g.players,['a','b']);
+ const before=e.itGames.connect4[id];assert.equal(before.turn,1);before.winner=1;e.action('a','game:reset',{activity:id});
+ const g=e.itGames.connect4[id];assert.equal(g.first,2);assert.equal(g.turn,2);assert.deepEqual(g.players,['a','b']);
  assert.equal(dropDisc(g,'a',0),false,'red waits');assert.ok(dropDisc(g,'b',0),'yellow opens');
 });
 
 test('chess is 1 v 1: a third player cannot join, resigning hands the win over, and rematches swap colours',()=>{
  const e=engine('w','b','x'),id='it-chess-commons';for(const p of['w','b','x'])at(e,p,id);for(const p of['w','b','x'])e.action(p,'game:join',{activity:id});
- assert.deepEqual(e.itGames.chess.players,['w','b']);
- e.action('w','game:chess',{activity:id,from:'e2',to:'e4'});e.action('w','game:chess',{activity:id,from:'d2',to:'d4'});assert.deepEqual(e.itGames.chess.history,['e4'],'only on your turn');
- e.action('b','game:resign',{activity:id});assert.equal(e.itGames.chess.result,'Black resigned');assert.equal(e.itGames.chess.winner,'w');
- e.action('b','game:reset',{activity:id});assert.deepEqual(e.itGames.chess.players,['b','w'],'colours swap');assert.equal(e.itGames.chess.result,'');
+ assert.deepEqual(e.itGames.chess[id].players,['w','b']);
+ e.action('w','game:chess',{activity:id,from:'e2',to:'e4'});e.action('w','game:chess',{activity:id,from:'d2',to:'d4'});assert.deepEqual(e.itGames.chess[id].history,['e4'],'only on your turn');
+ e.action('b','game:resign',{activity:id});assert.equal(e.itGames.chess[id].result,'Black resigned');assert.equal(e.itGames.chess[id].winner,'w');
+ e.action('b','game:reset',{activity:id});assert.deepEqual(e.itGames.chess[id].players,['b','w'],'colours swap');assert.equal(e.itGames.chess[id].result,'');
 });
 
 test('chess checkmate credits the player who delivered it',()=>{
  const e=engine('w','b'),id='it-chess-commons';for(const p of['w','b'])at(e,p,id);for(const p of['w','b'])e.action(p,'game:join',{activity:id});
  for(const [p,from,to] of [['w','f2','f3'],['b','e7','e5'],['w','g2','g4'],['b','d8','h4']])e.action(p,'game:chess',{activity:id,from,to});
- assert.equal(e.itGames.chess.result,'Checkmate');assert.equal(e.itGames.chess.winner,'b');
+ assert.equal(e.itGames.chess[id].result,'Checkmate');assert.equal(e.itGames.chess[id].winner,'b');
 });

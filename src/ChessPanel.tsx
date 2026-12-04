@@ -1,12 +1,12 @@
 import {useMemo,useState} from 'react';
 import {Chess,type Square,type PieceSymbol} from 'chess.js';
-import type {Snapshot,Activity} from '../shared/world';
+import {newChess,type Snapshot,type Activity} from '../shared/world';
 
 const GLYPH:Record<PieceSymbol,string>={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const VALUE:Record<PieceSymbol,number>={p:1,n:3,b:3,r:5,q:9,k:0};
 /** Chess, one player against another. White joins first; colours swap on each rematch. */
 export default function ChessPanel({activity,snapshot,myId,practice,action,join}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void;join:()=>void}){
- const g=snapshot.games.chess,send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id});
+ const g=snapshot.games.chess[activity.id]??newChess(),send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id});
  const seat=g.players.indexOf(myId),joined=seat>=0,ready=joined&&(practice||g.players.length===2),mine=practice?g.turn:seat===0?'w':'b';
  const myTurn=ready&&!g.result&&g.turn===mine,flip=!practice&&seat===1;
  const[selected,setSelected]=useState<Square|null>(null),[promote,setPromote]=useState<{from:Square;to:Square}|null>(null),[confirmResign,setConfirmResign]=useState(false);

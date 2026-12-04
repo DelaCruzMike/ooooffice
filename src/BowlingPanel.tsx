@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import BowlingLane from './BowlingLane';
-import {bowlingFrames,bowlingProgress} from '../shared/sports';
+import {bowlingFrames,bowlingProgress,newBowling} from '../shared/sports';
 import type {Snapshot,Activity} from '../shared/world';
 
 type Stage='position'|'aim'|'power'|'spin';
@@ -18,7 +18,7 @@ const swing=(seconds:number,period:number)=>.5-.5*Math.cos(seconds/period*Math.P
 
 /** Ten-pin bowling with classic bowling-game controls: set your position, then tap to lock direction, power and spin in turn. */
 export default function BowlingPanel({activity,snapshot,myId,practice,action}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void}){
- const g=snapshot.games.bowling,send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id}),name=(id:string)=>id===myId?'You':snapshot.players.find(p=>p.id===id)?.name||'Player';
+ const g=snapshot.games.bowling[activity.id]??newBowling(),send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id}),name=(id:string)=>id===myId?'You':snapshot.players.find(p=>p.id===id)?.name||'Player';
  const joined=g.players.includes(myId),can=joined&&(practice||g.players[g.turn]===myId)&&g.phase==='aim';
  const[stage,setStage]=useState<Stage>('position'),[x,setX]=useState(0),[locked,setLocked]=useState({angle:0,power:0}),[clock,setClock]=useState(0);const start=useRef(performance.now()),dragFrom=useRef(0),moved=useRef(false);
  // Meters run only while you are choosing; each stage restarts its meter from the low end.

@@ -12,7 +12,7 @@ import { ACTIVITIES,BEDS,SEATS,EMOTES,PROTOCOL_VERSION,makePlayer,stepPlayer,jum
 export function dartScore(x:number,y:number){return dartHit(x,y).score;}
 export class OfficeEngine {
  roomSettings:RoomSettingsMap={};inventory='';npcs=new NpcSystem();
- players=new Map<string,Player>();inputs=new Map<string,MoveInput & {at:number}>();locks=newLocks();doors=newDoors();requests=new Map<string,EntryRequest>();private requestAt=new Map<string,number>();private physics=new Map<string,SportsPhysics>();private physicsLoading=new Map<string,Promise<SportsPhysics>>();games=newGames();itGames=newGames();salesGames=newGames();
+ players=new Map<string,Player>();inputs=new Map<string,MoveInput & {at:number}>();locks=newLocks();doors=newDoors();requests=new Map<string,EntryRequest>();private requestAt=new Map<string,number>();private physics=new Map<string,SportsPhysics>();private physicsLoading=new Map<string,Promise<SportsPhysics>>();games=newGames('3');itGames=newGames('1');salesGames=newGames('4');
  private gamesFor(a:Activity){const floor=roomFloor(a.room);return floor==='1'?this.itGames:floor==='4'?this.salesGames:this.games;}links:WorkLink[]=[];
  private sports(a:Activity){const floor=roomFloor(a.room);let pending=this.physicsLoading.get(floor);if(!pending){pending=import('./sports-physics.js').then(async m=>{await m.initSports();const physics=new m.SportsPhysics();this.physics.set(floor,physics);return physics;});this.physicsLoading.set(floor,pending);}return pending;}
  elevator=new Elevator(this.players);
@@ -43,8 +43,8 @@ export class OfficeEngine {
   for(const a of ACTIVITIES)if(this.isPlaying(p.id,a)&&!this.near(p,a,4.2))this.leaveGame(p.id,a);
  }}
  near(p:Player,a:Activity,distance=3.1){return p.floor===roomFloor(a.room)&&!p.inElevator&&p.room===a.room&&activityDistance(a,p)<distance;}
- private isPlaying(id:string,a:Activity){return (a.kind==='darts'?this.gamesFor(a).darts[a.id].players:a.kind==='chess'?this.gamesFor(a).chess.players:a.kind==='pool'?this.gamesFor(a).pool[a.id].players:a.kind==='bowling'?this.gamesFor(a).bowling.players:this.gamesFor(a).connect4.players).includes(id);}
- private leaveGame(id:string,a:Activity){if(!this.isPlaying(id,a))return;if(a.kind==='pool'){this.leavePool(id,a);return;}if(a.kind==='bowling'){const g=this.gamesFor(a).bowling,index=g.players.indexOf(id);if(index===g.turn){this.physics.get(roomFloor(a.room))?.stopBowling();if(g.phase==='rolling')g.phase='aim';g.pins=rackPins();}g.players.splice(index,1);if(index<g.turn)g.turn--;g.turn%=Math.max(1,g.players.length);if(!g.players.length)this.gamesFor(a).bowling=newBowling();return;}if(a.kind==='darts')this.gamesFor(a).darts[a.id]=newDarts();else if(a.kind==='chess')this.gamesFor(a).chess=newChess();else this.gamesFor(a).connect4=newGame();}
+ private isPlaying(id:string,a:Activity){return (a.kind==='darts'?this.gamesFor(a).darts[a.id].players:a.kind==='chess'?this.gamesFor(a).chess[a.id].players:a.kind==='pool'?this.gamesFor(a).pool[a.id].players:a.kind==='bowling'?this.gamesFor(a).bowling[a.id].players:this.gamesFor(a).connect4[a.id].players).includes(id);}
+ private leaveGame(id:string,a:Activity){if(!this.isPlaying(id,a))return;if(a.kind==='pool'){this.leavePool(id,a);return;}if(a.kind==='bowling'){const g=this.gamesFor(a).bowling[a.id],index=g.players.indexOf(id);if(index===g.turn){this.physics.get(roomFloor(a.room))?.stopBowling(a.id);if(g.phase==='rolling')g.phase='aim';g.pins=rackPins();}g.players.splice(index,1);if(index<g.turn)g.turn--;g.turn%=Math.max(1,g.players.length);if(!g.players.length)this.gamesFor(a).bowling[a.id]=newBowling();return;}if(a.kind==='darts')this.gamesFor(a).darts[a.id]=newDarts();else if(a.kind==='chess')this.gamesFor(a).chess[a.id]=newChess();else this.gamesFor(a).connect4[a.id]=newGame();}
  /** Leaving a rack in play forfeits it for your side; an empty table (or a solo rack) clears for the next players. */
  private leavePool(id:string,a:Activity){const games=this.gamesFor(a),g=games.pool[a.id],seat=g.players.indexOf(id);if(seat<0)return;this.physics.get(roomFloor(a.room))?.stopPool(a.id);
   if((g.phase==='aim'||g.phase==='rolling')&&g.mode!=='solo'){g.phase='finished';g.winner=1-poolSide(g,seat);g.inHand=null;g.turnAt=0;g.message=`${this.players.get(id)?.name||'A player'} left. Rack forfeited.`;}
@@ -71,18 +71,18 @@ export class OfficeEngine {
   if(type.startsWith('game:')){
    const a=ACTIVITIES.find(a=>a.id===d.activity);if(!a||!this.near(p,a)||!p.grounded||p.bed)return null;
    if(a.kind==='pool'||a.kind==='bowling'){this.sportsAction(p,a,type,d);return null;}
-   const game=a.kind==='darts'?this.gamesFor(a).darts[a.id]:a.kind==='chess'?this.gamesFor(a).chess:this.gamesFor(a).connect4;
+   const game=a.kind==='darts'?this.gamesFor(a).darts[a.id]:a.kind==='chess'?this.gamesFor(a).chess[a.id]:this.gamesFor(a).connect4[a.id];
    if(type==='game:join'&&!game.players.includes(id)&&game.players.length<2){this.leaveGames(id);game.players.push(id);}
    if(type==='game:leave')this.leaveGame(id,a);
    if(type==='game:reset'&&game.players.includes(id)){
-    const players=[...game.players];if(a.kind==='darts')this.gamesFor(a).darts[a.id]={...newDarts(),players};else if(a.kind==='chess')this.gamesFor(a).chess={...newChess(),players:players.length===2?[players[1],players[0]]:players};/* colours swap each rematch */else this.gamesFor(a).connect4={...newGame(3-this.gamesFor(a).connect4.first),players};
+    const players=[...game.players];if(a.kind==='darts')this.gamesFor(a).darts[a.id]={...newDarts(),players};else if(a.kind==='chess')this.gamesFor(a).chess[a.id]={...newChess(),players:players.length===2?[players[1],players[0]]:players};/* colours swap each rematch */else this.gamesFor(a).connect4[a.id]={...newGame(3-this.gamesFor(a).connect4[a.id].first),players};
    }
-   if(type==='game:drop'&&a.kind==='connect4'){const g=this.gamesFor(a).connect4,original=g.players;if(this.practice&&original[0]===id)g.players=[id,id];dropDisc(g,id,Number(d.column));g.players=original;}
+   if(type==='game:drop'&&a.kind==='connect4'){const g=this.gamesFor(a).connect4[a.id],original=g.players;if(this.practice&&original[0]===id)g.players=[id,id];dropDisc(g,id,Number(d.column));g.players=original;}
    if(type==='game:chess'&&a.kind==='chess'){
-    const g=this.gamesFor(a).chess,index=g.turn==='w'?0:1,allowed=this.practice&&g.players[0]===id||g.players.length===2&&g.players[index]===id;
+    const g=this.gamesFor(a).chess[a.id],index=g.turn==='w'?0:1,allowed=this.practice&&g.players[0]===id||g.players.length===2&&g.players[index]===id;
     if(!g.result&&allowed&&typeof d.from==='string'&&typeof d.to==='string')try{const chess=new Chess();for(const san of g.history)chess.move(san);const m=chess.move({from:d.from,to:d.to,promotion:['q','r','b','n'].includes(String(d.promotion))?String(d.promotion):'q'});if(m){g.fen=chess.fen();g.turn=chess.turn();g.lastMove=m.san;g.history.push(m.san);if(chess.isCheckmate()){g.result='Checkmate';g.winner=g.players[index]||id;}else if(chess.isDraw()){g.result=chess.isStalemate()?'Stalemate':chess.isThreefoldRepetition()?'Draw by repetition':chess.isInsufficientMaterial()?'Draw: insufficient material':'Draw: fifty-move rule';g.winner=null;}else if(chess.isCheck())g.lastMove+=' · check';}}catch{ /* Illegal moves leave the board unchanged. */ }
    }
-   if(type==='game:resign'&&a.kind==='chess'){const g=this.gamesFor(a).chess;if(!g.result&&g.players.includes(id)&&(this.practice||g.players.length===2)){const side=this.practice?g.turn:g.players[0]===id?'w':'b';g.result=`${side==='w'?'White':'Black'} resigned`;g.winner=g.players[side==='w'?1:0]||null;}}
+   if(type==='game:resign'&&a.kind==='chess'){const g=this.gamesFor(a).chess[a.id];if(!g.result&&g.players.includes(id)&&(this.practice||g.players.length===2)){const side=this.practice?g.turn:g.players[0]===id?'w':'b';g.result=`${side==='w'?'White':'Black'} resigned`;g.winner=g.players[side==='w'?1:0]||null;}}
    if(type==='game:dart'&&a.kind==='darts'){
     const power=d.power===undefined?.72:Number(d.power),timing=d.timing===undefined?0:Number(d.timing);if(!Number.isFinite(power)||power<.05||power>1||!Number.isFinite(timing)||Math.abs(timing)>1)return null;const landing=dartLanding(Number(d.x),Number(d.y),power,timing);const g=this.gamesFor(a).darts[a.id],x=landing.x,y=landing.y,allowed=this.practice&&g.players[0]===id||g.players.length===2&&g.players[g.turn]===id;
     if(allowed&&!g.winner&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=1.2&&Math.abs(y)<=1.2&&Date.now()-rate.dart>=350){rate.dart=Date.now();const score=dartScore(x,y);g.throws.push({x,y,score});g.throws=g.throws.slice(-3);const left=g.scores[g.turn]-score;g.darts++;
@@ -94,15 +94,15 @@ export class OfficeEngine {
   if(type==='chat'){const zone=chatZone(p).id,text=cleanChat(d.text);if(d.zone!==zone||!text||Date.now()-rate.chat<800)return null;rate.chat=Date.now();return {zone,floor:p.floor,cabin:p.inElevator,id:crypto.randomUUID(),author:p.name,text,room:p.room,scope:d.scope==='room'?'room':'office',at:Date.now()};}
   return null;
  }
- private sportsAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){if(a.kind==='pool'){this.poolAction(p,a,type,d);return;}const g=this.gamesFor(a).bowling;
+ private sportsAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){if(a.kind==='pool'){this.poolAction(p,a,type,d);return;}const g=this.gamesFor(a).bowling[a.id];
  if(type==='game:join'&&!g.players.includes(p.id)&&g.players.length<4&&g.phase==='lobby'){this.leaveGames(p.id);g.players.push(p.id);g.rolls[p.id]=[];return;}
  if(type==='game:leave'){this.leaveGame(p.id,a);return;}
  if(!g.players.includes(p.id))return;
  const allowed=this.practice&&g.players[0]===p.id||g.players[g.turn]===p.id;
- if(type==='game:reset'&&g.phase==='finished'){this.gamesFor(a).bowling={...newBowling(),players:[...g.players],rolls:Object.fromEntries(g.players.map(id=>[id,[]]))};return;}
+ if(type==='game:reset'&&g.phase==='finished'){this.gamesFor(a).bowling[a.id]={...newBowling(),players:[...g.players],rolls:Object.fromEntries(g.players.map(id=>[id,[]]))};return;}
  if(type==='game:start'&&g.phase==='lobby'&&g.players[0]===p.id){g.phase='aim';g.message='Aim your first roll.';return;}
  if(!allowed||g.phase!=='aim'||type!=='game:shot')return;const angle=Number(d.angle),power=Number(d.power);if(!Number.isFinite(angle)||!Number.isFinite(power)||power<.05||power>1||Math.abs(angle)>Math.PI)return;
- const timing=Number(d.timing||0);if(!Number.isFinite(timing)||Math.abs(timing)>1)return;const x=Number(d.x),hook=Number(d.hook);if(!Number.isFinite(x)||!Number.isFinite(hook)||Math.abs(x)>.8||Math.abs(hook)>1||Math.abs(angle)>.2||bowlingProgress(g.rolls[p.id]||[]).done)return;g.phase='rolling';g.message='Setting up the game…';void this.sports(a).then(physics=>{if(this.gamesFor(a).bowling!==g||g.phase!=='rolling')return;physics.startBowling(g,x,Math.max(-.24,Math.min(.24,angle+timing*.04)),power,hook);}).catch(()=>{g.phase='aim';g.message='Physics could not load. Retry or reload the page.';});
+ const timing=Number(d.timing||0);if(!Number.isFinite(timing)||Math.abs(timing)>1)return;const x=Number(d.x),hook=Number(d.hook);if(!Number.isFinite(x)||!Number.isFinite(hook)||Math.abs(x)>.8||Math.abs(hook)>1||Math.abs(angle)>.2||bowlingProgress(g.rolls[p.id]||[]).done)return;g.phase='rolling';g.message='Setting up the game…';void this.sports(a).then(physics=>{if(this.gamesFor(a).bowling[a.id]!==g||g.phase!=='rolling')return;physics.startBowling(a.id,g,x,Math.max(-.24,Math.min(.24,angle+timing*.04)),power,hook);}).catch(()=>{g.phase='aim';g.message='Physics could not load. Retry or reload the page.';});
  }
  /**
   * Eight-ball at one table. The first player picks the mode and takes seat 1; others fill the open seats and the rack

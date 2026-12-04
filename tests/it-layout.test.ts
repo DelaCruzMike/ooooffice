@@ -34,7 +34,7 @@ test('every IT seat can be used and exited without trapping the player',()=>{
  const e=new OfficeEngine(true),p=player(e,'tester','1');for(const s of NEW_SEATS){Object.assign(p,{x:s.x,z:s.z,room:s.room,y:s.y,seat:null,bed:null});e.action(p.id,'seat',{id:s.id});assert.equal(p.seat,s.id);e.action(p.id,'stand',{});assert.equal(p.seat,null,s.id);assert.ok(floorCanStand(p,'1'),s.id);assert.equal(floorRoomAt(p,'1'),s.room);}
 });
 test('IT games use independent floor state, and remote game actions are rejected',()=>{
- const pick=(g:ActivityGames,kind:string,id:string)=>kind==='darts'?g.darts[id]:kind==='pool'?g.pool[id]:g[kind as 'chess'];
+ const pick=(g:ActivityGames,kind:string,id:string)=>g[kind as keyof ActivityGames][id];
  for(const kind of ['pool','bowling','chess','connect4','darts']){const e=new OfficeEngine(true),it=player(e,'it','1'),sm=player(e,'social','3'),a=ACTIVITIES.find(a=>a.kind===kind&&a.room==='it-common')!,b=ACTIVITIES.find(a=>a.kind===kind&&a.room==='lounge')!;
   Object.assign(it,a.position,{room:a.room});Object.assign(sm,b.position,{room:b.room});e.action(it.id,'game:join',{activity:a.id,mode:'solo'});e.action(sm.id,'game:join',{activity:b.id,mode:'solo'});
   const ig=e.snapshotFor(it.id).games,sg=e.snapshotFor(sm.id).games;

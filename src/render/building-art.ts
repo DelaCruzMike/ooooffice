@@ -9,7 +9,8 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import '@babylonjs/core/Materials/multiMaterial';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {FLOORS,floorConfig,floorRooms,floorWalls,floorFurniture,floorSeats,floorAreas,floorAuditorium,isExteriorWall,liftFacing,IT_GLASS_OFFICES,type FloorId} from '../../shared/building';
-import {entrance,type Furniture,type Snapshot} from '../../shared/world';
+import {entrance,type Furniture,type Seat,type Snapshot} from '../../shared/world';
+import {auditoriumSpec} from '../../shared/department-interiors';
 import {DOOR_MS} from '../../shared/elevator';
 import type {OfficeArt} from './art';
 /** Rooms whose desk chairs are drawn as instances of one chair. */
@@ -23,23 +24,32 @@ function stamp(a:OfficeArt,name:string,build:(root:TransformNode)=>void,items:Pl
  const [first,...rest]=items;template.position.set(first.x,first.y??0,first.z);template.rotation.y=first.rotation??0;
  for(const it of rest){const copy=template.createInstance(name);copy.position.set(it.x,it.y??0,it.z);copy.rotation.y=it.rotation??0;copy.isPickable=false;}}
 /**
- * Open-plan desks, built facing local -z (the seat side) with the partition on +z:
- * callDesk — call-centre cubicle with red and purple panels and two monitors; qaDesk — grey cubicle with four monitors in a
- * 2 x 2 array; tlDesk — the team lead's low desk at the end of a row, two monitors.
+ * Open-plan desks, built facing local -z (the seat side) with the partition on +z, all with monitors the size of the Social
+ * Media editors' (0.85 m wide): callDesk — call-centre cubicle with purple and red panels and two monitors; qaDesk — grey
+ * cubicle with four monitors in a 2 x 2 array on a pole; tlDesk — the team lead's bar-height desk at the head of a row, in
+ * the row's colours, two monitors facing the lead.
  */
-function instancedDesks(a:OfficeArt,furniture:Furniture[]){
+const PURPLE='#4b3f73',RED='#b8463d',CAP='#c9cdc9';
+function instancedDesks(a:OfficeArt,furniture:Furniture[],seats:Seat[]){
  const of=(kind:string)=>furniture.filter(f=>f.kind===kind).map(f=>({x:f.x,z:f.z,rotation:f.rotation}));
- const top=(root:TransformNode,w:number,d:number,color:string)=>{a.box('desk top',0,.74,0,w,.04,d,color,root);for(const s of[-1,1])a.box('desk leg panel',s*(w/2-.04),.37,0,.04,.72,d-.08,'#8f9a99',root);a.box('keyboard',0,.765,-.12,.44,.02,.15,'#dddccd',root);a.box('mouse',.32,.765,-.12,.06,.02,.1,'#3b4648',root);};
- const screen=(root:TransformNode,x:number,y:number,z:number,w:number)=>{a.box('monitor stand',x,y-.2,z+.03,.05,.16,.05,'#3b4648',root);a.box('monitor',x,y,z,w,.3,.03,'#29383b',root);a.box('monitor screen',x,y,z-.017,w-.04,.26,.005,'#9cc0c4',root);};
- stamp(a,'call desk',root=>{const w=1.5,d=.75;top(root,w,d,'#d9c6a5');
-  a.box('partition lower',0,.375,d/2+.025,w,.75,.05,'#4b3f73',root);a.box('partition upper',0,1,d/2+.025,w,.5,.05,'#b8463d',root);a.box('partition cap',0,1.26,d/2+.025,w,.03,.07,'#c9cdc9',root);
-  a.box('side panel lower',w/2,.375,0,.04,.75,d,'#4b3f73',root);a.box('side panel upper',w/2,1,0,.04,.5,d,'#b8463d',root);
-  for(const s of[-1,1])screen(root,s*.27,1.02,d/2-.2,.5);a.box('headset',-.45,.79,-.05,.16,.06,.14,'#2b3132',root);},of('callDesk'));
- stamp(a,'four-monitor QA desk',root=>{const w=1.9,d=.85;top(root,w,d,'#d4c8ad');
-  a.box('partition',0,.75,d/2+.025,w,1.5,.05,'#9aa7a8',root);a.box('partition cap',0,1.51,d/2+.025,w,.03,.07,'#c9cdc9',root);a.box('side panel',w/2,.6,0,.04,1.2,d,'#9aa7a8',root);
-  for(const row of[0,1])for(const s of[-1,1])screen(root,s*.26,1.0+row*.32,d/2-.22,.5);},of('qaDesk'));
- stamp(a,'team lead desk',root=>{const w=1.6,d=.8;top(root,w,d,'#b69b72');a.box('modesty panel',0,.45,d/2-.02,w,.6,.03,'#6f5a44',root);
-  for(const s of[-1,1])screen(root,s*.3,1.02,d/2-.22,.55);a.box('team lead nameplate',.55,.8,-.25,.3,.08,.05,'#b79b61',root);},of('tlDesk'));}
+ const top=(root:TransformNode,w:number,d:number,y:number,color:string)=>{a.box('desk top',0,y,0,w,.04,d,color,root);for(const s of[-1,1])a.box('desk leg panel',s*(w/2-.04),y/2,0,.04,y-.02,d-.08,'#8f9a99',root);a.box('keyboard',0,y+.025,-.17,.5,.02,.16,'#dddccd',root);a.box('mouse',.38,y+.025,-.17,.06,.02,.1,'#3b4648',root);};
+ const screen=(root:TransformNode,x:number,y:number,z:number)=>{a.box('monitor casing',x,y,z,.85,.59,.05,'#29383b',root);a.box('monitor screen',x,y,z-.027,.78,.51,.005,'#a6c4c8',root);for(let i=0;i<3;i++)a.box('screen interface',x-.12,y+.14-i*.12,z-.031,.42,.018,.004,i%2?'#e4e8dd':'#5e888c',root);};
+ const stand=(root:TransformNode,x:number,desk:number,z:number,h:number)=>{a.box('monitor stand foot',x,desk+.015,z,.3,.03,.22,'#40494a',root);a.box('monitor stem',x,desk+h/2,z+.04,.05,h,.05,'#40494a',root);};
+ /** Two-tone panel (purple below, red above) between heights y0 and y1, split at `split`. */
+ const panel=(root:TransformNode,x:number,z:number,w:number,d:number,y0:number,split:number,y1:number)=>{a.box('partition lower',x,(y0+split)/2,z,w,split-y0,d,PURPLE,root);a.box('partition upper',x,(split+y1)/2,z,w,y1-split,d,RED,root);a.box('partition cap',x,y1+.01,z,w+(w>d?.02:.03),.03,d+(w>d?.03:.02),CAP,root);};
+ stamp(a,'call desk',root=>{const w=2,d=.8,y=.74;top(root,w,d,y,'#d9c6a5');panel(root,0,d/2+.025,w,.05,0,.75,1.5);panel(root,w/2,0,.04,d,0,.75,1.5);
+  for(const s of[-1,1]){stand(root,s*.455,y+.02,.2,.3);screen(root,s*.455,1.34,.2);}a.box('headset',-.75,y+.05,-.05,.16,.06,.14,'#2b3132',root);},of('callDesk'));
+ stamp(a,'four-monitor QA desk',root=>{const w=2,d=.85,y=.74;top(root,w,d,y,'#d4c8ad');
+  a.box('partition',0,.75,d/2+.025,w,1.5,.05,'#9aa7a8',root);a.box('partition cap',0,1.51,d/2+.025,w+.02,.03,.07,CAP,root);a.box('side panel',w/2,.75,0,.04,1.5,d,'#9aa7a8',root);
+  a.box('monitor pole',0,(y+2.3)/2,.3,.06,2.3-y,.06,'#40494a',root);a.box('monitor pole foot',0,y+.015,.3,.35,.03,.25,'#40494a',root);for(const row of[0,1])a.box('monitor arm',0,1.34+row*.6,.29,1.2,.05,.04,'#40494a',root);
+  for(const row of[0,1])for(const s of[-1,1])screen(root,s*.455,1.34+row*.6,.24);},of('qaDesk'));
+ // Team lead: bar-height desk in the rows' colours, the front panel on the row side.
+ stamp(a,'team lead desk',root=>{const w=2.2,d=.8,y=1.05;a.box('high desk top',0,y,0,w,.05,d,'#d9c6a5',root);panel(root,0,d/2-.02,w,.04,0,.6,y-.03);for(const s of[-1,1])panel(root,s*(w/2-.02),0,.04,d,0,.6,y-.03);
+  for(const s of[-1,1]){stand(root,s*.455,y+.025,.18,.28);screen(root,s*.455,y+.6,.18);}a.box('keyboard',0,y+.035,-.18,.5,.02,.16,'#dddccd',root);a.box('team lead nameplate',.75,y+.07,-.3,.3,.08,.05,'#b79b61',root);},of('tlDesk'));
+ // Team leads sit on bar stools with a small backrest (seat cushion at the raised seat height).
+ stamp(a,'team lead bar stool',root=>{a.cyl('stool base',0,.02,0,.5,.04,'#40474a',root);a.cyl('stool column',0,.42,0,.07,.78,'#7d8a8c',root);a.cyl('stool footrest',0,.32,0,.42,.03,'#7d8a8c',root);
+  a.cyl('stool seat',0,.82,0,.46,.08,'#4c6264',root);for(const s of[-1,1])a.box('stool back post',s*.15,.97,-.2,.03,.26,.03,'#7d8a8c',root);a.box('stool backrest',0,1.1,-.21,.38,.12,.05,'#4c6264',root);},
+  seats.filter(s=>s.id.includes('-tl-')).map(s=>({x:s.x,z:s.z,rotation:s.rotation})));}
 /** Lift-core feature sign on each department floor: title and level line. */
 const FEATURE_SIGNS:Partial<Record<FloorId,[string,string]>>={'1':['IT DEPARTMENT','LEVEL 01  ·  ENGINEERING & OPERATIONS'],'2':['ADMINISTRATION\n& HR','LEVEL 02  ·  PEOPLE & OPERATIONS'],'3':['SOCIAL MEDIA','LEVEL 03  ·  SOCIAL MEDIA & MARKETING'],'4':['CHATTING\n& SALES','LEVEL 04  ·  CHATTING & SALES']};
 export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),b=f.bounds,height=floor==='G'?7:3.4;
@@ -51,30 +61,37 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  // light stone in the pantry and the same grey everywhere else (no per-room colours).
  const finish=(r:{id:string;color:string;roomType?:string})=>floor==='3'?(r.id==='operations'?'#7f6c52':r.id==='lounge'?'#aa9778':r.id==='smoking'?'#af9b75':r.id==='pantry'?'#c9c9b9':'#929c9b'):floor==='2'||floor==='4'?(r.roomType==='veranda'?'#af9b75':r.roomType==='pantry'?'#c9c9b9':r.roomType==='lounge'?'#aa9778':'#929c9b'):r.color;
  for(const r of floorRooms(floor)){a.box('room carpet',r.x,.012,r.z,r.w-.2,.025,r.d-.2,finish(r));if(r.enclosed)a.placard(r);
-  // An open-plan room with a main entrance gets its name beside that opening.
-  else if(r.walled&&r.roomType!=='veranda'){const main=r.openings?.find(o=>o.side===r.side&&o.offset===0);if(main)a.placard({...r,doorOffset:2-main.width/2-1.1});}}
+  // An open-plan room with a main entrance gets its name beside that opening (not one open along its whole side).
+  else if(r.walled&&r.roomType!=='veranda'){const main=r.openings?.find(o=>o.side===r.side&&o.offset===0&&o.width<(r.side==='north'||r.side==='south'?r.w:r.d)-.5);if(main)a.placard({...r,doorOffset:2-main.width/2-1.1});}}
  const office=floor!=='G';
  for(const w of floorWalls(floor)){const outside=isExteriorWall(floor,w),core=Boolean(f.liftWall&&Math.abs(w.x-f.liftWall.x)<=f.liftWall.w/2+.01&&Math.abs(w.z-f.liftWall.z)<=f.liftWall.d/2+.01);
  // A wall can belong to two neighbouring rooms; it is only see-through when every owner is glazed.
  const owners=floorRooms(floor).filter(r=>(r.enclosed||r.walled)&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1)).map(r=>r.id),open=['it-pantry','it-veranda','it-common','lounge','smoking','hr-veranda','sales-common','sales-veranda'];
  const balcony=office&&outside&&floorRooms(floor).some(r=>r.roomType==='veranda'&&(w.w>w.d?Math.abs(Math.abs(w.z-r.z)-r.d/2)<.1&&Math.abs(w.x-r.x)+w.w/2<=r.w/2+.1:Math.abs(Math.abs(w.x-r.x)-r.w/2)<.1&&Math.abs(w.z-r.z)+w.d/2<=r.d/2+.1));
+ // Floor 4 rooms copy the IT offices: a solid lower wall with a glass band above. The locker room's walls stay solid.
+ const lockers=floor==='4'&&owners.includes('sales-lockers'),ribbon=floor==='4'&&owners.length>0;
  if(core)a.box('lift core wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');
+ else if(lockers)a.box('wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');
  // The veranda is an open balcony: a waist-high glass guardrail with a handrail along the building edge.
  else if(balcony){glass(a,w.x,w.z,w.w,w.d,1.05);a.box('balcony handrail',w.x,1.1,w.z,w.w+(w.w>w.d?.1:.12),.07,w.d+(w.w>w.d?.12:.1),'#7d8f8c');}
  else if(office&&(outside||owners.length&&owners.every(id=>open.includes(id))))glass(a,w.x,w.z,w.w,w.d,height-.2);
- else if(floor==='1'&&owners.length&&owners.every(id=>IT_GLASS_OFFICES.includes(id)||open.includes(id))){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
+ else if(ribbon||floor==='1'&&owners.length&&owners.every(id=>IT_GLASS_OFFICES.includes(id)||open.includes(id))){const solid=(height-.2)*.6;a.box('solid lower partition',w.x,solid/2,w.z,w.w,solid,w.d,'#d6d7cb');glass(a,w.x,w.z,w.w,w.d,(height-.2)*.4,solid);}
  else if(floor==='G'&&outside&&w.z>0)glass(a,w.x,w.z,w.w,w.d,height-.2);else a.box('wall',w.x,(height-.2)/2,w.z,w.w,height-.2,w.d,'#e1e3da');}
  decorateFloor(a,floor);if(floor==='G'||office)cityBackdrop(a,floor);
  // Desks on the big open-plan floors are drawn once and repeated (instances); everything else piece by piece.
- for(const p of floorFurniture(floor))if(!INSTANCED_DESKS.includes(p.kind))special(a,p);instancedDesks(a,floorFurniture(floor));
+ for(const p of floorFurniture(floor))if(!INSTANCED_DESKS.includes(p.kind))special(a,p);instancedDesks(a,floorFurniture(floor),floorSeats(floor));
  const roomOf=(id:string)=>floorRooms(floor).find(r=>r.id===id),auditorium=floorAuditorium(floor);
- const crowd=floorSeats(floor).filter(s=>s.kind==='desk'&&CROWD_ROOMS.includes(s.room));stamp(a,'agent chair',root=>{const c=a.chair(0,0,0,0,false,false,'office');c.parent=root;},crowd);
+ const crowd=floorSeats(floor).filter(s=>s.kind==='desk'&&CROWD_ROOMS.includes(s.room)&&!s.id.includes('-tl-'));stamp(a,'agent chair',root=>{const c=a.chair(0,0,0,0,false,false,'office');c.parent=root;},crowd);
  for(const s of floorSeats(floor)){if(s.kind==='desk'&&CROWD_ROOMS.includes(s.room))continue;const type=roomOf(s.room)?.roomType;if(type==='pantry'||s.id.includes('-sofa-')||s.id.includes('-bench-')||s.id.startsWith('lobby-'))continue;a.chair(s.x,s.z,s.rotation,s.y,s.kind==='desk'&&['it-manager','operations','hr-manager','hr-vp-rj','hr-vp-dingdong','sales-manager'].includes(s.room),s.id.includes('-guest-'),s.room===auditorium?.id?'auditorium':type==='veranda'?'outdoor':s.room.includes('meeting-small')?'conference':'office');}
  if(office){
  const hall=auditorium,veranda=floorRooms(floor).find(r=>r.roomType==='veranda');
- if(hall)for(let row=1;row<5;row++)for(const side of[-1,1])a.box('auditorium tier',hall.x+side*4.9,row*.125,hall.z-2.8+row*1.8,7.8,row*.25,row===4?2.6:1.8,'#9b9e91');
- // A smooth central aisle links the five raised seating rows.
- if(hall)for(let i=0;i<36;i++)a.box('auditorium ramp',hall.x,(i/35)/2,hall.z-2.8+i*.2,1.95,Math.max(.01,i/35),.21,'#aab3a2');
+ // Raised rows run wall to wall and the last one to the back wall, so there is no gap to drop into; aisles are ramps.
+ if(hall){const spec=auditoriumSpec(hall),start=spec.firstRow-spec.pitch/2,back=hall.d/2-.09,top=(spec.rows-1)*spec.rise,len=(spec.rows-1)*spec.pitch;
+  const edges=[-hall.w/2+.09,...spec.aisles.flatMap(x=>[x-spec.aisleWidth/2,x+spec.aisleWidth/2]),hall.w/2-.09];
+  for(let row=1;row<spec.rows;row++){const z0=start+row*spec.pitch,z1=row===spec.rows-1?back:z0+spec.pitch,h=row*spec.rise;
+   for(let i=0;i<edges.length;i+=2)a.box('auditorium tier',hall.x+(edges[i]+edges[i+1])/2,h/2,hall.z+(z0+z1)/2,edges[i+1]-edges[i],h,z1-z0,'#9b9e91');}
+  for(const ax of spec.aisles){const n=Math.ceil(len/.2);for(let i=0;i<n;i++){const h=(i+.5)/n*top;a.box('auditorium ramp',hall.x+ax,h/2,hall.z+spec.firstRow+(i+.5)*len/n,spec.aisleWidth-.04,Math.max(.01,h),len/n+.01,'#aab3a2');}
+   a.box('auditorium ramp landing',hall.x+ax,top/2,hall.z+(spec.firstRow+len+back)/2,spec.aisleWidth-.04,top,back-spec.firstRow-len,'#aab3a2');}}
  // Open pergola over the veranda balcony.
  // Posts stand clear of any doorway cut into the veranda's walls.
  if(veranda)for(const side of[-1,1])for(const dz of[-veranda.d/2+.4,0,veranda.d/2-.4])if(!veranda.openings?.some(o=>o.side===(side<0?'west':'east')&&Math.abs(o.offset-dz)<o.width/2+.3))a.box('pergola post',veranda.x+side*(veranda.w/2-.4),1.55,veranda.z+dz,.12,3.1,.12,'#a3a896');
@@ -112,6 +129,8 @@ function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,
  // Electric guitar on a stand, neck, frets, pickups and amplifier.
  a.sphere('guitar lower body',X(1.25),.55,z,.5,'#9d5554');a.sphere('guitar upper body',X(1.25),.75,z,.36,'#9d5554');a.box('guitar neck',X(1.25),1.15,z,.1,.75,.07,'#b7a381');a.box('guitar headstock',X(1.25),1.6,z,.16,.22,.08,'#ad9472');for(let i=0;i<8;i++)a.box('guitar fret',X(1.25),.85+i*.09,z+.045,.105,.015,.015,'#d6d8ce');a.box('guitar pickup',X(1.25),.65,z+.22,.15,.18,.04,'#293c42');a.box('guitar stand',X(1.25),.05,z,.6,.1,.5,'#34464c');a.box('guitar amplifier',X(1.2),.3,z-1.25,.7,.6,.45,'#273b40');a.box('amp grille',X(1.2),.3,z-1,.6,.4,.02,'#6d7c78');
  a.text('AFTER HOURS / SOUND LAB',x,2.3,z+1.8,3,.75,'#e8e2cc','#405458',0);for(let i=0;i<4;i++)a.box('acoustic panel',X(-1.65),1.65,z-1.3+i*.8,.08,.9,.55,i%2?'#657680':'#7e8b83');return;}
+ // Kitchen counters and fridges face +z when unturned; a rotation turns them to face the room from any wall.
+ if(['counter','fridge'].includes(f.kind)&&f.rotation){const before=new Set([...a.scene.meshes,...a.scene.transformNodes]),quarter=Math.abs(Math.sin(f.rotation))>.5;a.buildFurniture({...f,x:0,z:0,rotation:0,w:quarter?f.d:f.w,d:quarter?f.w:f.d});const root=new TransformNode(`turned ${f.kind}`,a.scene);root.position.set(x,0,z);root.rotation.y=f.rotation;for(const node of [...a.scene.meshes,...a.scene.transformNodes])if(node!==root&&!before.has(node)&&!node.parent)node.parent=root;return;}
  // An aquarium standing along a side wall: build it in its own frame, then turn it to face the room.
  if(f.kind==='aquarium'&&f.d>f.w){const before=new Set([...a.scene.meshes,...a.scene.transformNodes]);a.aquarium({...f,x:0,z:0,w:f.d,d:f.w});const root=new TransformNode('side-wall aquarium',a.scene);root.position.set(x,0,z);root.rotation.y=Math.PI/2;for(const node of [...a.scene.meshes,...a.scene.transformNodes])if(node!==root&&!before.has(node)&&!node.parent)node.parent=root;return;}
  // Game tables turned a quarter (long side north-south): draw in their own frame, then rotate into place.

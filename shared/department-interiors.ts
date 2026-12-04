@@ -15,6 +15,30 @@ export const COMPACT_PANTRY={minWidth:12.5,minDepth:10};
 export type DepartmentInterior = {furniture:Furniture[]; seats:Seat[]; beds:Bed[]; activities:Activity[]};
 export type DepartmentInteriorStore = Pick<DepartmentInterior,'furniture'|'seats'|'beds'> & {activities?:Activity[]};
 
+/**
+ * Auditorium seating, relative to the room centre (stage at the -z end). Raised rows step up toward the back; the last row's
+ * tier runs to the back wall and every tier runs wall to wall, so there is no gap beside or behind the seating to drop
+ * into. Aisles are smooth ramps.
+ */
+export type AuditoriumSpec={stage:{dz:number;w:number;d:number;h:number};screen:{dz:number;w:number};firstRow:number;rows:number;pitch:number;rise:number;aisles:number[];aisleWidth:number;seats:number[]};
+export function auditoriumSpec(room:{w:number;d:number}):AuditoriumSpec{
+  // The standard 20 x 14 room: five rows of ten either side of one central aisle.
+  if(room.w<30)return {stage:{dz:-5.4,w:12,d:1.4,h:.25},screen:{dz:-6.65,w:8},firstRow:-2.8,rows:5,pitch:1.8,rise:.25,aisles:[0],aisleWidth:2,seats:[-7.2,-5.9,-4.6,-3.3,-2,2,3.3,4.6,5.9,7.2]};
+  // Large rooms: a wide stage, a clear front floor, then rows in three blocks split by two aisles. Gentler steps keep the
+  // back row under the ceiling.
+  const front=-room.d/2,aisles=[-room.w/6,room.w/6],aisleWidth=2.2,firstRow=front+8.8,rows=Math.floor((room.d/2-1.3-firstRow)/1.8)+1;
+  const edges=[-room.w/2+.09,...aisles.flatMap(a=>[a-aisleWidth/2,a+aisleWidth/2]),room.w/2-.09],seats:number[]=[];
+  for(let i=0;i<edges.length;i+=2){const a=edges[i]+.75,b=edges[i+1]-.75,n=Math.floor((b-a)/1.3)+1,start=(a+b)/2-(n-1)*1.3/2;for(let k=0;k<n;k++)seats.push(start+k*1.3);}
+  return {stage:{dz:front+2.14,w:Math.min(26,room.w*.5),d:3.5,h:.25},screen:{dz:front+.25,w:Math.min(16,room.w*.32)},firstRow,rows,pitch:1.8,rise:.15,aisles,aisleWidth,seats};
+}
+/** Floor height at a point inside an auditorium, relative to the room centre. */
+export function auditoriumHeight(a:AuditoriumSpec,dx:number,dz:number){
+  if(Math.abs(dx)<=a.stage.w/2&&Math.abs(dz-a.stage.dz)<=a.stage.d/2)return a.stage.h;
+  const start=a.firstRow-a.pitch/2,top=(a.rows-1)*a.rise;if(dz<start)return 0;
+  if(a.aisles.some(x=>Math.abs(dx-x)<a.aisleWidth/2))return Math.max(0,Math.min(top,(dz-a.firstRow)/a.pitch*a.rise));
+  return Math.min(a.rows-1,Math.floor((dz-start)/a.pitch))*a.rise;
+}
+
 /** Build relative to a room, never a floor's global coordinates. Personal objects are added separately. */
 export function createDepartmentInterior(format:DepartmentInteriorFormat, room:OfficeRoom):DepartmentInterior {
   const spec=DEPARTMENT_INTERIOR_FORMATS[format];
@@ -67,11 +91,9 @@ export function createDepartmentInterior(format:DepartmentInteriorFormat, room:O
     furniture('whiteboard',room.w/2-.3,end,.14,2.7,2.1);
     furniture('cabinet',-room.w/2+.6,end*(room.d/2-1.4),.7,1.5,1);
   }else if(format==='auditorium'){
-    for(let row=0;row<5;row++)for(let col=0;col<10;col++){
-      const x=col<5?-7.2+col*1.3:2+(col-5)*1.3;
-      seat(`audience-${row*10+col}`,x,-2.8+row*1.8,Math.PI,'meeting',row*.25);
-    }
-    furniture('stage',0,-5.4,12,1.4,.25,{solid:false});furniture('screen',0,-6.65,8,.15,2.6);
+    const a=auditoriumSpec(room);
+    for(let row=0;row<a.rows;row++)for(const [col,x] of a.seats.entries())seat(`audience-${row*a.seats.length+col}`,x,a.firstRow+row*a.pitch,Math.PI,'meeting',row*a.rise);
+    furniture('stage',0,a.stage.dz,a.stage.w,a.stage.d,a.stage.h,{solid:false});furniture('screen',0,a.screen.dz,a.screen.w,.15,2.6);
   }else{
     furniture('tv',-10,-8.55,6,.2,2.5);furniture('console',-10,-7.8,3.5,.65,.65);
     for(const [index,[x,z,w,d,rotation]] of [[-10,-4.4,5,1.2,Math.PI],[-14,-1,1.2,4,Math.PI/2],[-6,-1,1.2,4,-Math.PI/2]].entries()){

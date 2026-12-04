@@ -33,7 +33,7 @@ try{
   while(Date.now()-start<seconds*1000){
     await pause(1000);const gap=Date.now()-previousPoll;previousPoll=Date.now();if(gap>10000)throw new Error(`Test host paused for ${Math.round(gap/1000)} seconds; continuous-capacity run is inconclusive.`);if(failure)throw new Error(failure);
     for(let i=0;i<50;i++){const s=latest.get(i);if(!s||s.players.length!==50)throw new Error(`Client ${i} has divergent player count.`);if(Date.now()-(lastAt.get(i)||0)>3000)throw new Error(`Client ${i} stopped receiving snapshots.`);for(const p of s.players)if((!p.seat&&!p.bed&&!canStand(p,.265))||!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isFinite(p.y)||p.y<-.02||p.y>1.36)throw new Error('Invalid or colliding server position.');}
-    const state=latest.get(0)!;const pool=state.games.pool['pool-commons'],bowling=state.games.bowling;
+    const state=latest.get(0)!;const pool=state.games.pool['pool-commons'],bowling=state.games.bowling['bowling-commons'];
     if(pool.phase==='aim'&&pool.players.every(Boolean)){const i=rooms.findIndex(r=>r.sessionId===pool.players[pool.turn]);if(i>=0)rooms[i].send('game:shot',{activity:'pool-commons',angle:Math.sin(poolShots++)*.8,power:.75,pocket:2});}
     if(pool.phase==='finished'){rooms[0].send('game:reset',{activity:'pool-commons'});rooms[1].send('game:reset',{activity:'pool-commons'});}
     if(bowling.phase==='aim'){const i=rooms.findIndex(r=>r.sessionId===bowling.players[bowling.turn]);if(i>=0)rooms[i].send('game:shot',{activity:'bowling-commons',angle:0,power:.8,x:Math.sin(bowlingShots++)*.2,hook:0});}

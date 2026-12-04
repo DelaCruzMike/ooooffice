@@ -1,10 +1,10 @@
 import {useState,type CSSProperties} from 'react';
-import type {Snapshot,Activity} from '../shared/world';
+import {newGame,type Snapshot,type Activity} from '../shared/world';
 
 const COLORS=['','Red','Yellow'];
 /** Connect Four, played like the online versions: hover a column to preview, click to drop, four in a row wins. */
 export default function Connect4Panel({activity,snapshot,myId,practice,action,join}:{activity:Activity;snapshot:Snapshot;myId:string;practice:boolean;action:(type:string,data?:Record<string,unknown>)=>void;join:()=>void}){
- const g=snapshot.games.connect4,send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id});
+ const g=snapshot.games.connect4[activity.id]??newGame(),send=(type:string,data:Record<string,unknown>={})=>action(type,{...data,activity:activity.id});
  const seat=g.players.indexOf(myId),joined=seat>=0,ready=joined&&(practice||g.players.length===2),over=Boolean(g.winner||g.draw);
  const myTurn=ready&&!over&&(practice||g.players[g.turn-1]===myId),[hover,setHover]=useState<number|null>(null);
  const name=(i:number)=>practice?`${COLORS[i]}`:g.players[i-1]===myId?'You':snapshot.players.find(p=>p.id===g.players[i-1])?.name||'Waiting…';

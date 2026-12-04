@@ -3,7 +3,7 @@ import {floorStep,floorBeds,floorGroundHeight,floorCanStand,floorWalls,floorFurn
 import {SM_ROOMS} from './sm-plan.js';
 import {arrangeCommons,arrangeCommonsGames,arrangeMeeting,arrangeVeranda} from './commons-layout.js';
 import {IT_ROOMS} from './it-plan.js';
-import {SALES_ROOMS} from './sales-plan.js';
+import {SALES_ROOMS,COMMONS_SECTIONS,commonsSection} from './sales-plan.js';
 import {newElevator,type ElevatorState} from './elevator.js';
 import type {NpcState} from './npcs.js';
 import {cleanCosmetics,type Cosmetics} from './cosmetics.js';
@@ -96,16 +96,18 @@ rel('meeting-small','bin',4.9,4.4,.6,.6,.8);rel('meeting-small','planter',-4.9,4
 {const hall=-34;prop('locker','3:hallway',hall+.4,5.9,.65,5.5,{h:2.2,count:16});for(const z of [-3.65,-8.55])prop('planter','3:hallway',hall+.6,z,.8,.8,{h:1.4});for(const z of [4.65,7.35]){prop('lockerBench','3:hallway',hall+1.35,z,1,2.5,{h:.5});seat(`hall-bench-${z}`,'3:hallway',hall+1.35,z,Math.PI/2);}}
 export type Activity = {id:string;kind:'darts'|'chess'|'connect4'|'pool'|'bowling';room:string;position:Vec;board:Vec;rotation:number;name?:string};
 // Commons games, relative to each Commons room (the shared standard re-places them, keeping these ids).
-const commonsGames=(room:string,prefix:string):Activity[]=>{const r=[...ROOMS,...IT_ROOMS,...SALES_ROOMS].find(x=>x.id===room)!,at=(dx:number,dz:number)=>({x:r.x+dx,z:r.z+dz});return [
+const commonsGames=(room:string,prefix:string,offset=0):Activity[]=>{const r=[...ROOMS,...IT_ROOMS,...SALES_ROOMS].find(x=>x.id===room)!,at=(dx:number,dz:number)=>({x:r.x+offset+dx,z:r.z+dz});return [
  {id:`${prefix}pool-commons`,kind:'pool',room,position:at(0,-2.55),board:at(0,-4.6),rotation:0},
  {id:`${prefix}bowling-commons`,kind:'bowling',room,position:at(8.8,6.5),board:at(10.9,2.5),rotation:0},
  {id:`${prefix}darts-commons`,kind:'darts',room,position:at(11.9,-6),board:at(14.75,-6),rotation:Math.PI/2},
  {id:`${prefix}chess-commons`,kind:'chess',room,position:at(-9.3,4.5),board:at(-8,4.5),rotation:0},
  {id:`${prefix}connect4-commons`,kind:'connect4',room,position:at(-2.4,4.3),board:at(-2.4,3),rotation:0}];};
-export const ACTIVITIES:Activity[]=[...commonsGames('lounge',''),...commonsGames('it-common','it-'),...commonsGames('sales-common','sales-')];
+// The Chatting & Sales Commons has three sections, each with the full set (ids sales-a-…, sales-b-…, sales-c-…).
+export const ACTIVITIES:Activity[]=[...commonsGames('lounge',''),...commonsGames('it-common','it-'),...COMMONS_SECTIONS.flatMap(s=>commonsGames('sales-common',`sales-${s.id}-`,s.dx))];
 // Both Commons use the IT arrangement: Connect Four beside chess and two playable pool tables in the middle
 // (floor 3's is applied after the shared standard below, which would otherwise reset it).
-arrangeCommonsGames(IT_ROOMS.find(r=>r.id==='it-common')!,ACTIVITIES,'it-');arrangeCommonsGames(SALES_ROOMS.find(r=>r.id==='sales-common')!,ACTIVITIES,'sales-');
+arrangeCommonsGames(IT_ROOMS.find(r=>r.id==='it-common')!,ACTIVITIES,'it-');
+for(const [i,s] of COMMONS_SECTIONS.entries()){arrangeCommonsGames(commonsSection(s),ACTIVITIES,`sales-${s.id}-`);const side=['West','Centre','East'][i];for(const a of ACTIVITIES)if(a.kind==='pool'&&a.id.startsWith(`sales-${s.id}-`))a.name=`${side} room · ${a.name?.toLowerCase()}`;}
 export const POOL_TABLE={w:4,d:2.15};
 /**
  * How far a player is from an activity, for the reach checks (3 m to see the prompt, 3.1 m to act, 4.2 m before you leave).
@@ -151,9 +153,14 @@ export function dropDisc(g:Game,p:string,col:number){if(!Number.isInteger(col)||
  g.draw=!g.winner&&g.board.every(Boolean);if(!g.winner&&!g.draw)g.turn=3-g.turn;return true;}
 export type DartsGame={players:string[];scores:number[];turn:number;darts:number;start:number;winner:string|null;throws:{x:number;y:number;score:number}[]};
 export type ChessGame={players:string[];fen:string;turn:'w'|'b';lastMove:string;history:string[];result:string;winner:string|null};
-export type ActivityGames={connect4:Game;darts:Record<string,DartsGame>;chess:ChessGame;pool:Record<string,PoolGame>;bowling:BowlingGame};
+/** Game state per board, table or lane, keyed by activity id (a floor can have several of each game). */
+export type ActivityGames={connect4:Record<string,Game>;darts:Record<string,DartsGame>;chess:Record<string,ChessGame>;pool:Record<string,PoolGame>;bowling:Record<string,BowlingGame>};
 export const newDarts=():DartsGame=>({players:[],scores:[301,301],turn:0,darts:0,start:301,winner:null,throws:[]});
 export const newChess=():ChessGame=>({players:[],fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',turn:'w',lastMove:'',history:[],result:'',winner:null});
-export const newGames=():ActivityGames=>({connect4:newGame(),darts:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='darts').map(a=>[a.id,newDarts()])),chess:newChess(),pool:Object.fromEntries(ACTIVITIES.filter(a=>a.kind==='pool').map(a=>[a.id,newPool()])),bowling:newBowling()});
+/** The floor an activity is on, from its room id (kept here so world.ts needs nothing from building.ts at load time). */
+const activityFloor=(a:Activity)=>a.room.startsWith('it-')?'1':a.room.startsWith('sales-')?'4':'3';
+/** Fresh boards for every game on one floor (or on every floor when none is given). */
+export const newGames=(floor?:string):ActivityGames=>{const of=<T,>(kind:Activity['kind'],make:()=>T)=>Object.fromEntries(ACTIVITIES.filter(a=>a.kind===kind&&(!floor||activityFloor(a)===floor)).map(a=>[a.id,make()]));
+ return {connect4:of('connect4',()=>newGame()),darts:of('darts',newDarts),chess:of('chess',newChess),pool:of('pool',()=>newPool()),bowling:of('bowling',newBowling)};};
 export type Snapshot={elevator:ElevatorState;npcs:NpcState[];inventory:string;roomSettings:RoomSettingsMap;protocol:number;players:Player[];locks:Locks;doors:Doors;games:ActivityGames;links:WorkLink[]};
 export const emptySnapshot=():Snapshot=>({elevator:newElevator(),npcs:[],inventory:'',roomSettings:{},protocol:PROTOCOL_VERSION,players:[],locks:newLocks(),doors:newDoors(),games:newGames(),links:[]});

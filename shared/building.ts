@@ -1,4 +1,4 @@
-import {applyDepartmentDefaults} from './department-interiors.js';
+import {applyDepartmentDefaults,auditoriumSpec,auditoriumHeight,type AuditoriumSpec} from './department-interiors.js';
 import {LOBBY_LAYOUT,LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
 export {LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
 import {ROOMS,FURNITURE,SEATS,inside,entrance,type OfficeRoom,type Furniture,type Seat,type Rect,type Vec,type Player,type Doors,type Bed,doorRect,BEDS,SPEED,SPRINT_SPEED} from './world.js';
@@ -150,7 +150,8 @@ export const floorBeds=(f:FloorId):Bed[]=>f==='1'?IT_BEDS:f==='3'?BEDS:f==='2'?H
 /** Each floor's auditorium: stage and stepped seating heights, relative to wherever the room sits on the plan. */
 const AUDITORIUM:Partial<Record<FloorId,string>>={'1':'it-auditorium','2':'hr-auditorium','3':'meeting','4':'sales-auditorium'};
 export const floorAuditorium=(floor:FloorId)=>floorRooms(floor).find(r=>r.id===AUDITORIUM[floor]);
-export function floorGroundHeight(p:Vec,floor:FloorId){const r=floorAuditorium(floor);if(!r)return 0;if(inside(p,{x:r.x,z:r.z-5.4,w:12,d:1.4}))return .25;if(!inside(p,{x:r.x,z:r.z+1.2,w:18,d:10})||p.z<r.z-3.7)return 0;if(Math.abs(p.x-r.x)<1)return Math.max(0,Math.min(1,(p.z-(r.z-2.8))/7.2));return Math.max(0,Math.min(4,Math.floor((p.z-(r.z-3.7))/1.8)))*.25;}
+const specCache=new Map<string,AuditoriumSpec>();
+export function floorGroundHeight(p:Vec,floor:FloorId){const r=floorAuditorium(floor);if(!r||!inside(p,r))return 0;let spec=specCache.get(r.id);if(!spec)specCache.set(r.id,spec=auditoriumSpec(r));return auditoriumHeight(spec,p.x-r.x,p.z-r.z);}
 
 type Interval=[number,number];
 const cut=(parts:Interval[],s:number,e:number):Interval[]=>parts.flatMap(([a,b]):Interval[]=>e<=a||s>=b?[[a,b]]:[...(s>a?[[a,s] as Interval]:[]),...(e<b?[[e,b] as Interval]:[])]);

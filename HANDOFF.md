@@ -428,3 +428,13 @@ Branch `sales-floor-2026-12-04` (from the released `main`), pushed for backup; n
 - QA: five rows of 10 + 10 back to back (100), four monitors per desk; bulletin left, whiteboard right, cabinet and plant front-right, as on the SM QA room.
 - Performance: open-plan desks and their chairs are drawn as instances of one merged template each (about 3 ms per frame for the whole floor); collision checks use a 4 m grid index (`solidGrid` in `shared/building.ts`), which also makes the fitment flood fills fast.
 - Validation: 164 tests (new `tests/sales-fitment.test.ts`), typecheck and build pass.
+
+### Review round 1 (same branch, still protocol 12)
+
+- Floor redrawn at the new sizes (one 4 m corridor, x -26 to 155). North: Commons (96 x 18, three 30 m sections, each the IT arrangement), 3 m walkway, Production Floor (68 x 54), Small Meeting Room (12 seats). South: Locker Room (behind the lift hall, as long as QA), QA (29 x 28), Department Manager (unchanged), Pantry (26 x 25, 5x), Sleeping Quarters (31 x 34, 100 beds), Auditorium (52 x 27, 350 seats), Veranda (34 x 26, 24 tables) in the south-east corner.
+- Production: rows run away from the entrances (north-south), 26 rows of 10 + 10 (520) in two bands with a 3 m cross aisle and a 4 m aisle along the entrance wall. Team lead at the far end of each row: bar-height desk joined to the row, in the cubicle colours, bar stool (seat y 0.32) facing down the row. Monitors are the SM editors' size (0.85 m).
+- QA: five rows of 10 + 10 running away from the door, 2 x 2 editor-size monitors on a pole, 5 m clear inside the door, bookshelves, filing cabinets and plants added.
+- Commons: 6 pool tables, 3 bowling lanes, 3 darts, 3 chess, 3 Connect Four, 3 TV lounges; the bookshelf sits on the back wall near the dart board. Game state is now keyed by activity id for every game (`games.chess[id]`, `games.connect4[id]`, `games.bowling[id]`), each bowling lane has its own physics, and `newGames(floor)` holds only that floor's boards.
+- Auditoriums on every floor use `auditoriumSpec`/`auditoriumHeight` (`shared/department-interiors.ts`): tiers run wall to wall and the last one to the back wall, so there is no side walkway or drop behind the seats. Standard rooms keep their seats; large rooms get three blocks, two ramps and 0.15 m steps.
+- Floor 4 room walls copy the IT offices (solid lower 60 %, glass band above); the locker room's walls stay solid. Pantry counters and fridges can be turned to face the room.
+- Validation: 167 tests, typecheck pass.
