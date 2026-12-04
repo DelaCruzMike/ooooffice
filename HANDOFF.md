@@ -360,3 +360,13 @@ Same branch `it-floor-fitment-2026-12-03`, pushed; not merged or deployed. Proto
 - The local preview still lets one person play every seat/side for testing.
 - Validation: 143 tests, typecheck, `/ooooffice/` build, and the 50-client load test (90 s: 25 pool shots, 8 bowling rolls, all clients converged) pass.
 - Not possible to check here: the darts reference page (GameSnacks `7btnrtrkuv1`) and the Poki/8ballpool pages did not load from this machine, so controls follow the published descriptions of those games.
+
+## Released — December 4, 2026, 10:02 Manila (IT floor fitment + games, protocol 9)
+
+Released on the user's approval after their local review ("All good").
+
+- `main` fast-forwarded to `7fd9099` (branch `it-floor-fitment-2026-12-03`, 16 commits: IT floor fitment revisions 1–8 and the games rework).
+- Render: auto-deploy did not fire again. Deploy `dep-dc91tc68bjmc73fkjqp0` for `7fd9099` triggered through the Render connector; live at 02:01:29 UTC. Health: `ok=true, protocol=9, accounts=true, voiceReady=true`.
+- GitHub Pages: run `47248147626` waited for protocol 9, then built and published (02:02:16 UTC). The live bundle serves the new Pool, Bowling, Darts, Chess and Connect Four panels; the page loads with no console errors.
+- Validation before release: 143 tests, typecheck, `/ooooffice/` build, 50-client load tests (building and games) passed. No database migration.
+- Rollback: frontend and backend together to `8b80927` (code `339d62b`) / protocol 8, with the Pages check set back to 8.
