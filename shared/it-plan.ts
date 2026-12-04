@@ -36,5 +36,6 @@ export const IT_WALKWAYS:Rect[]=[{x:-13.5,z:0,w:3,d:18},{x:19.5,z:0,w:3,d:18}];
 /** IT Commons pieces placed differently from the shared Commons standard (relative to the room centre). */
 // Pool tables stand parallel like a pool hall: long sides facing, a 1.85 m walkway between.
 // Connect Four sits in the chess table's row, turned the same way (players east and west), right beside it.
-// Pool tables sit in the middle of the Commons: table 1 mid-west, table 2 (playable) mid-east.
-export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-8,z:7.2},poolTable:{x:3,z:0},secondPoolTable:{x:-1.5,z:0}};
+// Pool tables sit in the middle of the Commons, laid out like the chess and Connect Four pair: each runs
+// east-west and the two face each other across a walkway (table 1 north, playable table 2 south).
+export const IT_COMMONS={backSofa:{x:-10,z:1.4},connect4:{x:-8,z:7.2},poolTable:{x:.75,z:2.2},secondPoolTable:{x:.75,z:-2.2}};

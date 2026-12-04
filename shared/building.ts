@@ -131,8 +131,8 @@ applyDepartmentDefaults({common:itRoom('it-common'),pantry:itRoom('it-pantry'),s
  const back=mine.find(f=>f.kind==='sofa'&&f.w>f.d)!,dz=r.z+IT_COMMONS.backSofa.z-back.z;back.z+=dz;back.w=6;for(const s of seats.filter(s=>s.id.includes('-sofa-0-')))s.z+=dz;
  // Two pool tables side by side with room for cues between; the second is added after the shared standard,
  // which keeps only its own single table.
- Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z,w:2.15,d:4});
- rel('it-common','billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,2.15,4,.95);
+ Object.assign(mine.find(f=>f.kind==='billiards')!,{x:r.x+IT_COMMONS.poolTable.x,z:r.z+IT_COMMONS.poolTable.z,w:4,d:2.15});
+ rel('it-common','billiards',IT_COMMONS.secondPoolTable.x,IT_COMMONS.secondPoolTable.z,4,2.15,.95);
  const c4=mine.find(f=>f.kind==='connect4')!,cx=r.x+IT_COMMONS.connect4.x,cz=r.z+IT_COMMONS.connect4.z;Object.assign(c4,{x:cx,z:cz,w:1.2,d:1.9});
  seats.filter(s=>s.id.includes('connect4')).forEach((s,i)=>Object.assign(s,{x:cx+(i?1.3:-1.3),z:cz,rotation:i?-Math.PI/2:Math.PI/2}));}
 // IT meeting room: a wide projection screen instead of the printed panel, and the cabinet tucked into the

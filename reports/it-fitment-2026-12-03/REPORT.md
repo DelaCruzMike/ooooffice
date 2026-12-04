@@ -113,3 +113,9 @@ Validation: 128/128 tests, typecheck, `/ooooffice/` build and the 50-client load
 - [x] **Pool tables only**: moved to the middle of the Commons, parallel and side by side (long sides facing, 2.35 m walkway): table 1 mid-west, table 2 (the playable one) mid-east. Nothing else moved. (`rev7-pool-tables-middle.jpg`)
 
 Validation: 128/128 tests (pool-table check now requires one table each side of the Commons' centre line, in the middle band), typecheck and `/ooooffice/` build pass.
+
+## Revision 8 — pool tables turned 90° (December 4, local, not deployed)
+
+- [x] The pool-table pair is turned to match the chess and Connect Four pair: each table runs east-west, one north of the other, long sides facing across a 2.25 m walkway, still in the middle of the Commons (not behind the chess table). The playable table is the south one; "Play eight-ball" is at its east end. Nothing else moved. (`rev8-pool-tables-turned.jpg`)
+
+Validation: 128/128 tests, typecheck and `/ooooffice/` build pass.
