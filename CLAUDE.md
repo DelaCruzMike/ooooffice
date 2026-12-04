@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (121 tests on 2026-12-03)
+    npm test                      # node:test suite (143 tests on 2026-12-04)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview
@@ -41,6 +41,10 @@ Key places: `shared/world.ts` (geometry, `PROTOCOL_VERSION`), `shared/building.t
 - Never set `NODE_ENV=test`, `ENABLE_LOAD_TEST` or `LOAD_TEST_KEY` on Render.
 - Supabase changes go through migrations in `supabase/`; row-level security stays on and the browser never touches tables directly.
 - Keep the microphone fix: prepare tracks and audio context before attaching gain/gate processors.
+
+## Games
+
+Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`BowlingLane`, `DartsPanel`, `ChessPanel`, `Connect4Panel`); `GamePanel` only routes. Rules live in `shared/sports.ts` (pool, bowling) and `shared/engine.ts`; physics in `shared/sports-physics.ts` (one pool simulation per table). Pool state is keyed by activity id, so every table is independent. In the local preview one person plays every seat (pool placeholders are `guest-N`). Tests: `tests/pool.test.ts`, `tests/board-games.test.ts`, `tests/darts.test.ts`.
 
 ## Floor plans
 

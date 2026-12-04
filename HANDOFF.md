@@ -347,3 +347,16 @@ Branch `it-floor-fitment-2026-12-03`, pushed for backup; not merged or deployed.
 ### 2026-12-03 — Revision 2 on the same branch (local review)
 
 Elevator surround now solid for players and NPCs on G/1/2/4; redesigned IT feature sign; workroom TVs replaced by big bulletin boards; cabinets and printers corner-flush facing the room; Commons behind glass with 3 m walkways to the offices; veranda moved to the east end as an open pass-through between corridors; floating Commons title, storage label and EA name boards removed; meeting room projection screen and rounded table. Checklist in `reports/it-fitment-2026-12-03/REPORT.md`. 126 tests, build and 50-client load test pass. Still not deployed (protocol 9 locally).
+
+## 2026-12-04 — Games rework (local review)
+
+Same branch `it-floor-fitment-2026-12-03`, pushed; not merged or deployed. Protocol stays 9 locally (snapshot shape changed: `games.pool` is now keyed by activity id; Connect Four state gained `first`, `last`, `line`).
+
+- **Eight-ball** on both IT tables (new activity `it-pool-commons-2`, the north table), and the Social Media table: solo, 1v1 and 2v2 (A1, B1, A2, B2). Online eight-ball rules: open table after the break, first legal pot claims the group, ball in hand anywhere after a foul, only the 8 is called (tap a pocket), 45 s shot clock in 1v1/2v2, rematch alternates the break. Controls modelled on online 8-ball: drag to aim with guideline and ghost ball, fine-aim wheel, pull-down power bar, spin pad, drag the cue ball for ball in hand. Tables can be played from any side (within ~1.6 m of the rail). Cloth rolling resistance makes balls settle in a few seconds.
+- **Bowling**: classic bowling-game controls (drag position, then tap to lock a swinging direction arrow, power meter, spin meter) and a behind-the-bowler lane camera that follows the ball.
+- **Darts** (301): press and hold on the board to aim, drag to adjust, let go to throw; the aim drifts, settles after about a second, then tires. Each hit is named (T20, D16, Bull).
+- **Connect Four**: hover preview, falling discs, winning line highlighted, first move alternates on rematch.
+- **Chess**: 1 v 1 only (White joins first, colours swap on rematch, board flips for Black), last move/check/captures highlighted, promotion picker, move list, resign, named draws.
+- The local preview still lets one person play every seat/side for testing.
+- Validation: 143 tests, typecheck, `/ooooffice/` build, and the 50-client load test (90 s: 25 pool shots, 8 bowling rolls, all clients converged) pass.
+- Not possible to check here: the darts reference page (GameSnacks `7btnrtrkuv1`) and the Poki/8ballpool pages did not load from this machine, so controls follow the published descriptions of those games.
