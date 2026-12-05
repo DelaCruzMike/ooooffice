@@ -130,3 +130,14 @@ test('the auditorium has a door at each end of its front wall; both open and clo
  for(const d of rects){const p={...DEFAULT_PLAYER(),floor:'4' as const,x:d.x,z:d.z-.8,room:'4:hallway'};floorStep(p,{x:0,z:1},.1,{[r.id]:{closed:true,until:0}});for(let i=0;i<10;i++)floorStep(p,{x:0,z:1},.1,{[r.id]:{closed:true,until:0}});assert.equal(p.room,'4:hallway',`blocked at ${d.x}`);
   const q={...DEFAULT_PLAYER(),floor:'4' as const,x:d.x,z:d.z-.8,room:'4:hallway'};for(let i=0;i<10;i++)floorStep(q,{x:0,z:1},.1,{});assert.equal(q.room,r.id,`open at ${d.x}`);}
 });
+
+test('floor 4 has its own security guard, custodian and musician, who roam the floor and stay on it',()=>{
+ const e=new OfficeEngine(),p=e.add('v','v','V',DEFAULT_AVATAR,'owner','Sales');Object.assign(p,{floor:'4',floors:['4'],...floorConfig('4').spawn,room:'4:hallway'});
+ const staff=e.npcs.states.filter(n=>n.floor==='4');assert.deepEqual(staff.map(n=>n.profile).sort(),['custodian','guard','musician']);
+ assert.equal(new Set(e.npcs.states.map(n=>n.name)).size,e.npcs.states.length,'nobody appears twice in the building');
+ const start=staff.map(n=>({x:n.x,z:n.z})),began=performance.now();for(let i=0;i<2400;i++)e.npcs.tick(.25,e.doors,[...e.players.values()]);
+ assert.ok(performance.now()-began<8000,'roaming stays cheap on the big floor');
+ for(const [i,n] of staff.entries()){assert.equal(n.floor,'4',`${n.name} stays on floor 4`);assert.ok(floorCanStand(n,'4',.2),`${n.name} is somewhere standable`);
+  assert.ok(!['sales-veranda','sales-manager'].includes(floorRooms('4').find(r=>Math.abs(n.x-r.x)<r.w/2&&Math.abs(n.z-r.z)<r.d/2)?.id??''),`${n.name} keeps out of restricted rooms`);
+  assert.ok(Math.hypot(n.x-start[i].x,n.z-start[i].z)>3,`${n.name} has wandered off`);}
+});

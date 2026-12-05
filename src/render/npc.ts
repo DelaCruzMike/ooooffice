@@ -43,6 +43,10 @@ export class NpcRig {
    17:{style:'crop',skin:'#b17c58',shirt:'#e8ece5',trousers:'#293a4b'},
    18:{style:'bob',skin:'#c99576',hair:'#292524',shirt:'#987f92',trousers:'#3d4148'},
    19:{style:'ponytail',skin:'#ae7756',hair:'#46332c',shirt:'#b6a173',trousers:'#394d48'},
+   // Chatting & Sales staff: Ronnie (security), Ate Lorna (custodian), Paolo (music).
+   20:{style:'crop',skin:'#b98260',hair:'#22201d'},
+   21:{style:'bun',skin:'#c08a68',hair:'#3a2f2a'},
+   22:{style:'curls',skin:'#b67c5a',hair:'#2b2622',shirt:'#5f7a8a',trousers:'#3a3f47'},
   };
   const avatar:Avatar={...DEFAULT_AVATAR,shirt:n.profile==='guard'?'#ebede5':'#7899a2',trousers:'#283449',accessory:'none',top:'buttondown',shoes:'office',...looks[n.variant]};
   return {...makePlayer(n.id,n.name,avatar),floor:n.floor,x:n.x,z:n.z,y:n.y,rotation:n.rotation,moving:n.animation==='walk',seat:n.seat??null,department:npcDepartment(n)};

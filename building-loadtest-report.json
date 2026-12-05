@@ -8,20 +8,20 @@
     "All 50 clients retained floor/cabin scoped snapshots with NPCs active."
   ],
   "metrics": {
-    "ticks": 1202,
-    "totalMs": 3515.1374679999926,
-    "maxMs": 58.7766249999986,
-    "patchBytes": 39756660,
+    "ticks": 1200,
+    "totalMs": 1157.676852000006,
+    "maxMs": 26.678915999997116,
+    "patchBytes": 43305660,
     "memory": {
-      "rss": 210927616,
-      "heapTotal": 171016192,
-      "heapUsed": 53884920,
-      "external": 8512101,
-      "arrayBuffers": 4445419
+      "rss": 202440704,
+      "heapTotal": 173899776,
+      "heapUsed": 47043472,
+      "external": 8463694,
+      "arrayBuffers": 4397012
     },
     "players": 50,
-    "meanTickMs": 2.92440721131447,
-    "bytesPerClientSecond": 13252.22
+    "meanTickMs": 0.964730710000005,
+    "bytesPerClientSecond": 14435.22
   },
   "doorCycles": 5,
   "arrivedTogether": true,
