@@ -9,7 +9,7 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import '@babylonjs/core/Materials/multiMaterial';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {FLOORS,floorConfig,floorRooms,floorWalls,floorFurniture,floorSeats,floorAreas,floorAuditorium,isExteriorWall,liftFacing,IT_GLASS_OFFICES,type FloorId} from '../../shared/building';
-import {entrance,type Furniture,type Seat,type Snapshot} from '../../shared/world';
+import {entrance,doorPositions,type Furniture,type Seat,type Snapshot} from '../../shared/world';
 import {auditoriumSpec} from '../../shared/department-interiors';
 import {DOOR_MS} from '../../shared/elevator';
 import type {OfficeArt} from './art';
@@ -110,7 +110,7 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
  for(const r of areas.filter(r=>!outdoor(r))){const nx=Math.max(1,Math.round(r.w/8)),nz=Math.max(1,Math.round(r.d/8));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)a.box('ceiling light',r.x-r.w/2+(i+.5)*r.w/nx,height-.25,r.z-r.d/2+(j+.5)*r.d/nz,2.3,.06,.4,'#f8f2d8');}
  // An unfinished floor says so on the far wall of its lift hall, facing the lift.
  if(!f.prepared)a.text(`${f.name}\nFloor under preparation`,b.x+b.w/2-.15,1.8,b.z,8,1.1,'#405950','',Math.PI/2);
- a.batch();for(const r of floorRooms(floor).filter(r=>r.enclosed)){const e=entrance(r),door=new TransformNode(`door-${r.id}`,a.scene);door.position.set(e.x,0,e.z);if(r.side==='east'||r.side==='west')door.rotation.y=Math.PI/2;door.metadata={closedRotation:door.rotation.y};a.box('door panel',0,1.35,0,2,2.7,.12,'#7a8e8b',door);a.box('glass inset',0,1.68,.07,1.6,1.5,.025,'#bfd5cf',door,.55);a.doors.set(r.id,door);}
+ a.batch();for(const r of floorRooms(floor).filter(r=>r.enclosed))for(const [i,e] of doorPositions(r).entries()){const door=new TransformNode(`door-${r.id}${i?`-${i+1}`:''}`,a.scene);door.position.set(e.x,0,e.z);if(r.side==='east'||r.side==='west')door.rotation.y=Math.PI/2;door.metadata={closedRotation:door.rotation.y};a.box('door panel',0,1.35,0,2,2.7,.12,'#7a8e8b',door);a.box('glass inset',0,1.68,.07,1.6,1.5,.025,'#bfd5cf',door,.55);a.doors.set(i?`${r.id}#${i+1}`:r.id,door);}
  elevatorLanding(a,floor);
 }
 function special(a:OfficeArt,f:Furniture){if(lobbyFurniture(a,f))return;const{x,z}=f;

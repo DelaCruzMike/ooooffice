@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {floorAreas,floorCanStand,floorConfig,floorFurniture,floorGroundHeight,floorSeats,floorBeds,floorRooms,floorAuditorium,roomFloor,type FloorId} from '../shared/building';
+import {floorStep,floorAreas,floorCanStand,floorConfig,floorFurniture,floorGroundHeight,floorSeats,floorBeds,floorRooms,floorAuditorium,roomFloor,type FloorId} from '../shared/building';
 import {SALES_ROOMS,SALES_HALL,SALES_STREETS} from '../shared/sales-plan';
 import {PRODUCTION,QA_LAYOUT} from '../shared/sales-floor';
 import {auditoriumSpec} from '../shared/department-interiors';
-import {ACTIVITIES,DEFAULT_AVATAR,type Rect} from '../shared/world';
+import {ACTIVITIES,DEFAULT_AVATAR,doorRects,makePlayer,type Rect} from '../shared/world';
+const DEFAULT_PLAYER=()=>makePlayer('t','T',DEFAULT_AVATAR);
 import {OfficeEngine} from '../shared/engine';
 
 const room=(id:string)=>SALES_ROOMS.find(r=>r.id===id)!;
@@ -20,7 +21,7 @@ function walk(){const start=floorConfig('4').spawn,step=.5,key=(x:number,z:numbe
  return (x:number,z:number)=>{let best=Infinity;for(let dx=-1;dx<=1;dx+=.5)for(let dz=-1;dz<=1;dz+=.5)best=Math.min(best,dist.get(key(Math.round((x+dx)*2)/2,Math.round((z+dz)*2)/2))??Infinity);return best;};}
 /** Where you step into a room: its door, or the middle of each opening. */
 function entrances(r:(typeof SALES_ROOMS)[number]){const out:{x:number;z:number}[]=[],e=edges(r);
- if(r.enclosed)out.push(r.side==='north'?{x:r.x+(r.doorOffset??0),z:e.z0}:{x:r.x+(r.doorOffset??0),z:e.z1});
+ if(r.enclosed)for(const offset of [r.doorOffset??0,...(r.extraDoors??[])])out.push(r.side==='north'?{x:r.x+offset,z:e.z0}:{x:r.x+offset,z:e.z1});
  for(const o of r.openings??[])out.push(o.side==='north'?{x:r.x+o.offset,z:e.z0}:o.side==='south'?{x:r.x+o.offset,z:e.z1}:o.side==='west'?{x:e.x0,z:r.z+o.offset}:{x:e.x1,z:r.z+o.offset});
  return out;}
 
@@ -98,7 +99,7 @@ test('pantry, sleeping quarters and auditorium are five times the standard, the 
  assert.equal(floorBeds('4').length,100);assert.ok(seats('sales-auditorium').length>=250);
  assert.equal(seats('sales-meeting-small').length,12,'the meeting room seats twelve');
  const m=room('sales-manager');assert.deepEqual([m.w,m.d],[9,10]);const desk=seats('sales-manager').find(s=>s.kind==='desk')!;assert.ok(Math.abs(Math.cos(desk.rotation)+1)<1e-9,'manager faces the door (north)');
- for(const r of floorRooms('4').filter(r=>r.enclosed)){const door=r.side==='north'?r.z-r.d/2-.6:r.z+r.d/2+.6;assert.ok(floorCanStand({x:r.x+(r.doorOffset??0),z:door},'4'),`${r.id} door reachable`);}
+ for(const r of floorRooms('4').filter(r=>r.enclosed))for(const offset of [r.doorOffset??0,...(r.extraDoors??[])]){const door=r.side==='north'?r.z-r.d/2-.6:r.z+r.d/2+.6;assert.ok(floorCanStand({x:r.x+offset,z:door},'4'),`${r.id} door at ${offset} reachable`);}
 });
 
 test('the Commons has three of everything, the bookshelf on the back wall, and every board plays on its own',()=>{
@@ -121,4 +122,11 @@ test('auditorium seating on every floor runs wall to wall and to the back wall: 
  for(const floor of ['1','2','3','4'] as FloorId[]){const r=floorAuditorium(floor)!,spec=auditoriumSpec(r),top=(spec.rows-1)*spec.rise,h=(dx:number,dz:number)=>floorGroundHeight({x:r.x+dx,z:r.z+dz},floor);
   for(const dx of [-r.w/2+.3,r.w/2-.3,0])assert.equal(h(dx,r.d/2-.3),top,`${r.id}: no drop at the back (${dx})`);
   for(const sx of [-1,1])for(let row=1;row<spec.rows;row++)assert.equal(h(sx*(r.w/2-.3),spec.firstRow+row*spec.pitch),row*spec.rise,`${r.id}: no walkway beside row ${row}`);}
+});
+
+test('the auditorium has a door at each end of its front wall; both open and close together',()=>{
+ const r=room('sales-auditorium'),rects=doorRects(r.id);assert.equal(rects.length,2);assert.ok(rects.every(d=>Math.abs(d.z-(r.z-r.d/2))<.01),'both on the front wall');assert.ok(rects[0].x<r.x&&rects[1].x>r.x,'one either side of the stage');
+ // With the doors closed, someone outside cannot walk in through either one.
+ for(const d of rects){const p={...DEFAULT_PLAYER(),floor:'4' as const,x:d.x,z:d.z-.8,room:'4:hallway'};floorStep(p,{x:0,z:1},.1,{[r.id]:{closed:true,until:0}});for(let i=0;i<10;i++)floorStep(p,{x:0,z:1},.1,{[r.id]:{closed:true,until:0}});assert.equal(p.room,'4:hallway',`blocked at ${d.x}`);
+  const q={...DEFAULT_PLAYER(),floor:'4' as const,x:d.x,z:d.z-.8,room:'4:hallway'};for(let i=0;i<10;i++)floorStep(q,{x:0,z:1},.1,{});assert.equal(q.room,r.id,`open at ${d.x}`);}
 });

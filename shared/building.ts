@@ -1,7 +1,7 @@
 import {applyDepartmentDefaults,auditoriumSpec,auditoriumHeight,type AuditoriumSpec} from './department-interiors.js';
 import {LOBBY_LAYOUT,LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
 export {LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
-import {ROOMS,FURNITURE,SEATS,inside,entrance,type OfficeRoom,type Furniture,type Seat,type Rect,type Vec,type Player,type Doors,type Bed,doorRect,BEDS,SPEED,SPRINT_SPEED} from './world.js';
+import {ROOMS,FURNITURE,SEATS,inside,entrance,doorPositions,doorRects,type OfficeRoom,type Furniture,type Seat,type Rect,type Vec,type Player,type Doors,type Bed,doorRect,BEDS,SPEED,SPRINT_SPEED} from './world.js';
 export type FloorId='G'|'1'|'2'|'3'|'4';
 export const FLOOR_IDS:FloorId[]=['G','1','2','3','4'];
 /** areas: walkable floor rectangles when the outline is not a single rectangle. liftWall: solid core behind the elevator. */
@@ -176,7 +176,7 @@ export function floorWalls(floor:FloorId):Rect[]{if(wallCache.has(floor))return 
  for(const r of floorRooms(floor).filter(r=>r.enclosed||r.walled)){const e=entrance(r);
   for(const side of ['north','south','west','east'] as const){const horizontal=side==='north'||side==='south',line=horizontal?(side==='north'?r.z-r.d/2:r.z+r.d/2):(side==='west'?r.x-r.w/2:r.x+r.w/2),center=horizontal?r.x:r.z;
    let parts:Interval[]=horizontal?[[r.x-r.w/2,r.x+r.w/2]]:[[r.z-r.d/2,r.z+r.d/2]];
-   if(r.enclosed&&side===r.side){const door=horizontal?e.x:e.z;parts=cut(parts,door-1.05,door+1.05);}
+   if(r.enclosed&&side===r.side)for(const d of doorPositions(r)){const door=horizontal?d.x:d.z;parts=cut(parts,door-1.05,door+1.05);}
    for(const o of r.openings??[])if(o.side===side)parts=cut(parts,center+o.offset-o.width/2,center+o.offset+o.width/2);
    for(const [a,b] of parts)if(b-a>.05)addWall(walls,horizontal?{x:(a+b)/2,z:line,w:b-a,d:.18}:{x:line,z:(a+b)/2,w:.18,d:b-a});}}
  for(const w of floorOutline(floor))addWall(walls,w);wallCache.set(floor,walls);return walls;}
@@ -193,7 +193,7 @@ function solidGrid(floor:FloorId){let grid=solidCache.get(floor);if(grid)return 
 export function floorCanStand(p:Vec,floor:FloorId,radius=.28){const areas=floorConfig(floor).areas;if(!(areas?areas.some(a=>inside(p,a,.001)):inside(p,floorConfig(floor).bounds,-radius)))return false;
  const near=radius<=SOLID_REACH?solidGrid(floor).get(`${Math.floor(p.x/SOLID_CELL)},${Math.floor(p.z/SOLID_CELL)}`)??[]:[...floorWalls(floor),...floorFurniture(floor).filter(f=>f.solid!==false&&!NON_BLOCKING.includes(f.kind))];
  return !near.some(r=>inside(p,r,radius));}
-export function floorStep(p:Player,input:Vec,dt:number,doors:Doors,sprint=false,locks:Record<string,{locked:boolean}>={}){const len=Math.max(1,Math.hypot(input.x,input.z)),dist=Math.min(.1,Math.max(0,dt))*(sprint?SPRINT_SPEED:SPEED),steps=Math.max(1,Math.ceil(dist/.12)),start={x:p.x,z:p.z};for(let n=0;n<steps;n++)for(const axis of ['x','z'] as const){const q={x:p.x,z:p.z};q[axis]+=input[axis]/len*dist/steps;if(floorCanStand(q,p.floor)&&floorGroundHeight(q,p.floor)-floorGroundHeight(p,p.floor)<=.301&&!(floorRoomAt(q,p.floor)!==p.room&&locks[floorRoomAt(q,p.floor)]?.locked)&&!floorRooms(p.floor).some(r=>p.room!==r.id&&doors[r.id]?.closed&&inside(q,doorRect(r.id),.28)))Object.assign(p,q);}p.moving=Math.hypot(start.x-p.x,start.z-p.z)>.001;if(p.moving)p.rotation=Math.atan2(input.x,input.z);p.room=floorRoomAt(p,p.floor);}
+export function floorStep(p:Player,input:Vec,dt:number,doors:Doors,sprint=false,locks:Record<string,{locked:boolean}>={}){const len=Math.max(1,Math.hypot(input.x,input.z)),dist=Math.min(.1,Math.max(0,dt))*(sprint?SPRINT_SPEED:SPEED),steps=Math.max(1,Math.ceil(dist/.12)),start={x:p.x,z:p.z};for(let n=0;n<steps;n++)for(const axis of ['x','z'] as const){const q={x:p.x,z:p.z};q[axis]+=input[axis]/len*dist/steps;if(floorCanStand(q,p.floor)&&floorGroundHeight(q,p.floor)-floorGroundHeight(p,p.floor)<=.301&&!(floorRoomAt(q,p.floor)!==p.room&&locks[floorRoomAt(q,p.floor)]?.locked)&&!floorRooms(p.floor).some(r=>p.room!==r.id&&doors[r.id]?.closed&&doorRects(r.id).some(d=>inside(q,d,.28))))Object.assign(p,q);}p.moving=Math.hypot(start.x-p.x,start.z-p.z)>.001;if(p.moving)p.rotation=Math.atan2(input.x,input.z);p.room=floorRoomAt(p,p.floor);}
 export const ROOM_ENTRANCES:Record<string,string[]>={};
 export const roomEntrances=(id:string)=>ROOM_ENTRANCES[id]||[id];
 export function resolveVoice(p:Pick<Player,'floor'|'room'|'inElevator'>,doors:Doors,settings:Record<string,{voice:string}>={}){if(p.inElevator)return 'elevator';if(settings[p.room]?.voice==='muted')return 'muted';const r=allRooms().find(r=>r.id===p.room);return r?.enclosed&&roomEntrances(r.id).every(id=>doors[id]?.closed)?`${p.floor}:private:${r.id}:v${roomEntrances(r.id).reduce((n,id)=>n+(doors[id]?.version||0),0)}`:`${p.floor}:proximity:v${Object.entries(doors).filter(([id])=>roomFloor(id)===p.floor).reduce((n,[,d])=>n+(d.version||0),0)}`;}

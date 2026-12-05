@@ -11,7 +11,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { OfficeArt } from './render/art';
 import { AvatarRig } from './render/avatar';
-import { relativeInput,cameraBlocked,doorRect,inside,chaseCamera,emptySnapshot,type Snapshot,type Player,type Vec,type MoveInput } from '../shared/world';
+import { relativeInput,cameraBlocked,doorRect,doorRects,inside,chaseCamera,emptySnapshot,type Snapshot,type Player,type Vec,type MoveInput } from '../shared/world';
 export type SceneControls={interact:()=>void;emote:(e:string)=>void;jump:()=>void;onStep:(dt:number,input:MoveInput)=>Player|undefined;onFps:(fps:number)=>void;cameraChanged?:(mode:number)=>void;typing?:boolean;paused?:boolean};
 export class OfficeScene {
  cameraSettings:CameraSettings=(()=>{try{return {...DEFAULT_CAMERA,...JSON.parse(localStorage.getItem('ooooffice.camera-settings')||'{}')};}catch{return DEFAULT_CAMERA;}})();
@@ -48,7 +48,7 @@ export class OfficeScene {
  const eye=me.y+(me.seat?1.28:me.bed?.9:1.65),target=new Vector3(me.x,me.y+(me.seat?1.05:me.bed?.4:1.12),me.z);let position:Vector3,lookAt=target;
  if(this.cameraMode===1){position=new Vector3(me.x,eye,me.z);lookAt=position.add(new Vector3(Math.sin(this.yaw)*Math.cos(this.pitch),-Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)));}
  else if(me.bed){const c=chaseCamera(me);position=new Vector3(c.position.x,c.position.y,c.position.z);lookAt=new Vector3(c.target.x,c.target.y,c.target.z);}
- else{const sign=this.cameraMode===2?1:-1;position=target.add(new Vector3(Math.sin(this.yaw)*3.5*Math.cos(this.pitch)*sign,3.5*Math.sin(this.pitch),Math.cos(this.yaw)*3.5*Math.cos(this.pitch)*sign));position.y=Math.max(.3,Math.min(3.02,position.y));for(let t=.06;t<=1;t+=.025){const q=Vector3.Lerp(target,position,t);if((me.inElevator?(Math.abs(q.x)>1.85||Math.abs(q.z)>1.85):me.floor==='3'?cameraBlocked(q):floorWalls(me.floor).some(w=>inside(q,w,.15)))||Object.entries(this.snapshot.doors).some(([id,d])=>d.closed&&inside(q,doorRect(id),.12))){position=Vector3.Lerp(target,position,Math.max(.04,t-.035));break;}}}
+ else{const sign=this.cameraMode===2?1:-1;position=target.add(new Vector3(Math.sin(this.yaw)*3.5*Math.cos(this.pitch)*sign,3.5*Math.sin(this.pitch),Math.cos(this.yaw)*3.5*Math.cos(this.pitch)*sign));position.y=Math.max(.3,Math.min(3.02,position.y));for(let t=.06;t<=1;t+=.025){const q=Vector3.Lerp(target,position,t);if((me.inElevator?(Math.abs(q.x)>1.85||Math.abs(q.z)>1.85):me.floor==='3'?cameraBlocked(q):floorWalls(me.floor).some(w=>inside(q,w,.15)))||Object.entries(this.snapshot.doors).some(([id,d])=>d.closed&&doorRects(id).some(r=>inside(q,r,.12)))){position=Vector3.Lerp(target,position,Math.max(.04,t-.035));break;}}}
  this.camera.position=position;this.camera.setTarget(lookAt);
  }
  for(const p of this.players){let rig=this.rigs.get(p.id);if(rig&&rig.appearance!==JSON.stringify([p.avatar,p.name,p.department,p.role,p.approved])){rig.dispose();this.rigs.delete(p.id);rig=undefined;}if(!rig){rig=new AvatarRig(this.art,p,this.myId);this.rigs.set(p.id,rig);}rig.update(p,this.time,dt,this.myId,me,this.frame);rig.root.setEnabled(!(p.id===this.myId&&this.cameraMode===1)&&rig.root.isEnabled());rig.shadow.setEnabled(!(p.id===this.myId&&this.cameraMode===1)&&rig.shadow.isEnabled());rig.fade(Vector3.Distance(this.camera.position,new Vector3(p.x,p.y+1.1,p.z))<(p.id===this.myId?1.9:.85));}

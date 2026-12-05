@@ -18,7 +18,7 @@ export type Emote = '' | typeof EMOTES[number];
 export type Player = Vec & { floor:FloorId;approved:boolean;floors:FloorId[];managedFloors:FloorId[];inElevator:boolean; id: string; userId: string; name: string; department: string; role: Role; rotation: number; y: number; vy: number; grounded: boolean; moving: boolean; room: string; status: 'available' | 'busy' | 'away'; avatar: Avatar; emote: Emote; emoteAt: number; seat: string | null; bed: string | null; voice: boolean; mic: boolean; forcedMute: boolean };
 export type Rect = { x: number; z: number; w: number; d: number };
 /** walled: an open (doorless, public) room that still has walls; openings: doorless gaps cut into a wall. */
-export type OfficeRoom = Rect & { id: string; name: string; short: string; color: string; seats: number; side: 'north' | 'south' | 'east' | 'west'; enclosed: boolean; doorOffset?:number;roomType?:string;npcAccess?:string[];walled?:boolean;openings?:{side:'north'|'south'|'east'|'west';offset:number;width:number}[] };
+export type OfficeRoom = Rect & { id: string; name: string; short: string; color: string; seats: number; side: 'north' | 'south' | 'east' | 'west'; enclosed: boolean; doorOffset?:number;/** More doors on the same wall as the main one, as offsets like doorOffset; they open and close together. */extraDoors?:number[];roomType?:string;npcAccess?:string[];walled?:boolean;openings?:{side:'north'|'south'|'east'|'west';offset:number;width:number}[] };
 export const DEFAULT_AVATAR: Avatar = { skin: '#d6a079', hair: '#3b2c28', style: 'crop', shirt: '#7c8871', trousers: '#384a46', accessory: 'none' };
 /** Social Media / Marketing rooms (floor 3); the plan itself lives in sm-plan.ts. */
 export const ROOMS: OfficeRoom[] = SM_ROOMS;
@@ -38,7 +38,10 @@ export type DoorState={closed:boolean;until:number;version?:number;pending?:bool
 export type Doors=Record<string,DoorState>;
 export type EntryRequest={id:string;room:string;visitor:string;name:string;expires:number};
 export const newDoors=():Doors=>Object.fromEntries(allRooms().filter(r=>r.enclosed).map(r=>[r.id,{closed:false,until:0}]));
-export function doorRect(room:string):Rect{const r=allRooms().find(r=>r.id===room)!;return {...entrance(r),w:r.side==='north'||r.side==='south'?2.1:.18,d:r.side==='north'||r.side==='south'?.18:2.1};}
+export function doorRect(room:string):Rect{return doorRects(room)[0];}
+/** Every door of a room: the main entrance first, then any extra doors on the same wall. */
+export function doorPositions(r:OfficeRoom):Vec[]{return [entrance(r),...(r.extraDoors??[]).map(doorOffset=>entrance({...r,doorOffset}))];}
+export function doorRects(room:string):Rect[]{const r=allRooms().find(r=>r.id===room)!,across=r.side==='north'||r.side==='south';return doorPositions(r).map(p=>({...p,w:across?2.1:.18,d:across?.18:2.1}));}
 export function doorBlocks(from:Vec,to:Vec,doors:Doors){return Object.entries(doors).some(([id,d])=>d.closed&&roomAt(from)!==id&&roomAt(to)===id);}
 export type Seat = Vec & { id:string; room:string; kind:'desk'|'shared'|'meeting'; rotation:number; y:number };
 export type Bed = Vec & { id:string;room:string;exit:Vec;y:number;rotation:number };

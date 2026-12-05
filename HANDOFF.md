@@ -447,3 +447,4 @@ Branch `sales-floor-2026-12-04` (from the released `main`), pushed for backup; n
 - Walking distance from the lift to each room's entrance (test-enforced): lockers 8.5 m, pantry 19.5, manager 37, auditorium 97.5, sleeping 76, veranda 43.5, meeting 41.5, Production 44.5, QA 50.5, Commons 55.5.
 - Validation: 168 tests, typecheck pass.
 - QA and the pantry are now walk-through rooms (walled, no door) with one open entrance in the middle of each wall, onto the street on that side. In the pantry the back counters moved 0.8 m apart, one side counter and one fridge and one water dispenser moved, to clear the entrances.
+- The floor 4 auditorium has a second door at the other end of its front wall (`extraDoors` on `OfficeRoom`, `doorPositions`/`doorRects` in `shared/world.ts`). Both doors share one door state: they open and close together, and walls, movement, NPCs, the camera and the door prompt all handle every door.

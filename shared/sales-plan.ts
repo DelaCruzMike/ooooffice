@@ -34,8 +34,9 @@ export const SALES_ROOMS:OfficeRoom[]=[
  span('sales-manager','Department Manager',4,13,2,12,'north','#a89778',{seats:1}),
  // 520 agent desks in 26 rows of 10 + 10, each row running away from the main entrances with its team lead at the far end.
  span('sales-production','Production Floor',17,85,-27,27,'south','#8e9a9c',{enclosed:false,walled:true,seats:546,openings:PRODUCTION_OPENINGS}),
- // South band: doors open north onto the south street. The auditorium door is at the stage end, nearest the lift.
- span('sales-auditorium','All Together Auditorium',31,83,34,61,'north','#8fa8af',{doorOffset:-20}),
+ // South band: doors open north onto the south street. The auditorium has a door at each end of its front wall, either
+ // side of the stage.
+ span('sales-auditorium','All Together Auditorium',31,83,34,61,'north','#8fa8af',{doorOffset:-20,extraDoors:[20]}),
  span('sales-sleeping','Sleeping Quarters',0,31,34,68,'north','#b1aac0'),
  // Veranda in the south-west corner: glass on its indoor sides with one doorway from the south street, guardrail on the
  // two building edges.
