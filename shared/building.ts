@@ -27,7 +27,7 @@ import {SM_ROOMS,SM_HALL,SM_CORRIDORS,SM_WALKWAYS} from './sm-plan.js';
 import {arrangeCommons,arrangeMeeting} from './commons-layout.js';
 import {HR_ROOMS,HR_HALL,HR_CORRIDOR} from './hr-plan.js';
 import {HR_FURNITURE,HR_SEATS,HR_BEDS} from './hr-floor.js';
-import {SALES_ROOMS,SALES_HALL,SALES_CORRIDOR,SALES_WALKWAY} from './sales-plan.js';
+import {SALES_ROOMS,SALES_HALL,SALES_STREETS} from './sales-plan.js';
 import {SALES_FURNITURE,SALES_SEATS,SALES_BEDS} from './sales-floor.js';
 export {SALES_ROOMS} from './sales-plan.js';
 export {HR_ROOMS} from './hr-plan.js';
@@ -37,7 +37,7 @@ const IT_LANDING:Vec={x:IT_HALL.x-IT_HALL.w/2+LIFT.setback,z:0};
 const SM_AREAS:Rect[]=[SM_HALL,...SM_CORRIDORS,...SM_WALKWAYS,...SM_ROOMS];
 const SM_LANDING:Vec={x:SM_HALL.x-SM_HALL.w/2+LIFT.setback,z:SM_HALL.z};
 const HR_AREAS:Rect[]=[HR_HALL,HR_CORRIDOR,...HR_ROOMS];
-const SALES_AREAS:Rect[]=[SALES_HALL,SALES_CORRIDOR,SALES_WALKWAY,...SALES_ROOMS];
+const SALES_AREAS:Rect[]=[SALES_HALL,...Object.values(SALES_STREETS),...SALES_ROOMS];
 /** Every department floor has the same lift hall, so all the landings line up in one shaft. */
 const hallLanding=(hall:Rect):Vec=>({x:hall.x-hall.w/2+LIFT.setback,z:hall.z});
 const liftWallOf=(hall:Rect):Rect=>({x:hall.x-hall.w/2,z:hall.z,w:.4,d:hall.d});

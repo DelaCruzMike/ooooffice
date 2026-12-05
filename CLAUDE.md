@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (167 tests on 2026-12-04)
+    npm test                      # node:test suite (168 tests on 2026-12-05)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview
@@ -20,7 +20,7 @@ Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an ex
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
 - IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
 - Admin & HR: http://127.0.0.1:5177/?preview-floor=2
-- Chatting & Sales: http://127.0.0.1:5177/?preview-floor=4 (production floor: &preview-at=107,-5,180)
+- Chatting & Sales: http://127.0.0.1:5177/?preview-floor=4 (production floor west entrance: &preview-at=12,0,90)
 - Social Media: http://127.0.0.1:5177/?preview-floor=3 (lift hall) or &preview-room=lounge
 
 ## Building

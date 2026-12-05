@@ -438,3 +438,11 @@ Branch `sales-floor-2026-12-04` (from the released `main`), pushed for backup; n
 - Auditoriums on every floor use `auditoriumSpec`/`auditoriumHeight` (`shared/department-interiors.ts`): tiers run wall to wall and the last one to the back wall, so there is no side walkway or drop behind the seats. Standard rooms keep their seats; large rooms get three blocks, two ramps and 0.15 m steps.
 - Floor 4 room walls copy the IT offices (solid lower 60 %, glass band above); the locker room's walls stay solid. Pantry counters and fridges can be turned to face the room.
 - Validation: 167 tests, typecheck pass.
+
+### Review round 2: compact grid layout (same branch, still protocol 12)
+
+- Rooms, interiors and door sides unchanged; only their positions moved. The floor is now 123 x 120 instead of one 181 m corridor.
+- Streets (`SALES_STREETS` in `shared/sales-plan.ts`): a west street beside the lift hall, north and south streets across the floor, a centre and an east street joining them (loops), and the hall street running straight from the lift to the Production Floor's west entrance. Leftover space is open floor joined to the streets.
+- North band: Small Meeting Room, 5 m walkway, Commons (north-east corner). Middle: QA, Pantry and manager in the west block, Production Floor in the middle, now with entrances on all four sides (three front, three back, two per side wall). South band: veranda (south-west corner, diagonally opposite the Commons), Sleeping Quarters, Auditorium.
+- Walking distance from the lift to each room's entrance (test-enforced): lockers 8.5 m, pantry 19.5, manager 37, auditorium 97.5, sleeping 76, veranda 43.5, meeting 41.5, Production 44.5, QA 50.5, Commons 55.5.
+- Validation: 168 tests, typecheck pass.

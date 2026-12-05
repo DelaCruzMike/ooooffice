@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {floorAreas,floorCanStand,floorConfig,floorFurniture,floorGroundHeight,floorSeats,floorBeds,floorRooms,floorAuditorium,roomFloor,type FloorId} from '../shared/building';
-import {SALES_ROOMS,SALES_HALL,SALES_CORRIDOR,SALES_WALKWAY} from '../shared/sales-plan';
+import {SALES_ROOMS,SALES_HALL,SALES_STREETS} from '../shared/sales-plan';
 import {PRODUCTION,QA_LAYOUT} from '../shared/sales-floor';
 import {auditoriumSpec} from '../shared/department-interiors';
 import {ACTIVITIES,DEFAULT_AVATAR,type Rect} from '../shared/world';
@@ -14,22 +14,43 @@ const mine=(id:string,kind?:string)=>floorFurniture('4').filter(f=>f.room===id&&
 const seats=(id:string)=>floorSeats('4').filter(s=>s.room===id);
 const area=(r:Rect)=>r.w*r.d;
 
-test('Chatting & Sales: continuous rows on one corridor, all backing onto the facade, lockers behind the lift hall',()=>{
+/** Walking distance (m) from the lift to every standable spot, on a 0.5 m grid. */
+function walk(){const start=floorConfig('4').spawn,step=.5,key=(x:number,z:number)=>`${x.toFixed(2)},${z.toFixed(2)}`,dist=new Map([[key(start.x,start.z),0]]),q=[{...start}];
+ for(let i=0;i<q.length;i++){const d=dist.get(key(q[i].x,q[i].z))!;for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){const p={x:q[i].x+dx,z:q[i].z+dz},k=key(p.x,p.z);if(!dist.has(k)&&floorCanStand(p,'4')&&floorGroundHeight(p,'4')-floorGroundHeight(q[i],'4')<=.301){dist.set(k,d+step);q.push(p);}}}
+ return (x:number,z:number)=>{let best=Infinity;for(let dx=-1;dx<=1;dx+=.5)for(let dz=-1;dz<=1;dz+=.5)best=Math.min(best,dist.get(key(Math.round((x+dx)*2)/2,Math.round((z+dz)*2)/2))??Infinity);return best;};}
+/** Where you step into a room: its door, or the middle of each opening. */
+function entrances(r:(typeof SALES_ROOMS)[number]){const out:{x:number;z:number}[]=[],e=edges(r);
+ if(r.enclosed)out.push(r.side==='north'?{x:r.x+(r.doorOffset??0),z:e.z0}:{x:r.x+(r.doorOffset??0),z:e.z1});
+ for(const o of r.openings??[])out.push(o.side==='north'?{x:r.x+o.offset,z:e.z0}:o.side==='south'?{x:r.x+o.offset,z:e.z1}:o.side==='west'?{x:e.x0,z:r.z+o.offset}:{x:e.x1,z:r.z+o.offset});
+ return out;}
+
+test('Chatting & Sales is a compact grid: rooms on streets that loop, no long corridor, lockers behind the lift hall',()=>{
  const areas=floorAreas('4');for(let i=0;i<areas.length;i++)for(let j=i+1;j<areas.length;j++)assert.equal(overlap(areas[i],areas[j]),0,`${i}/${j}`);
- const north=[room('sales-common'),SALES_WALKWAY,room('sales-production'),room('sales-meeting-small')],south=SALES_ROOMS.filter(r=>r.side==='north'&&r.id!=='sales-lockers').sort((a,b)=>a.x-b.x);
- for(const row of[north,south]){assert.equal(edges(row[0]).x0,edges(SALES_HALL).x1);for(let i=1;i<row.length;i++)assert.equal(edges(row[i]).x0,edges(row[i-1]).x1);assert.equal(edges(row.at(-1)!).x1,edges(SALES_CORRIDOR).x1,'each row runs to the end of the corridor');}
- for(const r of north)assert.equal(edges(r).z1,edges(SALES_CORRIDOR).z0);for(const r of south)assert.equal(edges(r).z0,edges(SALES_CORRIDOR).z1);
- // The locker room carries the lift hall on south, as long as the QA room beside it.
- const lockers=edges(room('sales-lockers')),hall=edges(SALES_HALL);assert.deepEqual([lockers.x0,lockers.x1,lockers.z0],[hall.x0,hall.x1,hall.z1]);assert.equal(lockers.z1,edges(room('sales-qa')).z1);
+ const b=floorConfig('4').bounds;assert.ok(Math.max(b.w,b.d)<=125&&Math.max(b.w,b.d)/Math.min(b.w,b.d)<1.1,`${b.w} x ${b.d}: close to square`);
+ // Every room's entrance opens onto a street or the open floor joined to them.
+ const streets=Object.values(SALES_STREETS);for(const r of SALES_ROOMS.filter(r=>r.enclosed||r.walled))for(const p of entrances(r))assert.ok([...streets,SALES_HALL].some(s=>Math.abs(p.x-s.x)<=s.w/2+.01&&Math.abs(p.z-s.z)<=s.d/2+.01),`${r.id} at ${p.x},${p.z}`);
+ // The streets form loops: the west, centre and east streets all join the north and south streets.
+ for(const v of [SALES_STREETS.west,SALES_STREETS.centre,SALES_STREETS.east])for(const h of [SALES_STREETS.north,SALES_STREETS.south])assert.ok(Math.abs(Math.abs(v.z-h.z)-(v.d+h.d)/2)<.01&&Math.abs(v.x-h.x)<=h.w/2);
+ // The hall street runs straight from the lift to the Production Floor's west entrance.
+ const prod=room('sales-production'),hall=SALES_STREETS.hall;assert.equal(edges(hall).x0,edges(SALES_STREETS.west).x1);assert.ok(Math.abs(prod.z+(prod.openings!.find(o=>o.side==='west'&&o.offset===0)!.offset)-hall.z)<.01);
+ // The Production Floor can be entered from all four sides.
+ assert.deepEqual([...new Set(prod.openings!.map(o=>o.side))].sort(),['east','north','south','west']);
+ const lockers=edges(room('sales-lockers')),lift=edges(SALES_HALL);assert.deepEqual([lockers.x0,lockers.x1,lockers.z0],[lift.x0,lift.x1,lift.z1]);
  for(const r of SALES_ROOMS)assert.equal(roomFloor(r.id),'4');assert.ok(floorConfig('4').prepared);
+});
+
+test('every room is a short walk from the lift: the Production Floor within 50 m, nothing beyond 110 m',()=>{
+ const at=walk(),far:Record<string,number>={};
+ for(const r of SALES_ROOMS){const d=Math.min(...(r.enclosed||r.walled?entrances(r).map(p=>at(p.x,p.z)):[at(r.x-r.w/2+1,r.z+r.d/2-1),at(r.x,r.z+r.d/2-1)]));far[r.id]=d;assert.ok(d<=110,`${r.id}: ${d} m`);}
+ assert.ok(far['sales-production']<=50,`production ${far['sales-production']} m`);assert.ok(far['sales-qa']<=60&&far['sales-pantry']<=60&&far['sales-lockers']<=15&&far['sales-common']<=60,JSON.stringify(far));
 });
 
 test('the veranda and the Commons sit in diagonally opposite corners of the floor',()=>{
  const b=floorConfig('4').bounds,v=edges(room('sales-veranda')),c=edges(room('sales-common'));
- assert.equal(v.x1,b.x+b.w/2,'veranda on the east edge');assert.ok(v.z0>0,'veranda south of the corridor');
- assert.equal(c.x0,edges(SALES_HALL).x1,'Commons at the west end');assert.ok(c.z1<=0,'Commons north of the corridor');
- assert.ok(Math.abs(room('sales-veranda').x-room('sales-common').x)>100,'far apart, not beside each other');
- assert.equal(SALES_WALKWAY.w,3,'a 3 m walkway keeps the Commons off the production floor');
+ assert.equal(v.x0,b.x-b.w/2,'veranda on the west edge');assert.ok(v.z0>=edges(SALES_STREETS.south).z1,'veranda in the south band');
+ assert.equal(c.z0,b.z-b.d/2,'Commons on the north edge');assert.equal(c.x1,b.x+b.w/2,'Commons on the east edge');
+ assert.ok(Math.hypot(room('sales-veranda').x-room('sales-common').x,room('sales-veranda').z-room('sales-common').z)>80,'far apart, not beside each other');
+ assert.ok(SALES_STREETS.walkway.w>=3,'a walkway keeps the Commons off its neighbour');
 });
 
 test('every standable spot on the Chatting & Sales floor is reachable from the elevator',()=>{

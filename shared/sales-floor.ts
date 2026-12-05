@@ -36,8 +36,8 @@ export const PRODUCTION={desk:{long:2,depth:.8,h:1.5,offset:.43,seat:1},pitch:2.
   deskRow(id,'callDesk',`b${b}-r${i}`,mx,zs,desk,2);
   rel(id,'tlDesk',mx,north-.45,2.2,.8,1.25,{rotation:0,monitors:2});relSeat(id,`tl-b${b}-r${i}`,mx,north-1.45,0,'desk',PRODUCTION.stoolY);}
  for(const sx of[-1,1])for(const sz of[-1,1])corner(id,'planter',sx,sz);
- // Bins beside the entrances; plants along the side walls at the cross aisle.
- for(const dx of[-25,-19,-3,3,19,25])rel(id,'bin',dx,flush(r.d/2,.3),.6,.6,.8);for(const sx of[-1,1])planter(id,flush(sx*r.w/2,.33),-1.1);}
+ // Bins beside the front entrances; plants along the side walls, clear of the side entrances.
+ for(const dx of[-25,-19,-3,3,19,25])rel(id,'bin',dx,flush(r.d/2,.3),.6,.6,.8);for(const sx of[-1,1])for(const dz of[-12,12])planter(id,flush(sx*r.w/2,.33),dz);}
 
 // QA: rows run away from the door, five rows of 10 + 10 four-monitor desks (100). A 5 m clear zone inside the door before
 // the first desks. Bulletin board on the left wall and whiteboard on the right as on the Social Media floor, cabinet with a
