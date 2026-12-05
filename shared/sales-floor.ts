@@ -70,16 +70,17 @@ export const QA_LAYOUT={desk:{long:2,depth:.85,h:1.5,offset:.52,seat:1.12},pitch
 
 // Pantry, five times the standard: thirty canteen tables (120 seats) in six columns of five, with a clear zone inside the
 // door. Kitchen counters (sink, microwave, air fryer) run along the back wall and both side walls, five in all, with five
-// fridges, three water dispensers and the staff lockers by the door.
+// fridges, three water dispensers and the staff lockers by the front wall; gaps between them leave room for the side
+// entrances.
 {const id='sales-pantry',r=room(id);
  for(let row=0;row<5;row++)for(let col=0;col<6;col++){const x=(col-2.5)*3.5,z=-6.2+row*3.6;rel(id,'canteen',x,z,2.1,1,.85);
   for(let side=0;side<2;side++)for(let i=0;i<2;i++)relSeat(id,`table-${row}-${col}-${side}-${i}`,x+(i?.6:-.6),z+(side?1.05:-1.05),side?Math.PI:0);}
  // Counters face into the room: the back pair turned to face north, the side ones toward the middle.
  for(const dx of[-5.2,5.2])rel(id,'counter',dx,flush(r.d/2,.55),8.8,1.1,1,{rotation:Math.PI});
- for(const dz of[-6.5,3.5])rel(id,'counter',flush(r.w/2,.55),dz,1.1,8.8,1,{rotation:-Math.PI/2});
+ for(const dz of[-6.5,6])rel(id,'counter',flush(r.w/2,.55),dz,1.1,8.8,1,{rotation:-Math.PI/2});
  rel(id,'counter',flush(-r.w/2,.55),1.2,1.1,8.8,1,{rotation:Math.PI/2});
  for(const sx of[-1,1])for(const dx of[0,1.1])rel(id,'fridge',sx*(flush(r.w/2,.5)-dx),flush(r.d/2,.5),1,1,2,{rotation:Math.PI});
- rel(id,'fridge',flush(r.w/2,.5),9.4,1,1,2,{rotation:-Math.PI/2});
+ rel(id,'fridge',10.4,flush(-r.d/2,.5),1,1,2);
  rel(id,'water',0,flush(r.d/2,.35),.65,.7,1.3);rel(id,'water',flush(-r.w/2,.33),7,.65,.7,1.3);rel(id,'water',flush(-r.w/2,.33),-4.3,.65,.7,1.3);
  rel(id,'locker',flush(-r.w/2,.33),flush(-r.d/2,3.6),.65,7.2,2.2,{count:20});
  corner(id,'bin',1,-1);rel(id,'planter',flush(-r.w/2,.33)+.9,flush(-r.d/2,.33),.66,.66,1.2);for(const dx of[-2.1,2.1])planter(id,dx,flush(-r.d/2,.33));}
