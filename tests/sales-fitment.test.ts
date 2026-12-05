@@ -35,8 +35,8 @@ test('Chatting & Sales is a compact grid: rooms on streets that loop, no long co
  const prod=room('sales-production'),hall=SALES_STREETS.hall;assert.equal(edges(hall).x0,edges(SALES_STREETS.west).x1);assert.ok(Math.abs(prod.z+(prod.openings!.find(o=>o.side==='west'&&o.offset===0)!.offset)-hall.z)<.01);
  // The Production Floor can be entered from all four sides.
  assert.deepEqual([...new Set(prod.openings!.map(o=>o.side))].sort(),['east','north','south','west']);
- // QA and the pantry, in the middle of the floor, are walk-through rooms: open entrances on several sides, no single door.
- for(const [id,sides] of [['sales-qa',['east','north','south','west']],['sales-pantry',['east','north','west']]] as const){const r=room(id);assert.equal(r.enclosed,false);assert.deepEqual([...new Set(r.openings!.map(o=>o.side))].sort(),sides);assert.ok(r.openings!.length>=5,`${id} has ${r.openings!.length} entrances`);}
+ // QA and the pantry, in the middle of the floor, are walk-through rooms: one open entrance on each wall, no door.
+ for(const id of ['sales-qa','sales-pantry']){const r=room(id);assert.equal(r.enclosed,false);assert.deepEqual(r.openings!.map(o=>o.side).sort(),['east','north','south','west'],`${id}: one entrance on each wall`);}
  const lockers=edges(room('sales-lockers')),lift=edges(SALES_HALL);assert.deepEqual([lockers.x0,lockers.x1,lockers.z0],[lift.x0,lift.x1,lift.z1]);
  for(const r of SALES_ROOMS)assert.equal(roomFloor(r.id),'4');assert.ok(floorConfig('4').prepared);
 });
