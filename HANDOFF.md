@@ -485,3 +485,8 @@ Branch `hr-npcs-2026-12-08` (from the released `main`). Protocol 13 (Pages check
 - Preview: `&preview-time=HH:MM` sets the office clock (it then runs on in real time).
 - Validation: 176 tests (new `tests/hr-staff.test.ts`), typecheck pass; checked in the preview at 10:00.
 - Names: Dee, Larz and Cheska (not D, Lars, Jessica). Talking: press E next to any member of staff ("Talk to …", ahead of nearby chairs): they say their next line from `LINES` / `ROLE_LINES` in `shared/staff.ts` (rotating; `{greeting}` follows the Manila time of day) in a bubble everyone nearby sees, and their badge shows. Server action `npc:talk` (2.6 m, 0.9 s rate limit).
+
+## 2026-12-08 — Release: Administration & HR staff (protocol 13)
+
+- Released `hr-npcs-2026-12-08` (fast-forwarded to `main` at `da58b93`). Backend: Render deploy `dep-dcbj0ugn74is7393gl20`, `/health` reports protocol 13. Frontend: Pages workflow succeeded; live bundle checked (staff names, `npc:talk`, protocol 13).
+- Rollback: `6af0b7c` (code `58abcb7`) / protocol 12 — roll frontend and backend back together.
