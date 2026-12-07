@@ -16,7 +16,7 @@ export class OfficeEngine {
  private gamesFor(a:Activity){const floor=roomFloor(a.room);return floor==='1'?this.itGames:floor==='4'?this.salesGames:this.games;}links:WorkLink[]=[];
  private sports(a:Activity){const floor=roomFloor(a.room);let pending=this.physicsLoading.get(floor);if(!pending){pending=import('./sports-physics.js').then(async m=>{await m.initSports();const physics=new m.SportsPhysics();this.physics.set(floor,physics);return physics;});this.physicsLoading.set(floor,pending);}return pending;}
  elevator=new Elevator(this.players);
- private rate=new Map<string,{chat:number;emote:number;dart:number}>();
+ private rate=new Map<string,{chat:number;emote:number;dart:number;talk?:number}>();
  constructor(public practice=false){}
  add(id:string,userId:string,name:string,avatar:Avatar,role:Role,department:string){if(this.players.size>=50)throw new Error('The office is full. Please try again shortly.');const p=makePlayer(id,name,avatar);Object.assign(p,{userId,role,department});this.players.set(id,p);return p;}
  remove(id:string){this.elevator.state.occupants=this.elevator.state.occupants.filter(x=>x!==id);this.leaveGames(id);this.players.delete(id);this.inputs.delete(id);this.rate.delete(id);for(const k of this.requestAt.keys())if(k.startsWith(id+':'))this.requestAt.delete(k);for(const[k,r]of this.requests)if(r.visitor===id)this.requests.delete(k);this.updateDoors();for(const lock of Object.values(this.locks))if(lock.host===id){lock.host=null;lock.locked=false;}}
@@ -63,6 +63,8 @@ export class OfficeEngine {
   if(type==='status'&&['available','busy','away'].includes(String(d.status)))p.status=d.status as Player['status'];
   if(type==='avatar')p.avatar=cleanAvatar(d.avatar);
   if(type==='jump')jumpPlayer(p);
+  // Talk to a member of staff close by: they say their next line (everyone nearby sees the bubble).
+  if(type==='npc:talk'&&!p.inElevator&&Date.now()-(rate.talk??0)>900){const n=this.npcs.states.find(n=>n.id===d.id&&n.floor===p.floor&&!n.away&&n.profile!=='cat'&&Math.hypot(n.x-p.x,n.z-p.z)<2.6);if(n){rate.talk=Date.now();this.npcs.talk(n,p);}}
   if(type==='emote'&&p.grounded&&!p.seat&&!p.bed&&(['',...EMOTES] as string[]).includes(String(d.emote))&&Date.now()-rate.emote>500){p.emote=d.emote as Player['emote'];p.emoteAt=Date.now();rate.emote=Date.now();}
   if(type==='stand'||((type==='seat'||type==='bed')&&(p.seat||p.bed)))this.stand(p);
   else if(type==='seat'&&p.grounded){const s=floorSeats(p.floor).find(s=>s.id===d.id);if(s&&s.room===p.room&&Math.hypot(s.x-p.x,s.z-p.z)<2.2&&!Array.from(this.players.values()).some(q=>q.seat===s.id)&&!this.npcs.states.some(n=>n.floor===p.floor&&n.seat===s.id)){this.leaveGames(id);Object.assign(p,{seat:s.id,x:s.x,z:s.z,y:s.y,rotation:s.rotation,vy:0,grounded:true,moving:false,emote:''});}}

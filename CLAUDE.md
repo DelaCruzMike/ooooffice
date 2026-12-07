@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (176 tests on 2026-12-08)
+    npm test                      # node:test suite (177 tests on 2026-12-08)
     npm run typecheck
     npm run build -- --base=/ooooffice/
     npm run dev -- --port 5177    # local preview

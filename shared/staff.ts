@@ -34,12 +34,43 @@ export const STAFF:Record<string,StaffInfo>={
  'Ding Dong':{title:'Vice President',desk:'hr-vp-dingdong-desk',offset:-6,body:{height:.99,sleeve:'left'}},
  'Adrian':{title:'HR',desk:'hr-employees-desk-2',offset:-4,body:{height:1.01,girth:1.25}},
  'Marie':{title:'HR',desk:'hr-employees-desk-3',offset:2,body:{height:.91,belly:true}},
- 'D':{title:'HR',desk:'hr-employees-desk-4',offset:8,body:{height:.95}},
- 'Lars':{title:'Recruitment',desk:'hr-recruitment-desk-2',offset:-8,body:{height:1}},
+ 'Dee':{title:'HR',desk:'hr-employees-desk-4',offset:8,body:{height:.95}},
+ 'Larz':{title:'Recruitment',desk:'hr-recruitment-desk-2',offset:-8,body:{height:1}},
  'Edward':{title:'Recruitment',desk:'hr-recruitment-desk-3',offset:4,body:{height:1}},
- 'Jessica':{title:'Recruitment',desk:'hr-recruitment-desk-4',offset:-2,body:{height:.93}},
+ 'Cheska':{title:'Recruitment',desk:'hr-recruitment-desk-4',offset:-2,body:{height:.93}},
  // Security works out of the security room on floor 2; custodians out of the custodians' room.
  'Chester':{base:'hr-security'},'Jay-R':{base:'hr-security'},'Raymond':{base:'hr-security'},
  'Ate Neko':{base:'hr-custodians'},'Ate Minda':{base:'hr-custodians'},'Joms':{base:'hr-custodians',plays:true},'Lai':{base:'hr-custodians',body:{height:.9}},
 };
 export const staffInfo=(name:string):StaffInfo=>STAFF[name]??{};
+
+/**
+ * What people say when you talk to them, one line per chat, in turn. `{greeting}` becomes good morning, good afternoon or
+ * good evening for the time of day in Manila. People without their own lines use their role's.
+ */
+export const LINES:Record<string,string[]>={
+ 'Daisy':['{greeting}! How can HR help you today?','Leave requests? File them before Friday, ha.','Payroll cut-off is on the 15th and the 30th.','Kumain ka na? Don\'t skip lunch.','Please update your 201 file when you can.','My door is always open.'],
+ 'RJ':['{greeting}!','Busy day, but come in, come in.','Let\'s catch up after the meeting.','Coffee first, then numbers.','Great work this week, team.'],
+ 'Ding Dong':['{greeting}, boss!','What\'s the update?','Keep it up, team.','Let\'s make this quarter count.','Lunch later? My treat. Joke lang!'],
+ 'Adrian':['{greeting}!','Need a certificate of employment? I\'ll prepare it.','Benefits enrolment is open this week.','Merienda later?','One sec, finishing this report.'],
+ 'Marie':['{greeting}!','Baby\'s kicking a lot today.','Can you pass me that? Thank you!','Team birthday on Friday, don\'t forget!','Water break, everyone.'],
+ 'Dee':['{greeting}!','Your schedule is up on the board.','Attendance looks great this month.','I\'ll email you the form.','Kape tayo mamaya?'],
+ 'Larz':['{greeting}!','We\'re hiring! Know anyone good?','Interviews all afternoon today.','The referral bonus is still on.','One more candidate to call.'],
+ 'Edward':['{greeting}.','Screening applicants today.','Send your referrals my way.','Initial interviews at 2.','Back-to-back calls today.'],
+ 'Cheska':['{greeting}!','Onboarding starts on Monday.','Have you met the new hires? They\'re so nice!','Wait lang, I\'m on a call.','Welcome to the team!'],
+ 'Joms':['{greeting}!','Jamming tayo mamaya?','Linis muna, then guitar.','Any song requests?','Salamat, boss!'],
+ 'Lai':['{greeting} po!','Ingat po, basa pa ang sahig.','Linis lang po muna dito.','Salamat po!','Ingat po sa pagdaan.'],
+ 'Paolo':['{greeting}!','Want to hear a song?','Jamming later after work?','This one\'s an original.'],
+};
+export const ROLE_LINES:Record<string,string[]>={
+ guard:['{greeting} po!','ID niyo po?','All clear on this floor.','Ingat po.','Nandito lang po ako kung may kailangan kayo.'],
+ custodian:['{greeting} po!','Ingat po, basa pa ang sahig.','Pakitapon po sa tamang basurahan, ha.','Salamat po!','Malinis na po dito.'],
+ musician:['{greeting}!','Want to hear a song?','Jamming later?'],
+ office:['{greeting}!','Busy day today.','Kumain ka na?'],
+ bartender:['{greeting}! What can I get you?','Coffee or something cold?','Enjoy your drink!'],
+ 'lobby-security':['{greeting}! Welcome to Ooooffice.','Please keep your ID visible.','Have a good day!'],
+ ambient:['Hi!','Nice office, right?','Have a good one!'],
+};
+export function greeting(minutes:number){const m=((minutes%1440)+1440)%1440;return m<12*60?'Good morning':m<18*60?'Good afternoon':'Good evening';}
+/** The n-th thing this person says (lines rotate in order). */
+export function staffLine(name:string,profile:string,n:number,minutes:number){const lines=LINES[name]??ROLE_LINES[profile]??['Hi!'];return lines[n%lines.length].replace('{greeting}',greeting(minutes));}

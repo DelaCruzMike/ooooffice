@@ -1,6 +1,6 @@
 import {LOBBY_LAYOUT} from './lobby.js';
 import {IT_CAT_SPOTS,IT_ROOMS,floorCanStand,floorConfig,floorRoomAt,floorRooms,floorSeats,floorFurniture,npcAllowedRoom,type FloorId} from './building.js';
-import {manilaMinutes,officePhase,staffInfo,STAFF} from './staff.js';
+import {manilaMinutes,officePhase,staffInfo,staffLine,STAFF} from './staff.js';
 import {inside,entrance,doorRect,doorRects,type Vec,type Doors,type Player} from './world.js';
 export const GUARD_PHRASES=['OY GISING!!!','walang kanin busseeng?','oy ano yan? bawal yan ah!','bold ba yan pag bold di ako interesado','happe new year!!!'];
 export type NpcState=Vec&{id:string;name:string;floor:FloorId;profile:'guard'|'lobby-security'|'bartender'|'custodian'|'cat'|'musician'|'receptionist'|'ambient'|'office';/** Office staff who have clocked out (or not yet in) are off the floor. */away?:boolean;variant:number;rotation:number;y:number;seat?:string;animation:'walk'|'idle'|'sweep'|'sit'|'sleep'|'look'|'shout'|'play'|'phone'|'read'|'coffee'|'type'|'chat'|'shake'|'serve'|'check';bubble:string;bubbleUntil:number;activityUntil?:number;activityAt?:number;};
@@ -33,7 +33,7 @@ const definitions:[string,FloorId,NpcState['profile'],number,number][]=[
  ['Ronnie','4','guard',-24,-20],['Ate Lorna','4','custodian',20,32],['Paolo','4','musician',40,-32],
  // Administration & HR: office staff start at their desks (they leave and arrive by the lift with their shifts), plus Lai,
  // the newest custodian.
- ...['Daisy','RJ','Ding Dong','Adrian','Marie','D','Lars','Edward','Jessica'].map((name):[string,FloorId,NpcState['profile'],number,number]=>[name,'2','office',...deskSpot(name)]),
+ ...['Daisy','RJ','Ding Dong','Adrian','Marie','Dee','Larz','Edward','Cheska'].map((name):[string,FloorId,NpcState['profile'],number,number]=>[name,'2','office',...deskSpot(name)]),
  ['Lai','2','custodian',...spot('hr-custodians',2)],
 ];
 /** A standable spot in a room, near its middle (the n-th one found, so several people can start in one room). */
@@ -125,7 +125,7 @@ export class NpcSystem {
   }
   return false;
  }
- tick(dt:number,doors:Doors,players:Player[]){this.time+=dt*1000;let planningBudget=2;const minutes=this.clock();for(const n of this.states){if(n.away&&n.profile!=='office')n.away=false;let t=this.tasks.get(n.id);if(!t){t={path:[],wait:this.time+this.random()*10000,phrase:this.time+30000+this.random()*150000,blocked:0};this.tasks.set(n.id,t);t.schedule=this.time+120000+this.random()*180000;if(staffInfo(n.name).base)t.mode=n.floor==='2'&&n.name!=='Lai'?'home':'round';
+ tick(dt:number,doors:Doors,players:Player[]){this.time+=dt*1000;let planningBudget=2;const minutes=this.clock();for(const n of this.states){if(n.away&&n.profile!=='office')n.away=false;if(n.bubble&&n.bubbleUntil<=this.time&&n.profile!=='bartender'&&!n.seat?.startsWith('lobby-'))n.bubble='';let t=this.tasks.get(n.id);if(!t){t={path:[],wait:this.time+this.random()*10000,phrase:this.time+30000+this.random()*150000,blocked:0};this.tasks.set(n.id,t);t.schedule=this.time+120000+this.random()*180000;if(staffInfo(n.name).base)t.mode=n.floor==='2'&&n.name!=='Lai'?'home':'round';
   // Office staff start the day off the floor if it is outside their hours, and come in by the lift.
   if(n.profile==='office'&&officePhase(minutes,staffInfo(n.name).offset??0)==='off')n.away=true;}
  const info=staffInfo(n.name),observed=players.some(p=>p.floor===n.floor&&!p.inElevator);
@@ -228,6 +228,10 @@ export class NpcSystem {
   if(!stand)return false;
   if(!observed||Math.hypot(n.x-stand.x,n.z-stand.z)<.4){Object.assign(n,stand);n.animation=room==='hr-security'?'coffee':this.time%20000<10000?'look':'sweep';t.path=[];return true;}
   if(t.path.length&&t.target==='stand'&&this.progressing(n,t))return false;if(!mayPlan||this.time<t.wait)return true;t.target='stand';if(this.routeTo(n,t,stand,doors,n.profile,players))return false;t.wait=this.time+3000;return true;}
+ private chats=new Map<string,number>();
+ /** Someone talks to this person: they turn to face them (unless seated) and say their next line for a few seconds. */
+ talk(n:NpcState,listener:Vec){const k=this.chats.get(n.id)??0;this.chats.set(n.id,k+1);n.bubble=staffLine(n.name,n.profile,k,this.clock());n.bubbleUntil=this.time+4500;
+  if(!n.seat&&!['receptionist','bartender'].includes(n.profile))n.rotation=Math.atan2(listener.x-n.x,listener.z-n.z);}
  /** Fixed-post staff, seated guests, the playing musician and a cat up its tower hold their spot; everyone else yields. */
  private anchored(n:NpcState){return n.profile==='receptionist'||n.profile==='bartender'||n.profile==='lobby-security'||Boolean(n.seat)||n.animation==='play'||(n.profile==='cat'&&(n.y>0||this.tasks.get(n.id)?.activity==='tower'));}
  private nudge(n:NpcState,dx:number,dz:number,doors:Doors){

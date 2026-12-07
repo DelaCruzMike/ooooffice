@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {OfficeEngine} from '../shared/engine';
 import {DEFAULT_AVATAR} from '../shared/world';
 import {floorSeats,floorRoomAt,floorCanStand,floorConfig} from '../shared/building';
-import {OFFICE_SHIFT,officePhase,STAFF} from '../shared/staff';
+import {OFFICE_SHIFT,officePhase,STAFF,LINES,staffLine,greeting} from '../shared/staff';
 import {npcDepartment} from '../shared/npcs';
 
-const OFFICE=['Daisy','RJ','Ding Dong','Adrian','Marie','D','Lars','Edward','Jessica'];
+const OFFICE=['Daisy','RJ','Ding Dong','Adrian','Marie','Dee','Larz','Edward','Cheska'];
 const at=(h:number,m=0)=>h*60+m;
 function floorTwo(minutes:number,watch=true){const e=new OfficeEngine();let clock=minutes;e.npcs.clock=()=>clock;
  if(watch){const p=e.add('v','v','Visitor',DEFAULT_AVATAR,'owner','HR');Object.assign(p,{floor:'2',floors:['2'],...floorConfig('2').spawn,room:'2:hallway'});}
@@ -26,7 +26,7 @@ test('Administration & HR has its people: HR manager, two VPs, three HR staff an
  for(const name of OFFICE){const n=e.npcs.states.find(n=>n.name===name);assert.ok(n,name);assert.equal(n.profile,'office');assert.ok(seats.some(s=>s.id===STAFF[name].desk),`${name} desk`);}
  assert.equal(new Set(OFFICE.map(n=>STAFF[n].desk)).size,OFFICE.length);
  assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Ding Dong')!),'Vice President · Administration & HR');
- assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Jessica')!),'Recruitment · Administration & HR');
+ assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Cheska')!),'Recruitment · Administration & HR');
  for(const name of ['Chester','Jay-R','Raymond'])assert.equal(STAFF[name].base,'hr-security');for(const name of ['Ate Neko','Ate Minda','Joms','Lai'])assert.equal(STAFF[name].base,'hr-custodians');
 });
 
@@ -65,4 +65,16 @@ test('guards keep the security room manned between patrols, custodians use their
  for(const name of ['Chester','Jay-R','Raymond'])assert.ok(seen.get(name)!.has('2:hr-security'),`${name} spends time in the security room`);
  for(const name of ['Ate Neko','Ate Minda','Joms','Lai'])assert.ok(seen.get(name)!.has('2:hr-custodians'),`${name} spends time in the custodians' room`);
  for(const name of ['Chester','Jay-R','Raymond'])assert.ok([...seen.get(name)!].some(k=>k.startsWith('1:')||k.startsWith('3:')),`${name} patrols other floors`);
+});
+
+test('talking to staff: they say their lines in turn, with a greeting for the time of day, and the bubble clears',()=>{
+ const f=floorTwo(at(9,30));f.run(4);const daisy=f.staff('Daisy'),p=f.e.players.get('v')!;Object.assign(p,{x:daisy.x+1,z:daisy.z+1});
+ f.e.action('v','npc:talk',{id:daisy.id});assert.equal(daisy.bubble,'Good morning! How can HR help you today?');
+ f.e.npcs.talk(daisy,p);assert.equal(daisy.bubble,LINES.Daisy[1]);f.set(at(14,30));f.run(30);assert.equal(daisy.bubble,'','the bubble clears after a few seconds');
+ for(let i=2;i<LINES.Daisy.length+1;i++)f.e.npcs.talk(daisy,p);assert.equal(daisy.bubble,'Good afternoon! How can HR help you today?','the lines go round again');
+ // Too far away: nothing happens.
+ const far=f.staff('Cheska');far.bubble='';f.e.action('v','npc:talk',{id:far.id});assert.equal(far.bubble,'');
+ // Everyone on staff has something to say.
+ for(const n of f.e.npcs.states.filter(n=>n.profile!=='cat'))assert.ok(staffLine(n.name,n.profile,0,at(10)).length>2,n.name);
+ assert.equal(greeting(at(20)),'Good evening');
 });
