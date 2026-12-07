@@ -467,3 +467,8 @@ Branch `graphics-2026-12-07` (from the released `main`). No protocol change (cli
 - Server: NPC A* uses a binary heap and caches walkability per search: 2.1 → 0.5 ms (IT), 4.2 → 0.9 ms (SM), 19 → 2 ms (Chatting & Sales) per search, same paths found.
 - Dev only: `window.officeScene` / `window.poolScene` handles and `renderMs`/`drawCalls` in the canvas `data-render-metrics`.
 - Validation: 170 tests, typecheck and build pass; visual check in the preview (forced renders, the app window was closed).
+
+## 2026-12-07 — Release: graphics and performance pass (protocol 12, unchanged)
+
+- Released `graphics-2026-12-07` (fast-forwarded to `main` at `58abcb7`). Backend: Render deploy `dep-dcb3q5ojo6nc73daimu0` (live, NPC path search). Frontend: Pages workflow succeeded; live bundle checked (shared vertex-colour material, rolling pool-ball skins in `PoolPanel-*.js`).
+- Rollback: `85337c4` (code `096d7f7`), same protocol, so frontend and backend can roll back independently if needed.
