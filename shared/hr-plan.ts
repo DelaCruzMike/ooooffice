@@ -23,7 +23,7 @@ export const HR_ROOMS:OfficeRoom[]=[
  // Veranda at the end of the corridor: glass on its indoor sides with one doorway, guardrail on the building edge.
  span('hr-veranda','Veranda',44.5,58.5,-9,9,'west','#92a795',{enclosed:false,walled:true,openings:[{side:'west',offset:0,width:3.2}]}),
 ];
-for(const r of HR_ROOMS){r.roomType=r.id==='hr-veranda'?'veranda':r.id==='hr-pantry'?'pantry':r.id==='hr-sleeping'?'rest':r.id.includes('meeting')||r.id==='hr-auditorium'?'meeting':'office';r.npcAccess=r.id==='hr-custodians'?['custodian']:['hr-veranda','hr-security','hr-manager','hr-vp-rj','hr-vp-dingdong'].includes(r.id)?[]:['guard','custodian','musician'];}
+for(const r of HR_ROOMS){r.roomType=r.id==='hr-veranda'?'veranda':r.id==='hr-pantry'?'pantry':r.id==='hr-sleeping'?'rest':r.id.includes('meeting')||r.id==='hr-auditorium'?'meeting':'office';r.npcAccess=r.id==='hr-custodians'?['custodian']:r.id==='hr-security'?['guard']:['hr-veranda','hr-manager','hr-vp-rj','hr-vp-dingdong'].includes(r.id)?[]:['guard','custodian','musician'];}
 /** Lift hall on the west facade, identical to the other floors' (the shaft lines up), and the corridor. */
 export const HR_HALL:Rect={x:-30,z:0,w:8,d:18};
 export const HR_CORRIDOR:Rect={x:9.25,z:0,w:70.5,d:3};

@@ -4,7 +4,10 @@ import { DEFAULT_AVATAR, ACTIVITIES, ROOMS, entrance, type Avatar, type MoveInpu
 export const PREVIEW_ID='you-preview';
 export class LocalPreview {
  engine=new OfficeEngine(true);
- constructor(avatar?:Avatar,options?:{floor?:import('../shared/building').FloorId;room?:string;crowd?:boolean;activity?:string;at?:string}){try{this.engine.roomSettings=JSON.parse(localStorage.getItem('ooooffice.rooms')||'{}');}catch{};this.engine.add(PREVIEW_ID,PREVIEW_ID,'You',avatar||DEFAULT_AVATAR,'owner','Team');
+ constructor(avatar?:Avatar,options?:{floor?:import('../shared/building').FloorId;room?:string;crowd?:boolean;activity?:string;at?:string;time?:string}){
+  // preview-time=HH:MM starts the office clock at that time of day (it then runs on in real time), to see any part of the staff's day.
+  {const m=/^(\d{1,2}):(\d{2})$/.exec(options?.time??'');if(m){const start=Number(m[1])*60+Number(m[2]),from=Date.now();this.engine.npcs.clock=()=>(start+(Date.now()-from)/60000)%1440;}}
+try{this.engine.roomSettings=JSON.parse(localStorage.getItem('ooooffice.rooms')||'{}');}catch{};this.engine.add(PREVIEW_ID,PREVIEW_ID,'You',avatar||DEFAULT_AVATAR,'owner','Team');
   const actors:Partial<Player>[]=[{id:'demo-1',name:'Alex · demo',x:-10,z:7,rotation:1.2,avatar:{...DEFAULT_AVATAR,skin:'#a56f50',shirt:'#cc9f79',style:'bun'}},{id:'demo-2',name:'Sam · demo',x:-17,z:3.5,rotation:.5,avatar:{...DEFAULT_AVATAR,shirt:'#8c9fba',hair:'#d4bd86',style:'bob'}},{id:'demo-3',name:'Jules · demo',x:-3,z:1.5,rotation:2.4,avatar:{...DEFAULT_AVATAR,shirt:'#bba3c7',accessory:'glasses'}}];
   for(const a of actors){const p=this.engine.add(a.id!,a.id!,a.name!,a.avatar!,'member','Demo');Object.assign(p,a);}
   try{this.engine.inventory=localStorage.getItem('ooooffice.inventory')||'';}catch{/* Preview also works when browser storage is unavailable. */}if(!options?.room&&!options?.activity&&!options?.crowd)this.engine.lobby(this.me);

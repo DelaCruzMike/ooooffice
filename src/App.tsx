@@ -26,7 +26,7 @@ const palettes={skin:['#f2d1b0','#d6a079','#bd875c','#a56f50','#754b37','#50362a
 const loadAvatar=()=>{try{return cleanAvatar(JSON.parse(localStorage.getItem('ooooffice.avatar')||'null'));}catch{return DEFAULT_AVATAR;}};
 const readWelcome=()=>{if(import.meta.env.DEV&&new URLSearchParams(location.search).get('preview-floor'))return false;try{return !localStorage.getItem('ooooffice.redesign-visited');}catch{return true;}};
 function makePreview(){
- const options=import.meta.env.DEV?{floor:FLOORS.find(f=>f.id===new URLSearchParams(location.search).get('preview-floor'))?.id,activity:new URLSearchParams(location.search).get('preview-activity')||undefined,room:new URLSearchParams(location.search).get('preview-room')||undefined,crowd:new URLSearchParams(location.search).get('preview-crowd')==='50',at:new URLSearchParams(location.search).get('preview-at')||undefined}:undefined;
+ const options=import.meta.env.DEV?{floor:FLOORS.find(f=>f.id===new URLSearchParams(location.search).get('preview-floor'))?.id,activity:new URLSearchParams(location.search).get('preview-activity')||undefined,room:new URLSearchParams(location.search).get('preview-room')||undefined,crowd:new URLSearchParams(location.search).get('preview-crowd')==='50',at:new URLSearchParams(location.search).get('preview-at')||undefined,time:new URLSearchParams(location.search).get('preview-time')||undefined}:undefined;
  return new LocalPreview(loadAvatar(),options);
 }
 /** Two-letter tag for the room legend: initials of the room's short name, or its first two letters. */

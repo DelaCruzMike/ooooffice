@@ -74,9 +74,9 @@ test('NPCs repel like magnets: two staff dropped on one spot ease apart and stay
 });
 
 test('over a long run no two NPCs on a floor ever share a spot',()=>{
- const e=new OfficeEngine();for(const [id,floor,x,z] of [['g','G',0,13],['it','1',-28,0],['sm','3',-35,12]] as const){const p=e.add(id,id,id,DEFAULT_AVATAR,'owner','IT');Object.assign(p,{floor,x,z,floors:['1','3']});}
+ const e=new OfficeEngine();e.npcs.clock=()=>10*60;for(const [id,floor,x,z] of [['g','G',0,13],['it','1',-28,0],['sm','3',-35,12]] as const){const p=e.add(id,id,id,DEFAULT_AVATAR,'owner','IT');Object.assign(p,{floor,x,z,floors:['1','3']});}
  let closest=Infinity;
  for(let i=0;i<2400;i++){e.npcs.tick(.05,e.doors,[...e.players.values()]);if(i<20||i%10)continue;const s=e.npcs.states;
-  for(let a=0;a<s.length;a++)for(let b=a+1;b<s.length;b++)if(s[a].floor===s[b].floor)closest=Math.min(closest,Math.hypot(s[a].x-s[b].x,s[a].z-s[b].z));}
+  for(let a=0;a<s.length;a++)for(let b=a+1;b<s.length;b++)if(s[a].floor===s[b].floor&&!s[a].away&&!s[b].away)closest=Math.min(closest,Math.hypot(s[a].x-s[b].x,s[a].z-s[b].z));}
  assert.ok(closest>=.5,`closest pair ${closest.toFixed(2)} m`);
 });

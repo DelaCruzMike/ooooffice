@@ -472,3 +472,15 @@ Branch `graphics-2026-12-07` (from the released `main`). No protocol change (cli
 
 - Released `graphics-2026-12-07` (fast-forwarded to `main` at `58abcb7`). Backend: Render deploy `dep-dcb3q5ojo6nc73daimu0` (live, NPC path search). Frontend: Pages workflow succeeded; live bundle checked (shared vertex-colour material, rolling pool-ball skins in `PoolPanel-*.js`).
 - Rollback: `85337c4` (code `096d7f7`), same protocol, so frontend and backend can roll back independently if needed.
+
+## 2026-12-08 — Administration & HR staff (local review)
+
+Branch `hr-npcs-2026-12-08` (from the released `main`). Protocol 13 (Pages check expects 13).
+
+- `shared/staff.ts`: who works where and when. Office hours 9:00–18:00 Manila: 15-minute break around 10:30 (pantry), lunch around 13:00 (pantry), 15-minute break around 15:30 (veranda); each person staggered by a few minutes. Titles show on name badges.
+- Office staff (profile `office`): Daisy (HR Manager), RJ and Ding Dong (VPs), Adrian, Marie and D (HR), Lars, Edward and Jessica (Recruitment). They work seated at their own desks (typing, reading, phone, look), arrive and leave by the lift one at a time, and are off the floor (and out of snapshots) outside their hours. With nobody on the floor they simply are where the schedule says.
+- Guards (Chester, Jay-R, Raymond) are based in the security room: spells at the monitoring desks or the coffee station between patrols of IT and Social Media. Custodians (Ate Neko, Ate Minda, Joms, and Lai, new) are based in the custodians' room between cleaning rounds of IT, Social Media and Admin & HR. Joms is now a custodian and keeps his guitar breaks. Ronnie, Ate Lorna and Paolo stay on floor 4.
+- Looks: hairstyles, beard, glasses, skirt, leg tattoos from the avatar options; plus per-person height and girth, Marie's pregnancy bump and Ding Dong's left-arm sleeve tattoo (`StaffBody`, applied in `src/render/npc.ts`).
+- NPC movement fixes that help every floor: route steps can no longer cut through thin walls (midpoint check), routes steer round seated people, stalled routes are re-planned after 6 s, an NPC can always walk out of an overlap, and standing up from a sofa or armchair steps clear of it.
+- Preview: `&preview-time=HH:MM` sets the office clock (it then runs on in real time).
+- Validation: 176 tests (new `tests/hr-staff.test.ts`), typecheck pass; checked in the preview at 10:00.
