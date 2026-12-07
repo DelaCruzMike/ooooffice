@@ -55,7 +55,7 @@ const FEATURE_SIGNS:Partial<Record<FloorId,[string,string]>>={'1':['IT DEPARTMEN
 export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor),b=f.bounds,height=floor==='G'?7:3.4;
  // Slab and ceiling follow the floor's own outline; open-air rooms such as the veranda have no ceiling.
  const areas=floorAreas(floor),outdoor=(r:object)=>(r as {roomType?:string}).roomType==='veranda';
- for(const r of areas){a.box('stone floor',r.x,-.1,r.z,r.w,.2,r.d,'#c0c9c4');if(!outdoor(r))a.box('ceiling',r.x,height,r.z,r.w,.15,r.d,'#e3e5de');}
+ for(const r of areas){a.box('stone floor',r.x,-.1,r.z,r.w,.2,r.d,'#c0c9c4');if(!outdoor(r))a.overhead('ceiling',r.x,height,r.z,r.w,.15,r.d,'#e3e5de');}
  // Name placards hang beside doors; open rooms (Commons, veranda) have no door, so no floating title.
  // Floor 3 keeps its original floor finish: wood in the manager's office, warm stone in the Commons and on the veranda,
  // light stone in the pantry and the same grey everywhere else (no per-room colours).
@@ -107,7 +107,7 @@ export function buildFloor(a:OfficeArt,floor:FloorId){const f=floorConfig(floor)
   a.box('sign wash light',0,3.18,-.16,3.2,.05,.14,'#f8f2d8',sign);}
  }
 
- for(const r of areas.filter(r=>!outdoor(r))){const nx=Math.max(1,Math.round(r.w/8)),nz=Math.max(1,Math.round(r.d/8));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)a.box('ceiling light',r.x-r.w/2+(i+.5)*r.w/nx,height-.25,r.z-r.d/2+(j+.5)*r.d/nz,2.3,.06,.4,'#f8f2d8');}
+ for(const r of areas.filter(r=>!outdoor(r))){const nx=Math.max(1,Math.round(r.w/8)),nz=Math.max(1,Math.round(r.d/8));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)a.overhead('ceiling light',r.x-r.w/2+(i+.5)*r.w/nx,height-.25,r.z-r.d/2+(j+.5)*r.d/nz,2.3,.06,.4,'#f8f2d8');}
  // An unfinished floor says so on the far wall of its lift hall, facing the lift.
  if(!f.prepared)a.text(`${f.name}\nFloor under preparation`,b.x+b.w/2-.15,1.8,b.z,8,1.1,'#405950','',Math.PI/2);
  a.batch();for(const r of floorRooms(floor).filter(r=>r.enclosed))for(const [i,e] of doorPositions(r).entries()){const door=new TransformNode(`door-${r.id}${i?`-${i+1}`:''}`,a.scene);door.position.set(e.x,0,e.z);if(r.side==='east'||r.side==='west')door.rotation.y=Math.PI/2;door.metadata={closedRotation:door.rotation.y};a.box('door panel',0,1.35,0,2,2.7,.12,'#7a8e8b',door);a.box('glass inset',0,1.68,.07,1.6,1.5,.025,'#bfd5cf',door,.55);a.doors.set(i?`${r.id}#${i+1}`:r.id,door);}

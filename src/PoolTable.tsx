@@ -5,7 +5,8 @@ import {Camera} from '@babylonjs/core/Cameras/camera';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight';
-import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -44,16 +45,31 @@ export default function PoolTable(props:PoolTableProps){const canvas=useRef<HTML
   box('head string',HEAD_STRING,.052,0,.006,.002,1.7,mat('#e8efe4',.3,0,true));disc('head spot',HEAD_SPOT.x,.052,HEAD_SPOT.z,.012,mat('#e8efe4',.45,0,true));disc('foot spot',FOOT_SPOT.x,.052,FOOT_SPOT.z,.012,mat('#e8efe4',.45,0,true));
   const kitchen=box('kitchen',(-1.8+HEAD_STRING)/2,.053,0,1.8+HEAD_STRING,.002,1.7,mat('#f6f0c8',.12,0,true));
 
-  // Balls: glossy spheres; stripes are white with a coloured band; every object ball shows its number on top.
+  // Balls: glossy spheres painted like real ones (stripes are white with a coloured band, every object ball carries its
+  // number on opposite sides). Each ball turns as it travels, so you can see it roll.
   const shadow=new StandardMaterial('ball shadow',scene);{const tex=new DynamicTexture('ball shadow tex',{width:64,height:64},scene,false),ctx=tex.getContext() as CanvasRenderingContext2D,grad=ctx.createRadialGradient(32,32,6,32,32,31);grad.addColorStop(0,'rgba(0,0,0,.5)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);tex.update();tex.hasAlpha=true;shadow.diffuseTexture=tex;shadow.opacityTexture=tex;shadow.disableLighting=true;shadow.emissiveColor=Color3.Black();}
-  const nodes=new Map<number,TransformNode>();
-  for(let id=0;id<16;id++){const root=new TransformNode('ball '+id,scene),stripe=id>8;
+  /**
+   * The ball's surface as an equirectangular map: at the equator a pixel is the same angle across and down, so the number
+   * circles stay round. The sphere maps the canvas turned half way round at the number, so the digits are drawn turned
+   * too and read upright when the ball rests number up.
+   */
+  const skin=(id:number)=>{const tex=new DynamicTexture('ball skin '+id,{width:256,height:128},scene,true),ctx=tex.getContext() as CanvasRenderingContext2D;
+   ctx.fillStyle=id>8?'#f4f1e6':BALL_COLORS[id];ctx.fillRect(0,0,256,128);if(id>8){ctx.fillStyle=BALL_COLORS[id];ctx.fillRect(0,40,256,48);}
+   if(id>0)for(const u of[64,192]){ctx.fillStyle='#fbf8ee';ctx.beginPath();ctx.arc(u,64,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1c2220';ctx.font=`700 ${id>9?18:22}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.save();ctx.translate(u,64);ctx.rotate(Math.PI);ctx.fillText(String(id),0,1);ctx.restore();}
+   tex.update();const m=new StandardMaterial('ball '+id,scene);m.diffuseTexture=tex;m.specularColor=new Color3(.55,.55,.55);m.specularPower=48;return m;};
+  const nodes=new Map<number,{root:TransformNode;spin:TransformNode}>();let rest=Quaternion.Identity();
+  for(let id=0;id<16;id++){const root=new TransformNode('ball '+id,scene),spin=new TransformNode('ball spin '+id,scene);spin.parent=root;
    const s=MeshBuilder.CreatePlane('shadow',{size:BALL_R*3},scene);s.rotation.x=Math.PI/2;s.position.set(.012,-BALL_R+.003,-.016);s.material=shadow;s.parent=root;s.isPickable=false;
-   const body=MeshBuilder.CreateSphere('ball body',{diameter:BALL_R*2,segments:18},scene);body.material=mat(BALL_COLORS[id],1,.55);body.parent=root;body.isPickable=false;
-   if(stripe)for(const side of[-1,1]){const cap=MeshBuilder.CreateSphere('stripe cap',{diameter:BALL_R*2.02,segments:18,slice:.3},scene);cap.rotation.x=side*Math.PI/2;cap.material=mat('#f4f1e6',1,.55);cap.parent=root;cap.isPickable=false;}
-   if(id>0){const tex=new DynamicTexture('number '+id,{width:64,height:64},scene,true),ctx=tex.getContext() as CanvasRenderingContext2D;ctx.fillStyle='#fbf8ee';ctx.beginPath();ctx.arc(32,32,30,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1c2220';ctx.font='700 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(id),32,34);tex.update();tex.hasAlpha=true;
-    const m=new StandardMaterial('number mat '+id,scene);m.diffuseTexture=tex;m.opacityTexture=tex;m.emissiveColor=new Color3(.85,.85,.85);m.specularColor=Color3.Black();const label=MeshBuilder.CreatePlane('number',{size:BALL_R*.95},scene);label.rotation.x=Math.PI/2;label.position.y=BALL_R+.001;label.material=m;label.parent=root;label.isPickable=false;}
-   root.position.set(0,.106,0);nodes.set(id,root);}
+   const body=MeshBuilder.CreateSphere('ball body',{diameter:BALL_R*2,segments:18},scene);body.material=skin(id);body.parent=spin;body.isPickable=false;
+   // Resting pose: turn the ball so one number faces the camera above the table.
+   if(id===1){const uv=body.getVerticesData(VertexBuffer.UVKind)!,pos=body.getVerticesData(VertexBuffer.PositionKind)!;let best=0,dist=Infinity;for(let i=0;i<uv.length/2;i++){const d=Math.hypot(uv[i*2]-.25,uv[i*2+1]-.5);if(d<dist){dist=d;best=i;}}
+    const from=new Vector3(pos[best*3],pos[best*3+1],pos[best*3+2]).normalize();rest=new Quaternion();Quaternion.FromUnitVectorsToRef(from,Vector3.Up(),rest);}
+   root.position.set(0,.106,0);nodes.set(id,{root,spin});}
+  for(const {spin} of nodes.values())spin.rotationQuaternion=rest.clone();
+  /** Rolling without slipping: a move of d turns the ball by |d| / r about the horizontal axis at right angles to the move. */
+  const placed=new Set<number>();
+  const roll=(spin:TransformNode,dx:number,dz:number)=>{const d=Math.hypot(dx,dz);if(d<1e-5)return;
+   const turn=Quaternion.RotationAxis(new Vector3(dz/d,0,-dx/d),d/BALL_R);spin.rotationQuaternion=turn.multiply(spin.rotationQuaternion!);};
 
   // Shooter overlays: cue stick, guideline, ghost ball, object/deflection lines, ball-in-hand ring and pocket call markers.
   const white=mat('#ffffff',.9,0,true),warn=mat('#ff6b5b',.95,0,true),gold=mat('#f5c542',.95,0,true);
@@ -65,8 +81,12 @@ export default function PoolTable(props:PoolTableProps){const canvas=useRef<HTML
   seg('cue tip',0,.012,.019,.019,'#4f86c6');seg('ferrule',.012,.025,.02,.02,'#f2ede0');seg('shaft',.037,.95,.021,.03,'#e7c99a');seg('joint',.987,.03,.031,.031,'#2c2c2c');seg('butt',1.017,.5,.031,.04,'#5a2f1d');seg('wrap',1.2,.25,.041,.041,'#232323');cueRoot.position.y=.2;
 
   const place=(m:Mesh,from:TablePoint,dir:TablePoint,length:number)=>{m.setEnabled(length>.004);m.position.x=from.x+dir.x*length/2;m.position.z=from.z+dir.z*length/2;m.rotation.y=Math.atan2(dir.x,dir.z);m.scaling.z=length;};
+  // Development only: lets the browser console inspect the table.
+  if(import.meta.env.DEV)(window as unknown as {poolScene?:Scene}).poolScene=scene;
   engine.runRenderLoop(()=>{const s=state.current,g=s.game,t=performance.now()/1000;
-   for(const b of g.balls){const n=nodes.get(b.id)!;const at=b.id===0&&s.cue?s.cue:b;n.setEnabled(b.pocket===null||b.id===0&&!!s.cue);if(b.id===0&&s.cue)n.position.set(at.x,.106,at.z);else{n.position.x+=(at.x-n.position.x)*.45;n.position.z+=(at.z-n.position.z)*.45;}}
+   for(const b of g.balls){const {root:n,spin}=nodes.get(b.id)!;const at=b.id===0&&s.cue?s.cue:b;n.setEnabled(b.pocket===null||b.id===0&&!!s.cue);if(b.id===0&&s.cue)n.position.set(at.x,.106,at.z);else{const gap=Math.hypot(at.x-n.position.x,at.z-n.position.z);
+     // A ball that appears or is re-racked jumps into place, numbers up; otherwise it glides and rolls the way it moves.
+     if(!placed.has(b.id)||gap>1.2){n.position.set(at.x,.106,at.z);spin.rotationQuaternion=rest.clone();placed.add(b.id);}else{const dx=(at.x-n.position.x)*.45,dz=(at.z-n.position.z)*.45;n.position.x+=dx;n.position.z+=dz;roll(spin,dx,dz);}}}
    const cue=s.cue||g.balls[0],aim=s.aiming?poolAim(g,s.angle,cue):null,dir={x:Math.cos(s.angle),z:Math.sin(s.angle)};
    const ok=!!aim&&(aim.hit===null||s.legal(aim.hit));
    aimLine.setEnabled(!!aim);ghost.setEnabled(!!aim&&ok);ghostWarn.setEnabled(!!aim&&!ok);for(const c of cross)c.setEnabled(!!aim&&!ok);objectLine.setEnabled(false);tangentLine.setEnabled(false);

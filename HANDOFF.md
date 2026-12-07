@@ -455,3 +455,15 @@ Branch `sales-floor-2026-12-04` (from the released `main`), pushed for backup; n
 - Released `sales-floor-2026-12-04` (fast-forwarded to `main`, floor 4 code at `096d7f7`). Backend: Render deploy `dep-dcau9cl9el5s73ap6qp0`, `/health` reports protocol 12. Frontend: published by the Pages workflow on this commit.
 - Incident: the repository was made private on 2026-12-05. Render could not fetch it (GitHub 404) and GitHub Pages switched itself off (free plan). The repo was made public again and Pages re-enabled (Source: GitHub Actions) on 2026-12-07. If the repo ever goes private again, both break the same way.
 - Next: the user plans to buy a domain. Moving to it needs the Pages custom domain and DNS, a build with base `/`, the new origin in Render's `FRONTEND_ORIGINS`, and the Supabase auth redirect URLs. Admin & HR NPCs are still to come.
+
+## 2026-12-07 — Graphics and performance pass (local review)
+
+Branch `graphics-2026-12-07` (from the released `main`). No protocol change (client rendering and server path search only).
+
+- Pool: balls are painted like real ones (equirectangular skin: colour, stripe band, a number on each side) and roll as they move (rotation of |d|/r about the axis at right angles to the move). New or re-racked balls snap into place number up.
+- Lighting: softer fill (hemispheric 0.74) plus a warm key light (0.5) that casts furniture shadows. The shadow map (2048, PCF) is drawn once per floor (`REFRESHRATE_RENDER_ONCE`) from static geometry inside the floor bounds only; off in Low quality and in the lift car. Slightly more contrast (image processing 1.12). Monitor screens glow softly.
+- Draw calls: plain coloured parts share one vertex-colour material (`OfficeArt.paint`), merged per 24 m cell; ceilings and ceiling lights keep their own material (`overhead`) so they cast no shadow. Characters merge their parts per joint (`compactRig`). Scene picking is off (nothing uses it).
+- Measured at 1280 x 800 (scene.render() CPU time, draw calls), before → after: Lobby 3.0 ms / 514 → 0.9 ms / 241; IT 3.3 / 613 → 1.0 / 351; Admin & HR 1.2 / 158 → 0.4 / 70; Social Media 1.9 / 259 → 0.3 / 85; Chatting & Sales 3.8 / 221 → 2.1 / 131.
+- Server: NPC A* uses a binary heap and caches walkability per search: 2.1 → 0.5 ms (IT), 4.2 → 0.9 ms (SM), 19 → 2 ms (Chatting & Sales) per search, same paths found.
+- Dev only: `window.officeScene` / `window.poolScene` handles and `renderMs`/`drawCalls` in the canvas `data-render-metrics`.
+- Validation: 170 tests, typecheck and build pass; visual check in the preview (forced renders, the app window was closed).

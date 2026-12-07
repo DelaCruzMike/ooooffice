@@ -37,8 +37,17 @@ const CAT_ROOM=IT_ROOMS.find(r=>r.id==='it-manager')!;
 const personalSpace=(n:Pick<NpcState,'profile'>)=>n.profile==='cat'?.35:.5;
 export function pathfind(from:Vec,to:Vec,floor:FloorId,doors:Doors,cat=false,profile='navigation'):Vec[]{const key=(p:Vec)=>`${p.x},${p.z}`,start={x:Math.round(from.x),z:Math.round(from.z)},goal={x:Math.round(to.x),z:Math.round(to.z)};
  const valid=(p:Vec)=>floorCanStand(p,floor,cat?.18:.3)&&(cat?floorRoomAt(p,floor)==='it-manager':(profile==='navigation'||npcAllowedRoom(floorRoomAt(p,floor),profile)))&&!floorRooms(floor).some(r=>doors[r.id]?.closed&&doorRects(r.id).some(d=>inside(p,d,.45)))&&Math.hypot(p.x-floorConfig(floor).landing.x,p.z-floorConfig(floor).landing.z)>1.5;
- if(!valid(goal))return [];const open=[start],came=new Map<string,Vec>(),cost=new Map([[key(start),0]]),closed=new Set<string>();let count=0;
- while(open.length&&count++<5000){open.sort((a,b)=>(cost.get(key(a))!+Math.abs(a.x-goal.x)+Math.abs(a.z-goal.z))-(cost.get(key(b))!+Math.abs(b.x-goal.x)+Math.abs(b.z-goal.z)));const p=open.shift()!,k=key(p);if(closed.has(k))continue;if(k===key(goal)){const path:Vec[]=[];let q=p;while(key(q)!==key(start)){path.unshift(q);q=came.get(key(q))!;}return path;}closed.add(k);for(const [x,z]of[[1,0],[-1,0],[0,1],[0,-1]]){const q={x:p.x+x,z:p.z+z},next=key(q),c=cost.get(k)!+1;if(valid(q)&&!closed.has(next)&&c<(cost.get(next)??Infinity)){cost.set(next,c);came.set(next,p);open.push(q);}}}return [];
+ if(!valid(goal))return [];
+ // A* on a 1 m grid. The open list is a binary heap ordered by cost + distance left (stale entries are skipped when
+ // popped), and each cell's walkability is checked once per search.
+ const cost=new Map([[key(start),0]]),came=new Map<string,Vec>(),closed=new Set<string>(),ok=new Map<string,boolean>(),h=(p:Vec)=>Math.abs(p.x-goal.x)+Math.abs(p.z-goal.z);
+ const heap:{f:number;p:Vec}[]=[{f:h(start),p:start}];
+ const push=(f:number,p:Vec)=>{heap.push({f,p});let i=heap.length-1;while(i>0){const up=(i-1)>>1;if(heap[up].f<=heap[i].f)break;[heap[up],heap[i]]=[heap[i],heap[up]];i=up;}};
+ const pop=()=>{const top=heap[0],last=heap.pop()!;if(heap.length){heap[0]=last;let i=0;for(;;){const l=i*2+1,r=l+1;let m=i;if(l<heap.length&&heap[l].f<heap[m].f)m=l;if(r<heap.length&&heap[r].f<heap[m].f)m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+ let count=0;const goalKey=key(goal);
+ while(heap.length&&count++<5000){const p=pop().p,k=key(p);if(closed.has(k))continue;if(k===goalKey){const path:Vec[]=[];let q=p;while(key(q)!==key(start)){path.unshift(q);q=came.get(key(q))!;}return path;}closed.add(k);
+  for(const [x,z]of[[1,0],[-1,0],[0,1],[0,-1]]){const q={x:p.x+x,z:p.z+z},next=key(q),c=cost.get(k)!+1;if(closed.has(next)||c>=(cost.get(next)??Infinity))continue;let walkable=ok.get(next);if(walkable===undefined){walkable=valid(q);ok.set(next,walkable);}if(!walkable)continue;cost.set(next,c);came.set(next,p);push(c+h(q),q);}}
+ return [];
 }
 export class NpcSystem {
  states:NpcState[]=definitions.map(([name,floor,profile,x,z],variant)=>({id:`npc-${variant}`,name,floor,profile,variant,x,z,y:barGuest(variant)?.3:0,rotation:profile==='bartender'?-Math.PI/2:barGuest(variant)?Math.PI/2:profile==='receptionist'?0:variant,animation:barGuest(variant)?'chat':'idle',bubble:'',bubbleUntil:0,...(barGuest(variant)?{seat:`lobby-stool-${z}-seat`}:{})}));

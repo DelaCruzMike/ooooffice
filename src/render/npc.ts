@@ -23,6 +23,7 @@ export class NpcRig {
   this.servingGlass=this.drinkProp(this.avatar.rightElbow,'#bd8c50');
  }
  if(n.profile==='musician'){this.guitar=new TransformNode('guitar strap rig',a.scene);this.guitar.parent=this.root;this.guitar.position.set(.28,1.05,.32);const body=a.sphere('guitar body',0,-.12,0,.55,'#b58b56',this.guitar);body.scaling.set(.8,1,.25);const upper=a.sphere('guitar upper bout',0,.12,0,.36,'#b58b56',this.guitar);upper.scaling.z=.3;a.cyl('guitar sound hole',0,-.05,.08,.14,.015,'#3f332a',this.guitar).rotation.x=Math.PI/2;a.box('guitar neck',0,.48,0,.09,.65,.07,'#765338',this.guitar);a.box('guitar headstock',0,.85,0,.14,.18,.07,'#9f7848',this.guitar);for(let i=0;i<6;i++)a.box('guitar string',(i-2.5)*.011,.3,.095,.003,1.1,.003,'#d9d2b5',this.guitar);a.box('guitar strap',-.15,.17,-.04,.06,.9,.04,'#4a4840',this.guitar);}
+ this.a.compactRig(this.root);
  }
  private drinkProp(parent:TransformNode,color:string):TransformNode{
   const cup=new TransformNode('handheld drink',this.a.scene);cup.parent=parent;cup.position.set(0,-.35,.08);

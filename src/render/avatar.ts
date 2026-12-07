@@ -72,6 +72,7 @@ export class AvatarRig {
  art.box('company ID',0,1.09,.25,.19,.25,.025,p.approved?'#f3efe1':'#d7d3c9',this.root);
  art.text(`${p.name}\n${p.approved?p.department:'Visitor'}\n${p.approved?p.role:'Awaiting approval'}`,0,1.09,.268,.18,.2,'#35443e','',Math.PI,this.root);
  this.label=art.text(p.id===myId?'You':p.name,0,2.04,0,1.45,.25,'#eef0e3','#3d5148',0,this.root);this.label.billboardMode=Mesh.BILLBOARDMODE_ALL;
+ art.compactRig(this.root);
  }
  update(p:Player,t:number,dt:number,myId:string,me:Player|undefined,frame:number){
  this.shadow.position.set(p.x,(p.floor==='3'?groundHeight(p):floorGroundHeight(p,p.floor))+.065,p.z);this.shadow.setEnabled(!p.bed);this.shadow.visibility=.65/(1+Math.max(0,p.y-(p.floor==='3'?groundHeight(p):floorGroundHeight(p,p.floor))));

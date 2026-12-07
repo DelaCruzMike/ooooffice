@@ -1,22 +1,45 @@
 import { Scene } from '@babylonjs/core/scene';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3,Matrix,Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { ROOMS,entrance,type Furniture,type OfficeRoom,type Doors } from '../../shared/world';
+/** Monitor screen colours: drawn with a soft glow. */
+const SCREEN_COLORS=new Set(['#a6c4c8','#9cc0c4']);
 export class OfficeArt {
  ambient:{root:TransformNode;axis:'x'|'z';base:number;amplitude:number;speed:number}[]=[];
  signs=new Map<string,{mesh:Mesh;name:string}>();
  mats=new Map<string,StandardMaterial>();private shadowMat?:StandardMaterial;doors=new Map<string,TransformNode>();fish:TransformNode[]=[];effects:Mesh[]=[];
  constructor(public scene:Scene){}
+ /**
+  * Plain opaque parts all share one material and carry their colour in their vertices, so a whole area of the floor can be
+  * merged into one mesh and drawn in one call. Monitor screens share a second, softly glowing one.
+  */
+ private solid?:StandardMaterial;private glows=new Map<string,StandardMaterial>();
+ solidMaterial(){if(!this.solid){const m=new StandardMaterial('vertex colour',this.scene);m.diffuseColor=Color3.White();m.specularColor=new Color3(.07,.07,.07);this.solid=m;}return this.solid;}
+ private glowMaterial(color:string){let m=this.glows.get(color);if(!m){m=new StandardMaterial(`screen glow ${color}`,this.scene);m.diffuseColor=new Color3(.62,.62,.62);m.emissiveColor=Color3.FromHexString(color).scale(.42);m.specularColor=new Color3(.25,.25,.25);m.specularPower=64;this.glows.set(color,m);}return m;}
+ paint(mesh:Mesh,color:string){const c=Color3.FromHexString(color),n=mesh.getTotalVertices(),data=new Float32Array(n*4);for(let i=0;i<n;i++){data[i*4]=c.r;data[i*4+1]=c.g;data[i*4+2]=c.b;data[i*4+3]=1;}mesh.setVerticesData(VertexBuffer.ColorKind,data);mesh.material=SCREEN_COLORS.has(color)?this.glowMaterial(color):this.solidMaterial();return mesh;}
+ /** Parts that move after the floor is built (doors, lift doors, fish, swaying décor): no baked shadow for them. */
+ moving(mesh:Mesh|import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh){return Boolean(mesh.metadata?.liftDoor)||[...this.doors.values()].some(d=>mesh.isDescendantOf(d))||this.fish.some(f=>mesh.isDescendantOf(f))||this.ambient.some(a=>mesh.isDescendantOf(a.root));}
+ /**
+  * Characters are built from many small parts hung on joints (head, arms, knees…). Parts on the same joint never move
+  * relative to each other, so they are merged into one mesh per joint and material: a person draws in about a dozen calls
+  * instead of thirty. Joints, props and anything toggled on its own stay separate.
+  */
+ compactRig(root:TransformNode){for(const node of [root,...root.getChildTransformNodes(false)]){const groups=new Map<number,Mesh[]>();
+  for(const child of node.getChildMeshes(true))if(child instanceof Mesh&&child.material&&!child.billboardMode&&!child.getChildren().length&&(child.material===this.solid||child.material.name.startsWith('screen glow'))){const list=groups.get(child.material.uniqueId)??[];list.push(child);groups.set(child.material.uniqueId,list);}
+  for(const list of groups.values()){if(list.length<2)continue;for(const m of list){/* Bake only the part's own transform (relative to its joint), then merge in joint space. */const local=Matrix.Compose(m.scaling,m.rotationQuaternion??Quaternion.RotationYawPitchRoll(m.rotation.y,m.rotation.x,m.rotation.z),m.position);m.bakeTransformIntoVertices(local);m.position.setAll(0);m.rotation.setAll(0);m.rotationQuaternion=null;m.scaling.setAll(1);m.parent=null;}const merged=Mesh.MergeMeshes(list,true,true);if(merged){merged.parent=node;merged.isPickable=false;merged.name=`${node.name} parts`;}}}}
+ /** A box with its own colour material: ceilings and ceiling lights, kept out of the merged geometry so they cast no shadow. */
+ overhead(name:string,x:number,y:number,z:number,w:number,h:number,d:number,color:string){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},this.scene);m.position.set(x,y,z);m.material=this.mat(color);return m;}
  mat(color:string,alpha=1,emissive=false){const key=`${color}-${alpha}-${emissive}`;if(!this.mats.has(key)){const m=new StandardMaterial(key,this.scene);m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(.07,.07,.07);m.alpha=alpha;if(alpha<1)m.backFaceCulling=false;if(emissive){m.emissiveColor=Color3.FromHexString(color);m.disableLighting=true;}this.mats.set(key,m);}return this.mats.get(key)!;}
  shadowMaterial(){if(!this.shadowMat){const tex=new DynamicTexture('soft contact shadow',{width:64,height:64},this.scene,false),ctx=tex.getContext() as CanvasRenderingContext2D;const gradient=ctx.createRadialGradient(32,32,4,32,32,31);gradient.addColorStop(0,'rgba(0,0,0,.42)');gradient.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);tex.update();const mat=new StandardMaterial('soft shadow',this.scene);mat.diffuseTexture=tex;mat.opacityTexture=tex;mat.disableLighting=true;mat.emissiveColor=Color3.Black();mat.zOffset=-1;this.shadowMat=mat;}return this.shadowMat;}
- box(name:string,x:number,y:number,z:number,w:number,h:number,d:number,color:string,parent?:TransformNode,alpha=1){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},this.scene);m.position.set(x,y,z);m.material=this.mat(color,alpha);if(parent)m.parent=parent;return m;}
- cyl(name:string,x:number,y:number,z:number,diam:number,h:number,color:string,parent?:TransformNode,top=diam){const m=MeshBuilder.CreateCylinder(name,{diameterBottom:diam,diameterTop:top,height:h,tessellation:10},this.scene);m.position.set(x,y,z);m.material=this.mat(color);if(parent)m.parent=parent;return m;}
- sphere(name:string,x:number,y:number,z:number,d:number,color:string,parent?:TransformNode){const m=MeshBuilder.CreateSphere(name,{diameter:d,segments:3},this.scene);m.position.set(x,y,z);m.material=this.mat(color);if(parent)m.parent=parent;return m;}
+ box(name:string,x:number,y:number,z:number,w:number,h:number,d:number,color:string,parent?:TransformNode,alpha=1){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},this.scene);m.position.set(x,y,z);if(alpha<1)m.material=this.mat(color,alpha);else this.paint(m,color);if(parent)m.parent=parent;return m;}
+ cyl(name:string,x:number,y:number,z:number,diam:number,h:number,color:string,parent?:TransformNode,top=diam){const m=MeshBuilder.CreateCylinder(name,{diameterBottom:diam,diameterTop:top,height:h,tessellation:10},this.scene);m.position.set(x,y,z);this.paint(m,color);if(parent)m.parent=parent;return m;}
+ sphere(name:string,x:number,y:number,z:number,d:number,color:string,parent?:TransformNode){const m=MeshBuilder.CreateSphere(name,{diameter:d,segments:3},this.scene);m.position.set(x,y,z);this.paint(m,color);if(parent)m.parent=parent;return m;}
  tube(name:string,a:Vector3,b:Vector3,diam:number,color:string,parent?:TransformNode){const m=this.cyl(name,0,0,0,diam,Vector3.Distance(a,b),color,parent);m.position.copyFrom(a.add(b).scale(.5));m.rotationQuaternion=undefined as never;const direction=b.subtract(a).normalize();m.rotation.x=Math.acos(Math.max(-1,Math.min(1,direction.y)));m.rotation.y=Math.atan2(direction.x,direction.z);return m;}
  private textCache=new Map<string,{mat:StandardMaterial;refs:number}>();
  text(text:string,x:number,y:number,z:number,w:number,h:number,color='#edf0e6',bg='',rotation=0,parent?:TransformNode){const cacheKey=JSON.stringify([text,color,bg]);let entry=this.textCache.get(cacheKey);if(!entry){const tex=new DynamicTexture(`text-${text}`,{width:1024,height:256},this.scene,false),ctx=tex.getContext() as CanvasRenderingContext2D;ctx.clearRect(0,0,1024,256);if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,1024,256);}ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;
@@ -92,7 +115,15 @@ export class OfficeArt {
  placard(r:OfficeRoom){const e=entrance(r),south=r.side==='south',west=r.side==='west',east=r.side==='east',vertical=west||east;let x=e.x+(south?-2:west?-.13:east?.13:2),z=e.z+(south?.13:vertical?-2:-.13),rotation=south?Math.PI:west?Math.PI/2:east?-Math.PI/2:0;if(r.id==='lounge'){x=-8.1;z=11.16;}
  this.box('placard mount',x,1.65,z,vertical?.09:1.85,.58,vertical?1.85:.09,'#475c53');const mesh=this.text(`${r.name.toUpperCase()}`,x+(west?-.065:east?.065:0),1.65,z+(south?.065:vertical?0:-.065),1.75,.48,'#eee9d7','',rotation);this.signs.set(r.id,{mesh,name:r.name});}
  syncSigns(){for(const r of ROOMS){const s=this.signs.get(r.id);if(!s||s.name===r.name)continue;const mat=s.mesh.material as StandardMaterial,tex=mat.diffuseTexture as DynamicTexture,ctx=tex.getContext() as CanvasRenderingContext2D;ctx.clearRect(0,0,1024,256);ctx.fillStyle='#eee9d7';ctx.textAlign='center';ctx.font=`600 ${Math.min(64,Math.floor(950/(r.name.length*.62)))}px sans-serif`;ctx.fillText(r.name.toUpperCase(),512,128);tex.update();s.name=r.name;}}
- batch(){const groups=new Map<StandardMaterial,Mesh[]>();for(const mesh of [...this.scene.meshes]){if(!(mesh instanceof Mesh)||mesh.hasInstances||mesh.billboardMode||!mesh.material||mesh.material.name.startsWith('label-')||(this.fish.some(f=>mesh.isDescendantOf(f))||this.ambient.some(a=>mesh.isDescendantOf(a.root))))continue;const m=mesh.material as StandardMaterial;const list=groups.get(m)||[];list.push(mesh);groups.set(m,list);}for(const list of groups.values())if(list.length>1){const merged=Mesh.MergeMeshes(list,true,true);if(merged)merged.isPickable=false;}for(const mesh of this.scene.meshes)if(!mesh.billboardMode&&!(this.fish.some(f=>mesh.isDescendantOf(f))||this.ambient.some(a=>mesh.isDescendantOf(a.root))))mesh.freezeWorldMatrix();}
+ /**
+  * Merge static meshes that share a material. The shared vertex-colour material is merged per 24 m cell, so each piece can
+  * still be culled when it is off screen. Returns the merged pieces.
+  */
+ batch(){const groups=new Map<string,Mesh[]>(),cell=24;for(const mesh of [...this.scene.meshes]){if(!(mesh instanceof Mesh)||mesh.hasInstances||mesh.billboardMode||!mesh.material||mesh.material.name.startsWith('label-')||(this.fish.some(f=>mesh.isDescendantOf(f))||this.ambient.some(a=>mesh.isDescendantOf(a.root))))continue;
+  let key=mesh.material.uniqueId+'';if(mesh.material===this.solid||this.glows.has(mesh.material.name.replace('screen glow ',''))){const p=mesh.computeWorldMatrix(true).getTranslation();key+=`@${Math.floor(p.x/cell)},${Math.floor(p.z/cell)}`;}
+  const list=groups.get(key)||[];list.push(mesh);groups.set(key,list);}
+  const merged:Mesh[]=[];for(const list of groups.values())if(list.length>1){const m=Mesh.MergeMeshes(list,true,true);if(m){m.isPickable=false;merged.push(m);}}else merged.push(list[0]);
+  for(const mesh of this.scene.meshes)if(!mesh.billboardMode&&!(this.fish.some(f=>mesh.isDescendantOf(f))||this.ambient.some(a=>mesh.isDescendantOf(a.root))))mesh.freezeWorldMatrix();return merged;}
  syncDoors(doors:Doors){for(const[id,node]of this.doors){node.setEnabled(Boolean(doors[id.split('#')[0]]?.closed));node.rotation.y=node.metadata?.closedRotation||0;}}
  animate(t:number,low:boolean){for(const a of this.ambient)a.root.position[a.axis]=a.base+Math.sin(t*a.speed)*a.amplitude;if(low&&Math.floor(t*30)%3)return;for(const f of this.fish){f.position.x=f.metadata.x+Math.sin(t*.8+f.metadata.phase)*.22;f.position.z=f.metadata.z+Math.sin(t+f.metadata.phase)*.12;f.rotation.y=Math.cos(t*.8+f.metadata.phase)>0?0:Math.PI;}}
 }
