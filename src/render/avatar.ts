@@ -77,7 +77,8 @@ export class AvatarRig {
  update(p:Player,t:number,dt:number,myId:string,me:Player|undefined,frame:number){
  this.shadow.position.set(p.x,(p.floor==='3'?groundHeight(p):floorGroundHeight(p,p.floor))+.065,p.z);this.shadow.setEnabled(!p.bed);this.shadow.visibility=.65/(1+Math.max(0,p.y-(p.floor==='3'?groundHeight(p):floorGroundHeight(p,p.floor))));
  const distance=me?Math.hypot(me.x-p.x,me.z-p.z):0;this.root.setEnabled(distance<28||p.id===myId);if(!this.root.isEnabled()){this.shadow.setEnabled(false);return;}this.label.setEnabled(p.id!==myId&&distance<14);
- this.root.position.x+=(p.x-this.root.position.x)*Math.min(1,dt*18);this.root.position.z+=(p.z-this.root.position.z)*Math.min(1,dt*18);
+ // Other people and staff arrive ten times a second: glide over the whole gap instead of hopping. You follow your own prediction closely.
+ const follow=Math.min(1,dt*(p.id===myId?18:8));this.root.position.x+=(p.x-this.root.position.x)*follow;this.root.position.z+=(p.z-this.root.position.z)*follow;
  const angle=Math.atan2(Math.sin(p.rotation-this.root.rotation.y),Math.cos(p.rotation-this.root.rotation.y));this.root.rotation.y+=angle*Math.min(1,dt*16);
  this.root.rotation.x=0;this.root.rotation.z=0;this.root.position.y=p.y;
  if(distance>18&&frame%3)return;

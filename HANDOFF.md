@@ -498,3 +498,14 @@ Branch `hr-npcs-2026-12-08` (from the released `main`). Protocol 13 (Pages check
 - Render `FRONTEND_ORIGINS` = `https://ooooffice.org,https://www.ooooffice.org,https://delacruzmike.github.io` (deploy `dep-dcbqd5uq1p3s73bhr7o0`).
 - Still to do by the user: Cloudflare DNS records for GitHub Pages (DNS only), GitHub Settings → Pages → Custom domain `ooooffice.org` + Enforce HTTPS, Supabase Auth → URL Configuration (Site URL and redirect URLs).
 - 2026-12-08: ooooffice.org is live on GitHub Pages (Cloudflare DNS: four A records to 185.199.108–111.153 and `www` CNAME to delacruzmike.github.io, all DNS only; Let's Encrypt certificate issued). The github.io address forwards to ooooffice.org. Pending on the user: tick Enforce HTTPS, and Supabase Auth URL configuration for Google sign-in on the new address.
+
+## 2026-12-08 — Smoother live play (local review)
+
+Branch `smooth-2026-12-08`. No protocol change.
+
+- "Your look" preview: it rebuilt the character every frame (it compared the outfit with a differently shaped string); now it rebuilds only when the outfit changes.
+- Your own movement: the client keeps its prediction through normal network delay (the server in Oregon is ~0.2–0.3 s round trip from Manila) and only snaps to the server when they disagree by 2.5 m or more; after you stop for 0.7 s it settles onto the server position. Before, any gap over 0.75 m snapped you back, which happened constantly when walking or sprinting.
+- Other people and staff glide over the whole 100 ms between server updates (follow rate 8/s instead of 18/s).
+- Server: movement input counts as current for 600 ms (was 300 ms), so a network hiccup doesn't stop you.
+- Start-up: the page starts waking the server as soon as it opens, and `.github/workflows/keep-warm.yml` pings `/health` every 5 minutes so the free Render instance doesn't sleep (works once on `main`).
+- Measured: Render shows the server using ~0.01–0.04 of its 0.15 CPU while playing, 110 MB of 512 MB; local frames stay under 25 ms. Floor builds when arriving by lift: 0.1–0.3 s, 0.74 s for floor 4 on a fast Mac.
