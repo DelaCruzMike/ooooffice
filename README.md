@@ -63,7 +63,7 @@ The app never records or starts an egress job. Free voice allowances are finite:
 
 1. The configured server is https://ooooffice-server.onrender.com (Singapore, free plan). A separate installation can use `render.yaml`. Keep one running instance and select the free plan only.
 2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OWNER_EMAIL`, the three LiveKit variables, and `FRONTEND_ORIGINS`.
-3. `FRONTEND_ORIGINS` must contain exact **origins**, such as `https://delacruzmike.github.io` (no `/ooooffice/` path). Multiple local/pilot origins can be comma-separated.
+3. `FRONTEND_ORIGINS` must contain exact **origins**, such as `https://ooooffice.org` or `https://delacruzmike.github.io` (no `/ooooffice/` path). Multiple local/pilot origins can be comma-separated.
 4. The health route is `/health`. The server must support HTTPS and secure WebSockets through Render's public URL. Set the browser's `VITE_SERVER_URL` to that **HTTPS** URL.
 
 Free Render instances sleep after inactivity; the joining interface wakes the server and shows a startup message. Server restarts clear positions, seat/bed claims, messages, room locks, and all game sessions. Saved profiles, memberships, and work links remain in Supabase. A restart ends the office visit; use the rejoin control to reconnect. The app does not silently turn the microphone back on after a disconnected visit.

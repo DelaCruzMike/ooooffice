@@ -23,7 +23,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          # Relative asset paths: the same build works on ooooffice.org and on the github.io address.
+          BASE_PATH: ./
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}

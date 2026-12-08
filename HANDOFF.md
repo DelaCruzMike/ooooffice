@@ -490,3 +490,10 @@ Branch `hr-npcs-2026-12-08` (from the released `main`). Protocol 13 (Pages check
 
 - Released `hr-npcs-2026-12-08` (fast-forwarded to `main` at `da58b93`). Backend: Render deploy `dep-dcbj0ugn74is7393gl20`, `/health` reports protocol 13. Frontend: Pages workflow succeeded; live bundle checked (staff names, `npc:talk`, protocol 13).
 - Rollback: `6af0b7c` (code `58abcb7`) / protocol 12 — roll frontend and backend back together.
+
+## 2026-12-08 — Moving to ooooffice.org
+
+- Domain `ooooffice.org` (Cloudflare Registrar, the user's personal Cloudflare account). Website stays on GitHub Pages with a custom domain; Cloudflare only does DNS.
+- The build now uses relative asset paths (`BASE_PATH: ./` in the Pages workflow) so the same build works at `/` and `/ooooffice/`; the Google sign-in return address is worked out from the page (`siteHome()` in `src/App.tsx`).
+- Render `FRONTEND_ORIGINS` = `https://ooooffice.org,https://www.ooooffice.org,https://delacruzmike.github.io` (deploy `dep-dcbqd5uq1p3s73bhr7o0`).
+- Still to do by the user: Cloudflare DNS records for GitHub Pages (DNS only), GitHub Settings → Pages → Custom domain `ooooffice.org` + Enforce HTTPS, Supabase Auth → URL Configuration (Site URL and redirect URLs).

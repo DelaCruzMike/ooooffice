@@ -12,7 +12,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
     npm test                      # node:test suite (177 tests on 2026-12-08)
     npm run typecheck
-    npm run build -- --base=/ooooffice/
+    npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
     npm run loadtest:building     # isolated 50-client local load test
 
@@ -31,7 +31,7 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 
 ## Deploying
 
-- Push to `main` runs `.github/workflows/pages.yml`: tests, build, then **waits for the backend `/health` to report the same protocol** before publishing to https://delacruzmike.github.io/ooooffice/.
+- Push to `main` runs `.github/workflows/pages.yml`: tests, build, then **waits for the backend `/health` to report the same protocol** before publishing to GitHub Pages: https://ooooffice.org (custom domain, Cloudflare DNS on the user's personal account; the old https://delacruzmike.github.io/ooooffice/ address redirects there once the custom domain is set).
 - Render (`ooooffice-server`, service `srv-dbn6vf6c6qcc73crcd3g`, workspace "Michael's workspace") says auto-deploy is on for `main`, but it has never fired: every deploy so far was triggered manually. After pushing, check the deploy list; if nothing is queued, trigger the deploy with the Render connector, then confirm https://ooooffice-server.onrender.com/health shows the new protocol.
 - If the Pages run timed out waiting for the backend, push again or re-run the workflow once the backend is live.
 - Any change to shared geometry, movement or messages needs a `PROTOCOL_VERSION` bump in `shared/world.ts` **and** the matching number in the Pages workflow check. Backend goes first, frontend follows.
