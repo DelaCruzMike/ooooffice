@@ -47,3 +47,16 @@ test('door privacy waits for stationary outside listeners and fails closed on cl
  const old=structuredClone(r.engine.doors);r.voiceSessions.set('a','3:private:csr:v1');r.voiceRemoval=async()=>{throw new Error('offline');};r.engine.doors.csr.closed=false;r.coordinateDoors(old);await new Promise(done=>setTimeout(done,0));assert.equal(r.engine.doors.csr.closed,true);assert.equal(r.doorTransaction,false);
 });
 test('full snapshot resets delta baseline so earlier floor occupants are removed',()=>{const r=new OfficeRoom(),p=r.engine.add('a','a','A',DEFAULT_AVATAR,'member','Team');r.engine.add('b','b','B',DEFAULT_AVATAR,'member','Team');let snapshot!:Snapshot;const c={sessionId:'a',send:(_t:string,s:Snapshot)=>snapshot=s} as unknown as Client;r.sendSnapshot(c);assert.equal(snapshot.players.length,2);r.engine.lobby(p);r.sendSnapshot(c);assert.equal(snapshot.players.length,1);assert.equal(snapshot.players[0].floor,'G');});
+test('re-checking sign-ins: a refused token removes the person, a passing Supabase outage does not',async()=>{
+  const {AccessDenied}=await import('../server/services.js');
+  const room=new OfficeRoom();const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',avatar:DEFAULT_AVATAR,approved:true,floors:['3' as const]};
+  const fake=(id:string)=>({sessionId:id,send:()=>{},leave:()=>{}}) as unknown as Client;room.identityResolver=async()=>identity;await room.onJoin(fake('a'),{},{identity,token:'t'});assert.equal(room.engine.players.size,1);
+  room.identityResolver=async()=>{throw new Error('Sign-in could not be checked just now.');};await room.revalidate();assert.equal(room.engine.players.size,1,'outage: still here');
+  room.identityResolver=async()=>{throw new AccessDenied('Please sign in again.');};await room.revalidate();assert.equal(room.engine.players.size,0,'refused: removed');
+});
+test('per-address limit: a flood is turned away, the next window is open again',async()=>{
+  const {allow,clientAddress}=await import('../server/limits.js');
+  assert.equal(clientAddress({'x-forwarded-for':'203.0.113.9, 10.0.0.1'}),'203.0.113.9');assert.equal(clientAddress({},'::1'),'::1');
+  let ok=0;for(let i=0;i<500;i++)if(allow('test:flood',300,50))ok++;assert.equal(ok,300);
+  await new Promise(r=>setTimeout(r,60));assert.equal(allow('test:flood',300,50),true);
+});

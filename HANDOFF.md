@@ -515,3 +515,15 @@ Branch `smooth-2026-12-08`. No protocol change.
 - Released `smooth-2026-12-08` (fast-forwarded to `main` at `e6a6a89`). Backend: Render deploy `dep-dcbqumbrjlhs73cedmm0`, `/health` reports protocol 13. Frontend: Pages workflow succeeded; live bundle on ooooffice.org checked (shows "Opening the office…", no free-server message).
 - Keep-awake: `.github/workflows/keep-warm.yml` is active on `main`; GitHub starts new schedules late (its first run can take up to an hour), and it pauses schedules in a public repo after 60 days without commits. Keeping the free instance up all month uses ~744 of the workspace's 750 free instance hours.
 - Rollback: `efdd74e` (same protocol): roll frontend and backend back together.
+
+## 2026-12-08 — Quality, stress and security pass (local review)
+
+Branch `qa-2026-12-08`. **Protocol 14** (update format changed; backend first, then Pages). Full write-up: `reports/qa-2026-12-08/REPORT.md`.
+
+- Fixed: talking to staff and resigning at chess disconnected you on the live server (unregistered messages). Actions now come from `PLAYER_ACTIONS`; `tests/messages.test.ts` guards it.
+- Server CPU at 50 people roughly halved (one snapshot per audience, serialised once); data per person ~6× less (staff and games sent as deltas, no games on floors without games).
+- Sign-in re-check every 60 s and tolerant of Supabase outages (`AccessDenied` only for definite refusals); owner row no longer re-written every check.
+- Dropped connections: 20 s hold on the server, automatic reconnect in the app; closing the tab leaves at once.
+- Rate limits (per address: API 300/10 s, joining 100/10 s; full snapshots 1 per 2 s per person), junk/expired tokens refused without calling Supabase, `ws` 8.23.1.
+- New `npm run stresstest` (`scripts/stress-test.ts`). Results: 99% of updates within 107 ms, 3.5–4 KB/s per person, server 0.11–0.15 of a core, no memory growth over 5 minutes; staff day simulation clean; no client leak across floor changes.
+- Validation: 183 tests, typecheck, build, `loadtest:building`, `stresstest` (90 s and 300 s).

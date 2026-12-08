@@ -8,3 +8,4 @@ dist/
 coverage/
 loadtest-report.json
 supabase/.temp/
+stress-test-report.json

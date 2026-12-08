@@ -2,10 +2,11 @@ import {entrance} from '../shared/world.js';
 import {canReceiveChat} from '../shared/chat.js';
 import {FLOOR_IDS,floorConfig,floorRooms,type FloorId,allRooms,mayEnter,resolveVoice,floorRoomAt,roomFloor} from '../shared/building.js';
 import {cleanRoomSettings} from '../shared/room-settings.js';
-import { SnapshotDiffer } from '../shared/sync.js';
+import { SnapshotDiffer, SerializeCache } from '../shared/sync.js';
 import { Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
-import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, type Identity } from './services.js';
+import { PLAYER_ACTIONS } from '../shared/engine.js';
+import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, AccessDenied, type Identity } from './services.js';
 import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
 export let office: OfficeRoom;
 export class OfficeRoom extends Room {
@@ -34,6 +35,7 @@ export class OfficeRoom extends Room {
   private counts = new Map<string, { at: number; count: number }>();
   private saving = new Set<string>();
   private lastSave = new Map<string, number>();
+  private lastSync = new Map<string, number>();
   private permit(id: string) {
     const now = Date.now(); let rate = this.counts.get(id);
     if (!rate || now - rate.at > 1000) { rate = { at: now, count: 0 }; this.counts.set(id, rate); }
@@ -45,14 +47,21 @@ export class OfficeRoom extends Room {
     if(supabase){const {data}=await supabase.from('office_config').select('value').eq('key','it:inventory').maybeSingle();this.engine.inventory=typeof data?.value==='string'?data.value:'';}office = this; this.maxClients = 50; this.autoDispose = false;
     loadLinks().then(links => this.engine.links = links).catch(() => console.warn('Office links unavailable; admin can retry.'));
     this.setSimulationInterval(dt => this.simulate(dt / 1000), 50);
-    this.clock.setInterval(() => { void this.reconcileVoice();const snapshot=this.engine.snapshot();for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const patch=differ.diff(this.engine.snapshotFor(client.sessionId,snapshot));if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
-    if(loadTesting){this.onMessage('test:building',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,...(d.landing?floorConfig(floor).landing:floorConfig(floor).spawn)});const r=floorRooms(floor).find(r=>r.id===d.room);if(r){const e=entrance(r);Object.assign(p,{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)});}p.room=floorRoomAt(p,floor);});this.onMessage('test:metrics',c=>c.send('test:metrics',{...this.metrics,memory:process.memoryUsage(),players:this.engine.players.size}));}
+    this.clock.setInterval(() => { void this.reconcileVoice();
+      // One snapshot per audience (everyone on a floor sees the same thing), serialised once, then diffed per person.
+      const snapshot=this.engine.snapshot(),views=new Map<string,ReturnType<OfficeEngine['snapshotFor']>>(),cache=new SerializeCache();
+      for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const audience=this.engine.audience(client.sessionId);let view=views.get(audience);if(!view)views.set(audience,view=this.engine.snapshotFor(client.sessionId,snapshot));const patch=differ.diff(view,cache);if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
+    if(loadTesting){this.onMessage('test:building',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,...(d.landing?floorConfig(floor).landing:floorConfig(floor).spawn)});const r=floorRooms(floor).find(r=>r.id===d.room);if(r){const e=entrance(r);Object.assign(p,{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)});}p.room=floorRoomAt(p,floor);});this.onMessage('test:metrics',c=>c.send('test:metrics',{...this.metrics,memory:process.memoryUsage(),cpu:process.cpuUsage(),at:Date.now(),players:this.engine.players.size}));
+      // Put a test pilot at an exact spot (stress test only).
+      this.onMessage('test:at',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor)||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,x:d.x,z:d.z,vy:0,grounded:true});p.room=floorRoomAt(p,floor);});}
     if(loadTesting)this.onMessage('test:place',(c,d)=>{const p=this.engine.players.get(c.sessionId);const at=(id:string)=>({...ACTIVITIES.find(a=>a.id===id)!.position,room:'lounge'}),door=entrance(ROOMS.find(r=>r.id==='social')!),spots=[at('pool-commons'),at('pool-commons'),at('bowling-commons'),at('bowling-commons'),{x:door.x,z:door.z-1.2,room:'social'},{x:door.x,z:door.z+1.2,room:'3:hallway'}];if(p&&Number.isInteger(d?.slot)&&spots[d.slot])Object.assign(p,spots[d.slot],{y:0,grounded:true});});
-    this.onMessage('sync', c => { if(this.permit(c.sessionId)) this.sendSnapshot(c); });
-    this.clock.setInterval(() => { void this.revalidate(); }, 15000);
+    // A full snapshot is the most expensive thing to send: one every 2 seconds at most (the app asks once, on joining).
+    this.onMessage('sync', c => { const now=Date.now(); if(this.permit(c.sessionId)&&now-(this.lastSync.get(c.sessionId)||0)>=2000){ this.lastSync.set(c.sessionId,now); this.sendSnapshot(c); } });
+    // Re-check everyone's sign-in and access once a minute (changes made in the admin panel apply at once anyway).
+    this.clock.setInterval(() => { void this.revalidate(); }, 60000);
     this.clock.setInterval(()=>{for(const c of this.clients)c.send('door:requests',this.engine.requestsFor(c.sessionId));},500);
     this.onMessage('input', (c, d) => this.permit(c.sessionId) && this.engine.input(c.sessionId, d));
-    for (const type of ['elevator:call','elevator:enter','elevator:exit','elevator:select','elevator:open','elevator:close','status', 'emote', 'jump', 'stand', 'seat', 'bed', 'meeting', 'game:join', 'game:drop', 'game:reset', 'game:leave', 'game:dart', 'game:chess', 'game:start', 'game:shot', 'game:place', 'door:open', 'door:close', 'door:request', 'door:admit', 'door:dismiss', 'chat']) this.onMessage(type, (c, d) => {
+    for (const type of PLAYER_ACTIONS) this.onMessage(type, (c, d) => {
       if (!this.permit(c.sessionId)) return;
       const player=this.engine.players.get(c.sessionId);if(player&&(type==='elevator:enter'||type==='elevator:exit')&&!this.transition(player,{...player,inElevator:type==='elevator:enter'}))return;
       const before=structuredClone(this.engine.doors);const message = this.engine.action(c.sessionId, type, d);this.coordinateDoors(before);
@@ -62,8 +71,9 @@ export class OfficeRoom extends Room {
       }
     });
     this.onMessage('auth:refresh', async (c, d) => {
-      try { const i = await this.identityResolver(String(d?.token || '')); if (this.engine.players.get(c.sessionId)?.userId !== i.id) throw new Error('Identity changed.'); this.tokens.set(c.sessionId, String(d.token)); }
-      catch { await this.removeSession(c.sessionId, 'Please sign in again.'); }
+      try { const i = await this.identityResolver(String(d?.token || '')); if (this.engine.players.get(c.sessionId)?.userId !== i.id) throw new AccessDenied('Identity changed.'); this.tokens.set(c.sessionId, String(d.token)); }
+      // A passing outage keeps the current token; the next check tries again.
+      catch (e) { if (e instanceof AccessDenied) await this.removeSession(c.sessionId, 'Please sign in again.'); }
     });
     this.onMessage('voice:state', (c, d) => { const p = this.engine.players.get(c.sessionId); if (p) p.mic = this.voiceSessions.has(p.id) && !p.forcedMute && d?.microphone === true; });
     this.onMessage('avatar', async (c, d) => {
@@ -97,9 +107,23 @@ export class OfficeRoom extends Room {
     } finally { release(); if (this.joining.get(userId) === current) this.joining.delete(userId); }
   }
   onDispose(){this.engine.dispose();}
-  async onLeave(c: Client) {
+  /** People whose connection dropped: their place is kept for a short while so the app can reconnect. */
+  private reconnecting = new Map<string, { reject: () => void }>();
+  reconnectSeconds = 20;
+  async onLeave(c: Client, consented?: boolean) {
+    // A dropped connection (not leaving, not removed): hold their character and voice for a few seconds.
+    if (!consented && this.engine.players.has(c.sessionId) && this.reconnectSeconds > 0) {
+      try {
+        const pending = this.allowReconnection(c, this.reconnectSeconds);
+        this.reconnecting.set(c.sessionId, { reject: () => pending.reject(new Error('removed')) });
+        const back = await pending;
+        this.reconnecting.delete(c.sessionId);
+        if (this.engine.players.has(back.sessionId)) { this.differs.delete(back.sessionId); this.sendSnapshot(back); return; }
+        back.leave(4001);
+      } catch { this.reconnecting.delete(c.sessionId); }
+    }
     const zone = this.voiceSessions.get(c.sessionId);
-    this.differs.delete(c.sessionId);const before=structuredClone(this.engine.doors);this.engine.remove(c.sessionId);this.coordinateDoors(before); this.identities.delete(c.sessionId); this.tokens.delete(c.sessionId); this.counts.delete(c.sessionId); this.lastSave.delete(c.sessionId); this.nextVoiceAttempt.delete(c.sessionId);
+    this.differs.delete(c.sessionId);const before=structuredClone(this.engine.doors);this.engine.remove(c.sessionId);this.coordinateDoors(before); this.identities.delete(c.sessionId); this.tokens.delete(c.sessionId); this.counts.delete(c.sessionId); this.lastSave.delete(c.sessionId); this.lastSync.delete(c.sessionId); this.nextVoiceAttempt.delete(c.sessionId);
     if (zone) {
       try { await this.stopVoice(c.sessionId); }
       catch { /* Retry stale voice cleanup, without logging identities or tokens. */ this.clock.setTimeout(() => void this.cleanupVoice(c.sessionId), 3000); }
@@ -116,8 +140,9 @@ export class OfficeRoom extends Room {
   }
   async cleanupVoice(id: string) { const zone = this.voiceSessions.get(id); if (!zone) return; try { await this.stopVoice(id); } catch { this.clock.setTimeout(() => void this.cleanupVoice(id), 3000); } }
   async removeSession(id: string, message: string) {
+    this.reconnecting.get(id)?.reject(); this.reconnecting.delete(id);
     const c = this.clients.find(c => c.sessionId === id);
-    const before=structuredClone(this.engine.doors);this.engine.remove(id);this.coordinateDoors(before); this.identities.delete(id); this.tokens.delete(id); this.counts.delete(id); this.lastSave.delete(id);
+    const before=structuredClone(this.engine.doors);this.engine.remove(id);this.coordinateDoors(before); this.identities.delete(id); this.tokens.delete(id); this.counts.delete(id); this.lastSave.delete(id); this.lastSync.delete(id); this.differs.delete(id);
     if (c) { c.send('removed', message); c.leave(4001); }
     try { await this.stopVoice(id); }
     catch (error) { this.clock.setTimeout(() => void this.cleanupVoice(id), 3000); throw error; }
@@ -147,7 +172,7 @@ export class OfficeRoom extends Room {
         try {
           const i = await this.identityResolver(token); const p = this.engine.players.get(id);
           if (p) { p.role=i.role;p.department=i.department;p.approved=i.approved??true;p.floors=i.floors??['3'];p.managedFloors=i.managedFloors??[];if(!mayEnter(p,p.floor)){await this.stopVoice(id);this.engine.lobby(p);} }
-        } catch { await this.removeSession(id, 'Your session expired or office access changed. Please sign in again.'); }
+        } catch (e) { if (e instanceof AccessDenied) await this.removeSession(id, 'Your session expired or office access changed. Please sign in again.'); /* else: Supabase is unreachable for a moment; keep everyone in and check again next time. */ }
       }));
     } finally { this.authCheck = false; }
   }

@@ -21,23 +21,38 @@ export async function initializeVoice() {
 }
 export type Identity = { approved?:boolean;floors?:FloorId[];managedFloors?:FloorId[]; id: string; email: string; role: Role; name: string; department: string; avatar: typeof DEFAULT_AVATAR };
 export const loadTesting = env.NODE_ENV === 'test' && env.ENABLE_LOAD_TEST === 'true' && Boolean(env.LOAD_TEST_KEY);
+/** A definite no: the token is invalid or expired, or the account may not enter. Anything else may be a passing outage. */
+export class AccessDenied extends Error {}
+// Tokens that were just turned away are not checked with Supabase again for a minute.
+const refused = new Map<string, number>();
+const looksLikeToken = (t: string) => t.length < 4096 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t);
+function expired(token: string) { try { const exp = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).exp; return typeof exp === 'number' && exp * 1000 < Date.now() - 30000; } catch { return true; } }
 export async function authenticate(token: string): Promise<Identity> {
+  try { return await checkToken(token); }
+  catch (e) { if (e instanceof AccessDenied && token) { if (refused.size > 5000) refused.clear(); refused.set(token, Date.now()); } throw e; }
+}
+async function checkToken(token: string): Promise<Identity> {
   if (loadTesting && token.startsWith(`${env.LOAD_TEST_KEY}:`)) {
     const id = token.slice(env.LOAD_TEST_KEY!.length + 1).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
     if (!id) throw new Error('Invalid test identity');
     return { id: `test-${id}`, email: `${id}@example.invalid`, role: 'member', name: `Pilot ${id}`, department: 'Test', approved:true, floors:['1','2','3','4'], managedFloors:[], avatar: DEFAULT_AVATAR };
   }
-  if (!supabase || !token) throw new Error('Team sign-in is not configured. The local preview is available without connecting to the office.');
+  if (!supabase) throw new Error('Team sign-in is not configured. The local preview is available without connecting to the office.');
+  if (!token) throw new AccessDenied('Please sign in.');
+  if (!looksLikeToken(token) || expired(token)) throw new AccessDenied('Please sign in again.');
+  if (Date.now() - (refused.get(token) || 0) < 60000) throw new AccessDenied('Please sign in again.');
   const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user?.email) throw new Error('Please sign in again.');
+  if (error) { if (error.status && error.status >= 400 && error.status < 500) throw new AccessDenied('Please sign in again.'); throw new Error('Sign-in could not be checked just now. Please try again.'); }
+  if (!user?.email) throw new AccessDenied('Please sign in again.');
   const email = user.email.toLowerCase();
-  if (!user.email_confirmed_at || !user.identities?.some(i => i.provider === 'google' && String(i.identity_data?.email || '').toLowerCase() === email && i.identity_data?.email_verified !== false)) throw new Error('Please use a verified Google account to enter this office.');
-  // Bootstrap only the explicitly configured owner, whose email is verified by Google/Supabase.
-  if (env.OWNER_EMAIL && email === env.OWNER_EMAIL.toLowerCase()) {
+  if (!user.email_confirmed_at || !user.identities?.some(i => i.provider === 'google' && String(i.identity_data?.email || '').toLowerCase() === email && i.identity_data?.email_verified !== false)) throw new AccessDenied('Please use a verified Google account to enter this office.');
+  let membership = await supabase.from('memberships').select('role,approved,department,floors,managed_floors').eq('email', email).maybeSingle();
+  // Bootstrap only the explicitly configured owner, whose email is verified by Google/Supabase (once, not on every check).
+  if (env.OWNER_EMAIL && email === env.OWNER_EMAIL.toLowerCase() && !membership.error && (membership.data?.role !== 'owner' || !membership.data?.approved)) {
     const { error } = await supabase.from('memberships').upsert({ email, role: 'owner', approved: true }, { onConflict: 'email' });
     if (error) throw new Error('Office membership setup is incomplete.');
+    membership = await supabase.from('memberships').select('role,approved,department,floors,managed_floors').eq('email', email).maybeSingle();
   }
-  const membership = await supabase.from('memberships').select('role,approved,department,floors,managed_floors').eq('email', email).maybeSingle();
   if(!membership.error&&!membership.data){await supabase.from('memberships').upsert({email,role:'member',approved:false},{onConflict:'email',ignoreDuplicates:true});}
   if(membership.error)throw new Error('Building membership migration is required.');
   const member=membership.data||{role:'member',approved:false,department:'Visitor',floors:[],managed_floors:[]};

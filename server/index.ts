@@ -7,18 +7,22 @@ import cors from 'cors';
 import { matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { OfficeRoom, office } from './OfficeRoom.js';
-import { authenticate, supabase, livekit, voiceToken, validateLinks, loadTesting, initializeVoice, voiceReady, type Identity } from './services.js';
+import { authenticate, supabase, livekit, voiceToken, validateLinks, loadTesting, initializeVoice, voiceReady, AccessDenied, type Identity } from './services.js';
 import { OfficeServer } from './guarded-server.js';
+import { allow, clientAddress } from './limits.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
 const app = express(); app.disable('x-powered-by');
 const origins = (process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,http://localhost:5173').split(',').map(s => s.trim());
 app.use(cors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['Authorization', 'Content-Type'] }));
 app.use(express.json({ limit: '16kb' }));
+// Too many calls from one address: wait a moment (protects the server and the sign-in service).
+// Generous, because a whole team may share one office network and address.
+app.use('/api', (req, res, next) => { if (loadTesting || allow('api:' + clientAddress(req.headers, req.socket.remoteAddress), 300)) next(); else res.status(429).json({ error: 'Too many requests. Please wait a moment.' }); });
 app.get('/health', (_req, res) => res.json({ ok: true, protocol: PROTOCOL_VERSION, accounts: Boolean(supabase), voice: Boolean(livekit), voiceReady, loadTesting }));
 type AuthRequest = Request & { identity?: Identity };
 app.use('/api', async (req: AuthRequest, res, next) => {
   try { req.identity = await authenticate(req.headers.authorization?.replace(/^Bearer /, '') || ''); next(); }
-  catch (e) { res.status(401).json({ error: (e as Error).message }); }
+  catch (e) { res.status(e instanceof AccessDenied ? 401 : 503).json({ error: (e as Error).message }); }
 });
 const wrap = (fn: (req: AuthRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => { Promise.resolve(fn(req, res)).catch(next); };
 app.post('/api/session', wrap(async (req, res) => {
@@ -108,7 +112,8 @@ app.post('/api/admin/links', wrap(async (req, res) => {
   const { error } = await supabase.from('office_config').upsert({ key: 'links', value: links });
   if (error) throw new Error('Work links could not be saved.'); office.engine.links = links; res.json({ ok: true });
 }));
-app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => res.status(400).json({ error: error.message || 'Please try again.' }));
+// Our own errors carry a message meant for people; anything else (a malformed request, a bug) gets a plain one.
+app.use((error: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => res.status(400).json({ error: error.type?.startsWith('entity.') || ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(error.name) ? 'That request could not be read. Please try again.' : error.message || 'Please try again.' }));
 const httpServer = http.createServer(app);
 const gameServer = new OfficeServer({ transport: new WebSocketTransport({ server: httpServer, maxPayload: 16 * 1024 }) });
 gameServer.define('office', OfficeRoom);

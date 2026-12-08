@@ -19,27 +19,49 @@ export async function api(path: string, body?: unknown) {
   if (!response.ok) throw Object.assign(new Error(data.error || 'The office could not complete that action.'),{status:response.status});
   return data;
 }
+type Handlers = { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void };
 export class OfficeConnection {
   room?: Room;
   intentional = false;
   unsubscribe?: () => void;
-  async connect(session: Session, handlers: { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void }) {
+  private client?: Client;
+  private latest: Snapshot = emptySnapshot();
+  async connect(session: Session, handlers: Handlers) {
     // Wake a free instance before starting the authenticated matchmaking request.
     await fetch(`${serverUrl}/health`, { signal: AbortSignal.timeout(90000) }).then(async r => { if (!r.ok) throw new Error('The office is still starting.');const health=await r.json();if(health.protocol&&health.protocol!==PROTOCOL_VERSION)throw new Error('The office is being updated. Reload this page in a moment.');if(!health.accounts&&!(import.meta.env.DEV&&health.loadTesting&&location.hostname==='127.0.0.1'))throw new Error('Team sign-in is temporarily unavailable. You can keep exploring the preview.'); });
     const reservation=await fetch(`${serverUrl}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:'{}'});const {roomId,error}=await reservation.json();if(!reservation.ok)throw new Error(error||'Could not join the office.');
-    this.room = await new Client(serverUrl.replace(/^http/, 'ws')).joinById(roomId, { token: session.access_token, protocol: PROTOCOL_VERSION });
-    let latest: Snapshot = emptySnapshot();
-    this.room.onMessage('snapshot', (s: Snapshot) => { if(s.protocol!==PROTOCOL_VERSION){handlers.removed('Your office version changed. Reload this page.');return;} latest=s; handlers.snapshot(s,this.room!.sessionId); });
-    this.room.onMessage('patch', (p: Patch) => { latest=applyPatch(latest,p); handlers.snapshot(latest,this.room!.sessionId); });
-    this.room.onMessage('heartbeat', () => {});
-    this.room.onMessage('door:requests',handlers.requests);this.room.onMessage('chat', handlers.chat); this.room.onMessage('notice', handlers.notice);
-    this.room.onMessage('removed', (text: string) => { this.intentional = true; handlers.removed(text); });
-    this.room.onMessage('voice:zone', handlers.voiceZone); this.room.onMessage('voice:muted', handlers.muted);
-    this.room.onLeave(() => { if (!this.intentional) handlers.disconnected(); });
-    this.room.onError((_code, message) => handlers.notice(message || 'The connection needs attention.'));
+    this.client = new Client(serverUrl.replace(/^http/, 'ws'));
+    this.attach(await this.client.joinById(roomId, { token: session.access_token, protocol: PROTOCOL_VERSION }), handlers);
     this.send('sync');
     const subscription = auth?.auth.onAuthStateChange((_event, s) => { if (s && this.room) this.send('auth:refresh', { token: s.access_token }); }).data.subscription;
-    this.unsubscribe = () => subscription?.unsubscribe();
+    // Closing the tab is leaving on purpose: say so, so the character goes at once (a dropped connection is held for a bit).
+    const closing = () => { this.intentional = true; void this.room?.leave(true); };
+    addEventListener('pagehide', closing);
+    this.unsubscribe = () => { subscription?.unsubscribe(); removeEventListener('pagehide', closing); };
+  }
+  private attach(room: Room, handlers: Handlers) {
+    this.room = room;
+    room.onMessage('snapshot', (s: Snapshot) => { if(s.protocol!==PROTOCOL_VERSION){handlers.removed('Your office version changed. Reload this page.');return;} this.latest=s; handlers.snapshot(s,room.sessionId); });
+    room.onMessage('patch', (p: Patch) => { this.latest=applyPatch(this.latest,p); handlers.snapshot(this.latest,room.sessionId); });
+    room.onMessage('heartbeat', () => {});
+    room.onMessage('door:requests',handlers.requests);room.onMessage('chat', handlers.chat); room.onMessage('notice', handlers.notice);
+    room.onMessage('removed', (text: string) => { this.intentional = true; handlers.removed(text); });
+    room.onMessage('voice:zone', handlers.voiceZone); room.onMessage('voice:muted', handlers.muted);
+    room.onLeave(code => { if (this.room === room && !this.intentional) void this.reconnect(room, code, handlers); });
+    room.onError((_code, message) => handlers.notice(message || 'The connection needs attention.'));
+  }
+  /** A dropped connection (Wi-Fi blip, phone switching networks): slip back in to the same place within ~20 seconds. */
+  private async reconnect(room: Room, code: number, handlers: Handlers) {
+    if (code === 4001 || !this.client || !room.reconnectionToken) { handlers.disconnected(); return; }
+    handlers.notice('Connection lost. Reconnecting…');
+    const started = Date.now();
+    for (let attempt = 0; Date.now() - started < 18000 && !this.intentional; attempt++) {
+      await new Promise(r => setTimeout(r, Math.min(500 * 2 ** attempt, 3000)));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) continue;
+      try { const back = await this.client.reconnect(room.reconnectionToken); if (this.intentional) { void back.leave(); return; } this.attach(back, handlers); handlers.notice('Reconnected.'); return; }
+      catch { /* not reachable yet; try again */ }
+    }
+    if (!this.intentional) handlers.disconnected();
   }
   send(type: string, data: unknown = {}) { if (this.room?.connection.isOpen) this.room.send(type, data); }
   async disconnect() { this.intentional = true; this.unsubscribe?.(); await this.room?.leave(); this.room = undefined; }

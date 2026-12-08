@@ -12,7 +12,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "loadtest": "node --import tsx scripts/loadtest.ts",
     "start": "node --import tsx server/index.ts",
-    "loadtest:building": "node --import tsx scripts/building-loadtest.ts"
+    "loadtest:building": "node --import tsx scripts/building-loadtest.ts",
+    "stresstest": "node --import tsx scripts/stress-test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0",

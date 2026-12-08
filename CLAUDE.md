@@ -10,11 +10,13 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (177 tests on 2026-12-08)
+    npm test                      # node:test suite (183 tests on 2026-12-08)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
     npm run loadtest:building     # isolated 50-client local load test
+    npm run stresstest            # 50 people: locked meeting, town hall, games, lift, a flooding client, a dropped
+                                  # connection; reports update gaps, server CPU/memory, data per person (STRESS_SECONDS)
 
 Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an exact spot):
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
@@ -43,6 +45,9 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 - Never set `NODE_ENV=test`, `ENABLE_LOAD_TEST` or `LOAD_TEST_KEY` on Render.
 - Supabase changes go through migrations in `supabase/`; row-level security stays on and the browser never touches tables directly.
 - Keep the microphone fix: prepare tracks and audio context before attaching gain/gate processors.
+- Every action the website sends must be in `PLAYER_ACTIONS` (`shared/engine.ts`): Colyseus disconnects a client that sends an unregistered message. `tests/messages.test.ts` checks this.
+- Sign-in checks: throw `AccessDenied` (server/services.ts) only for a definite refusal; any other error is treated as a passing outage and nobody is removed.
+- Updates are per audience (`OfficeEngine.audience`) and diffed per person (`shared/sync.ts`: players and staff as motion tuples, games per table). A dropped connection is held for 20 s (`OfficeRoom.onLeave`) and the app reconnects by itself (`src/network.ts`).
 
 ## Games
 

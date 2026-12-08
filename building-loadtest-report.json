@@ -1,6 +1,6 @@
 {
   "kind": "building-local-50-client",
-  "seconds": 60,
+  "seconds": 40,
   "passed": true,
   "cloudServicesDisabled": true,
   "checks": [
@@ -8,22 +8,27 @@
     "All 50 clients retained floor/cabin scoped snapshots with NPCs active."
   ],
   "metrics": {
-    "ticks": 1200,
-    "totalMs": 1157.676852000006,
-    "maxMs": 26.678915999997116,
-    "patchBytes": 43305660,
+    "ticks": 798,
+    "totalMs": 1780.878569000015,
+    "maxMs": 12.47804200000246,
+    "patchBytes": 14491284,
     "memory": {
-      "rss": 202440704,
-      "heapTotal": 173899776,
-      "heapUsed": 47043472,
-      "external": 8463694,
-      "arrayBuffers": 4397012
+      "rss": 194215936,
+      "heapTotal": 109150208,
+      "heapUsed": 46929936,
+      "external": 10529452,
+      "arrayBuffers": 6462770
     },
+    "cpu": {
+      "user": 6506570,
+      "system": 605028
+    },
+    "at": 1796717564806,
     "players": 50,
-    "meanTickMs": 0.964730710000005,
-    "bytesPerClientSecond": 14435.22
+    "meanTickMs": 2.2316774047619234,
+    "bytesPerClientSecond": 7245.642
   },
-  "doorCycles": 5,
+  "doorCycles": 3,
   "arrivedTogether": true,
   "disconnects": 0
 }
