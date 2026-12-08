@@ -509,3 +509,9 @@ Branch `smooth-2026-12-08`. No protocol change.
 - Server: movement input counts as current for 600 ms (was 300 ms), so a network hiccup doesn't stop you.
 - Start-up: the page starts waking the server as soon as it opens, and `.github/workflows/keep-warm.yml` pings `/health` every 5 minutes so the free Render instance doesn't sleep (works once on `main`).
 - Measured: Render shows the server using ~0.01–0.04 of its 0.15 CPU while playing, 110 MB of 512 MB; local frames stay under 25 ms. Floor builds when arriving by lift: 0.1–0.3 s, 0.74 s for floor 4 on a fast Mac.
+
+## 2026-12-08 — Release: smoother live play (protocol 13, unchanged)
+
+- Released `smooth-2026-12-08` (fast-forwarded to `main` at `e6a6a89`). Backend: Render deploy `dep-dcbqumbrjlhs73cedmm0`, `/health` reports protocol 13. Frontend: Pages workflow succeeded; live bundle on ooooffice.org checked (shows "Opening the office…", no free-server message).
+- Keep-awake: `.github/workflows/keep-warm.yml` is active on `main`; GitHub starts new schedules late (its first run can take up to an hour), and it pauses schedules in a public repo after 60 days without commits. Keeping the free instance up all month uses ~744 of the workspace's 750 free instance hours.
+- Rollback: `efdd74e` (same protocol): roll frontend and backend back together.
