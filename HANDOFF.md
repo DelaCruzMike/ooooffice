@@ -528,3 +528,9 @@ Branch `qa-2026-12-08`. **Protocol 14** (update format changed; backend first, t
 - New `npm run stresstest` (`scripts/stress-test.ts`). Results: 99% of updates within 107 ms, 3.5–4 KB/s per person, server 0.11–0.15 of a core, no memory growth over 5 minutes; staff day simulation clean; no client leak across floor changes.
 - Validation: 183 tests, typecheck, build, `loadtest:building`, `stresstest` (90 s and 300 s).
 - 2026-12-10: Content-Security-Policy added to production builds (`src/security-policy.ts`); production build checked locally with no violations. 184 tests.
+
+## 2026-12-10 — Release: quality, stress and security pass (protocol 14)
+
+- Released `qa-2026-12-08` (fast-forwarded to `main` at `84b82e5`). Backend: Render deploy `dep-dcd0m61ksfps73bdvmm0`, `/health` reports protocol 14. Frontend: Pages workflow succeeded; live ooooffice.org checked: Content-Security-Policy present, no violations on load, sign-in hands off to Google with `redirect_to=https://ooooffice.org/`, bundle has `npc:talk` and the reconnect code. Voice under the policy still to be confirmed by a signed-in person.
+- Keep-awake finding: GitHub ran the 5-minute `keep-warm.yml` schedule only 3 times in ~36 hours (it throttles schedules), so the free server still sleeps. A free alternative is a Cloudflare Worker cron trigger on the user's personal Cloudflare account. The user stays on Render's free plan (decided 2026-12-10).
+- Rollback: `dfe614b` / protocol 13: roll frontend and backend back together.
