@@ -58,9 +58,12 @@ Branch `qa-2026-12-08`. Protocol 13 → **14** (the update format changed: backe
 - **`nanoid` 2.1.11 inside Colyseus 0.16** (flagged by `npm audit`): only Colyseus uses it, always with a fixed length
   of 9, so the reported bugs (zero/negative/fractional sizes) cannot happen. The fix is Colyseus 0.18, a larger
   upgrade for another day.
-- **Content-Security-Policy** for the website: worth adding, but it must allow LiveKit voice, so do it together with a
-  real voice test (GitHub Pages cannot send headers; it would be a `<meta>` tag in the production build).
-- **Supabase**: if email/password sign-in is switched on under Authentication → Providers, switch it off (only Google is
-  used; the server already refuses non-Google accounts).
+- **Content-Security-Policy: added (2026-12-10).** `src/security-policy.ts`, as a `<meta>` tag in production builds
+  (GitHub Pages cannot send headers). Only the site's own scripts may run; the page may talk only to Supabase, the
+  office server, LiveKit Cloud and Google Fonts. Checked on the production build (3D office, Your look, fonts: no
+  violations); voice is checked live.
+- **Supabase** (optional): email/password sign-in can be switched off under Authentication → Providers without
+  breaking anything (the app only uses Google, and the server already refuses non-Google accounts).
+- **Render plan**: staying on the free plan (the user's choice, 2026-12-10).
 - Real two-person voice and privacy test (doors, locked meetings, lift) is still the one thing only people can test.
 - Small screens: panels overlap below ~400 px wide; part of the phone version.

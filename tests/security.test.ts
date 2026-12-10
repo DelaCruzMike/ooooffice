@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { OfficeRoom } from '../server/OfficeRoom.js';
 import { DEFAULT_AVATAR, ROOMS, PROTOCOL_VERSION, makePlayer, emptySnapshot, type Snapshot } from '../shared/world.js';
 import { SnapshotDiffer, applyPatch } from '../shared/sync.js';
@@ -59,4 +60,12 @@ test('per-address limit: a flood is turned away, the next window is open again',
   assert.equal(clientAddress({'x-forwarded-for':'203.0.113.9, 10.0.0.1'}),'203.0.113.9');assert.equal(clientAddress({},'::1'),'::1');
   let ok=0;for(let i=0;i<500;i++)if(allow('test:flood',300,50))ok++;assert.equal(ok,300);
   await new Promise(r=>setTimeout(r,60));assert.equal(allow('test:flood',300,50),true);
+});
+test('website security policy: only its own scripts, and only the services it uses',async()=>{
+  const {securityPolicy}=await import('../src/security-policy.js');const {publicServices}=await import('../src/service-config.js');
+  const policy=securityPolicy(publicServices),directive=(name:string)=>policy.split('; ').find(d=>d.startsWith(name+' '))!;
+  assert.equal(directive('script-src'),"script-src 'self'",'no inline, eval or outside scripts');
+  const connect=directive('connect-src');for(const host of [new URL(publicServices.serverUrl).host,new URL(publicServices.supabaseUrl).host])for(const scheme of ['https','wss'])assert.ok(connect.includes(`${scheme}://${host}`),`${scheme} ${host}`);
+  assert.ok(connect.includes('wss://*.livekit.cloud'),'voice');assert.ok(policy.includes("object-src 'none'")&&policy.includes("base-uri 'self'")&&policy.includes("frame-src 'none'"));
+  assert.match(readFileSync('vite.config.ts','utf8'),/apply: 'build'/,'production builds only (the dev server needs inline scripts)');
 });

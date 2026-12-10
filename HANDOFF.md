@@ -527,3 +527,4 @@ Branch `qa-2026-12-08`. **Protocol 14** (update format changed; backend first, t
 - Rate limits (per address: API 300/10 s, joining 100/10 s; full snapshots 1 per 2 s per person), junk/expired tokens refused without calling Supabase, `ws` 8.23.1.
 - New `npm run stresstest` (`scripts/stress-test.ts`). Results: 99% of updates within 107 ms, 3.5–4 KB/s per person, server 0.11–0.15 of a core, no memory growth over 5 minutes; staff day simulation clean; no client leak across floor changes.
 - Validation: 183 tests, typecheck, build, `loadtest:building`, `stresstest` (90 s and 300 s).
+- 2026-12-10: Content-Security-Policy added to production builds (`src/security-policy.ts`); production build checked locally with no violations. 184 tests.

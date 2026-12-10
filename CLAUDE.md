@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (183 tests on 2026-12-08)
+    npm test                      # node:test suite (184 tests on 2026-12-10)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -45,6 +45,7 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 - Never set `NODE_ENV=test`, `ENABLE_LOAD_TEST` or `LOAD_TEST_KEY` on Render.
 - Supabase changes go through migrations in `supabase/`; row-level security stays on and the browser never touches tables directly.
 - Keep the microphone fix: prepare tracks and audio context before attaching gain/gate processors.
+- The website has a Content-Security-Policy (`src/security-policy.ts`, added to production builds by `vite.config.ts`; GitHub Pages cannot send headers). It allows only the site's own scripts and these services: Supabase, the Render server, LiveKit Cloud, Google Fonts. Anything new the browser must reach (another API, CDN, image host) has to be added there or it will be blocked.
 - Every action the website sends must be in `PLAYER_ACTIONS` (`shared/engine.ts`): Colyseus disconnects a client that sends an unregistered message. `tests/messages.test.ts` checks this.
 - Sign-in checks: throw `AccessDenied` (server/services.ts) only for a definite refusal; any other error is treated as a passing outage and nobody is removed.
 - Updates are per audience (`OfficeEngine.audience`) and diffed per person (`shared/sync.ts`: players and staff as motion tuples, games per table). A dropped connection is held for 20 s (`OfficeRoom.onLeave`) and the app reconnects by itself (`src/network.ts`).
