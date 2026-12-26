@@ -570,3 +570,7 @@ Branch `task-board-2026-12-26` (on top of `company-picker-2026-12-26`), not depl
 - Not checked: a real Google sign-in through the company picker, the dashboard with real people, voice, a real phone.
 - Seen, not new: a visitor starts so close to the entrance that the camera sits inside their own faded body until they walk forward.
 - Rollback: `b9e8fa9` / protocol 14, frontend and backend together. The two task tables can stay; the old version ignores them.
+
+## 2026-12-26 — Lobby start spot moved in from the entrance (not deployed)
+
+Branch `entrance-2026-12-26`, from the released `main` (`c8f4448`). People start at z 8.4 instead of 13.8, past the security gate, so the camera has its full 3.5 m behind them instead of sitting inside their faded body. A new test keeps that space clear. Protocol stays 15: old and new versions work together, because the server decides where signed-in people start. Release needs Render (signed-in people) and Pages (visitors). 204 tests.

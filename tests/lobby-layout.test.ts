@@ -35,6 +35,12 @@ test('hotel lobby keeps the center route clear from arrival to elevator and furn
  assert.ok(LOBBY_FURNITURE.find(f=>f.kind==='aquarium')!.x<0,'aquarium is right in arrival view');
 });
 
+test('people start with room for the camera behind them, clear of the entrance and the security gate',()=>{
+ const {spawn}=floorConfig('G'),gate=LOBBY_LAYOUT.securityCheck;
+ for(let back=0;back<=3.5;back+=.1)for(const x of[-.4,0,.4])assert.ok(floorCanStand({x:spawn.x+x,z:spawn.z+back},'G'),`${back.toFixed(1)} m behind the start is blocked`);
+ assert.ok(gate.z-(spawn.z+3.5)>.2,'the camera starts in front of the gate, not inside it');
+});
+
 test('hotel seats, reception, bar, aquarium, coffee and elevator all have connected approaches',()=>{
  const reception=LOBBY_FURNITURE.find(f=>f.kind==='reception')!,bar=LOBBY_FURNITURE.find(f=>f.kind==='cocktailBar')!,aquarium=LOBBY_FURNITURE.find(f=>f.kind==='aquarium')!;
  const coffee=LOBBY_FURNITURE.find(f=>/coffee/i.test(f.kind));assert.ok(coffee,'coffee station');

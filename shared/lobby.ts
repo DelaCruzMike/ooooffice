@@ -3,7 +3,8 @@ import type {Furniture,Seat,Vec} from './world.js';
 // Arrival-facing left is +X. Keep navigation, NPC anchors and rendered furniture in one plan.
 export const LOBBY_LAYOUT={
  bounds:{x:0,z:0,w:32,d:30},
- spawn:{x:0,z:13.8} as Vec,
+ // Past the security gate: the camera follows 3.5 m behind and needs clear floor there, or it ends up inside your own body.
+ spawn:{x:0,z:8.4} as Vec,
  landing:{x:0,z:-11.9} as Vec,
  receptionist:{x:-9,z:-13.6} as Vec,
  receptionists:[{x:-12.2,z:-13.6},{x:-9,z:-13.6},{x:-5.8,z:-13.6}],
