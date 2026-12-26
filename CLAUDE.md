@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (192 tests on 2026-12-26)
+    npm test                      # node:test suite (203 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -59,6 +59,15 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - The lobby is open to everyone without a login; a visitor is alone in their own local copy (`LocalPreview`, `approved:false`) and does not connect to the server. Going upstairs (the lift by button or on foot, or "Log in to your company") opens `src/CompanyPicker.tsx`: pick a company, then log in with Google. The pick survives the trip to Google in `src/company-entry.ts`.
 - Companies are listed in `shared/companies.ts`; `/api/session` refuses unknown ones. There is one: Creator Support PH OPC. **Do not just add a second entry**: the server has one room, one membership table, one set of links and room settings and unprefixed voice channels. A second company needs all of those per company first.
 - The lift refuses anyone not approved (`Elevator.action`, `OfficeEngine.liftRefused`), also signed-in people still waiting for approval.
+
+## Task dashboard
+
+- `src/TaskPanel.tsx` (drop-down under the room name, above the map) for social media managers only: role `administrator` = SMM, `owner` = operations manager (OM). Everyone else, and visitors, never see it; the server refuses them too.
+- All rules are in `shared/tasks.ts` (who may do what, statuses, handoff, counts) and follow the team's own task sheet. The OM hands out, edits, verifies, sends back and cancels; the current owner starts, blocks, hands off, adds proof and finishes. A handed-off task stays with its owner until the other person accepts. Unlike the sheet, a finished task no longer counts as open or overdue while it waits for the check.
+- Storage: `server/tasks.ts` and `supabase/migrations/20261226190000_task_board.sql` (tables `tasks`, `task_log`). **Apply the migration before the server goes live**; it has not been run against a real database yet. Changes reach open boards through the `tasks` message; two people changing one task at once: the second is asked to look again (`version`).
+- The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports.
+- Preview: any `preview-…` link shows the OM's board with made-up tasks; add `&preview-role=smm` for an SMM's. On the local test server, test names starting `om-` / `smm-` get those roles.
+- Not built yet: recurring tasks per shift, shift cover, the schedule, SMMs handing tasks to other teams.
 
 ## Phones and tablets
 

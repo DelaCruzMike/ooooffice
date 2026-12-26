@@ -35,7 +35,7 @@ async function checkToken(token: string): Promise<Identity> {
   if (loadTesting && token.startsWith(`${env.LOAD_TEST_KEY}:`)) {
     const id = token.slice(env.LOAD_TEST_KEY!.length + 1).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
     if (!id) throw new Error('Invalid test identity');
-    return { id: `test-${id}`, email: `${id}@example.invalid`, role: 'member', name: `Pilot ${id}`, department: 'Test', approved:true, floors:['1','2','3','4'], managedFloors:[], avatar: DEFAULT_AVATAR };
+    return { id: `test-${id}`, email: `${id}@example.invalid`, role: /^om-/.test(id) ? 'owner' : /^smm-/.test(id) ? 'administrator' : 'member', name: `Pilot ${id}`, department: 'Test', approved:true, floors:['1','2','3','4'], managedFloors:[], avatar: DEFAULT_AVATAR };
   }
   if (!supabase) throw new Error('Team sign-in is not configured. The local preview is available without connecting to the office.');
   if (!token) throw new AccessDenied('Please sign in.');

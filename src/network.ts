@@ -19,7 +19,7 @@ export async function api(path: string, body?: unknown) {
   if (!response.ok) throw Object.assign(new Error(data.error || 'The office could not complete that action.'),{status:response.status});
   return data;
 }
-type Handlers = { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void };
+type Handlers = { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void; /** The task board changed; the text is for me, or empty. */ tasks: (text: string) => void };
 /** Colyseus: the room is gone (4212) or no seat is being held (4214). */
 const SEAT_GONE = new Set([4212, 4214]);
 export class OfficeConnection {
@@ -50,7 +50,7 @@ export class OfficeConnection {
     room.onMessage('heartbeat', () => { this.heard=Date.now(); });
     room.onMessage('door:requests',handlers.requests);room.onMessage('chat', handlers.chat); room.onMessage('notice', handlers.notice);
     room.onMessage('removed', (text: string) => { this.intentional = true; handlers.removed(text); });
-    room.onMessage('voice:zone', handlers.voiceZone); room.onMessage('voice:muted', handlers.muted);
+    room.onMessage('tasks', (m: { text?: string }) => handlers.tasks(m.text || '')); room.onMessage('voice:zone', handlers.voiceZone); room.onMessage('voice:muted', handlers.muted);
     room.onLeave(code => { if (this.room === room && !this.intentional) void this.reconnect(room, code, handlers); });
     room.onError((_code, message) => handlers.notice(message || 'The connection needs attention.'));
   }

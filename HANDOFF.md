@@ -552,3 +552,11 @@ Branch `company-picker-2026-12-26` (on top of `phone-2026-12-26`), not deployed.
 - "Join shared lobby" is now "Log in to your company": picker with the company logo, then "Continue with Google"; someone already signed in confirms with "Enter the office" or uses another account.
 - Without a login people get the lobby only (before: their own copy of the whole building).
 - Validation: 192 tests, typecheck, build, a join and leave on a local test server. Not tried: the real trip through Google sign-in and back (needs the live site).
+
+## 2026-12-26 — Task dashboard, controls in Settings (local review)
+
+Branch `task-board-2026-12-26` (on top of `company-picker-2026-12-26`), not deployed. **Protocol 15** (new `tasks` message). Release order: apply the task board migration in Supabase, then Render, then Pages.
+
+- Task dashboard for the SMMs and their operations manager, modelled on the team's task sheet (see CLAUDE.md, "Task dashboard"). The sheet itself was only read, and nothing from it is in this repository.
+- The controls legend beside the map is gone; the controls are at the top of Settings (keys on a computer, thumbs on a phone).
+- Validation: 203 tests, typecheck, build; two people on a local test server (hand out, arrives at once, finished, verified; ordinary members and signed-out people refused). Not tried: the database script and the real Supabase storage.

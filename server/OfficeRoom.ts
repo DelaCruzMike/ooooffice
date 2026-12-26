@@ -7,6 +7,7 @@ import { Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
 import { PLAYER_ACTIONS, type Place } from '../shared/engine.js';
 import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, AccessDenied, type Identity } from './services.js';
+import { mayUseTasks } from '../shared/tasks.js';
 import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
 /** How long a dropped-out person's place is remembered (see lastPlaces). */
 const LAST_PLACE_MS = 10 * 60_000;
@@ -153,6 +154,13 @@ export class OfficeRoom extends Room {
     const p = this.engine.players.get(id); if (p) { p.voice = false; p.mic = false; }
   }
   async cleanupVoice(id: string) { const zone = this.voiceSessions.get(id); if (!zone) return; try { await this.stopVoice(id); } catch { this.clock.setTimeout(() => void this.cleanupVoice(id), 3000); } }
+  /** Something on the task board changed: the boards it is on fetch it again, and whoever it concerns gets a line. */
+  tasksChanged(boards: Set<string>, tell: { to: string; text: string }[]) {
+    for (const [id, i] of this.identities) {
+      if (!mayUseTasks(i) || !(i.role === 'owner' || boards.has(i.email))) continue;
+      this.clients.find(c => c.sessionId === id)?.send('tasks', { text: tell.find(m => m.to === i.email)?.text || '' });
+    }
+  }
   async removeSession(id: string, message: string) {
     this.reconnecting.get(id)?.reject(); this.reconnecting.delete(id);
     const c = this.clients.find(c => c.sessionId === id);

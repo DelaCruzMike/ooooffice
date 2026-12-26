@@ -10,6 +10,7 @@ import { OfficeRoom, office } from './OfficeRoom.js';
 import { authenticate, supabase, livekit, voiceToken, validateLinks, loadTesting, initializeVoice, voiceReady, AccessDenied, type Identity } from './services.js';
 import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
+import { taskBoard, taskStore, updateTasks } from './tasks.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
 import { requestedCompany } from '../shared/companies.js';
 const app = express(); app.disable('x-powered-by');
@@ -60,6 +61,14 @@ app.post('/api/access-request',wrap(async(req,res)=>{if(!supabase)throw new Erro
 app.get('/api/inventory',wrap(async(req,res)=>{if(!mayEnter(accessIdentity(req.identity!),'1'))throw new Error('IT access required.');res.json({url:office.engine.inventory});}));
 app.post('/api/inventory',wrap(async(req,res)=>{if(!mayManageFloor(accessIdentity(req.identity!),'1'))throw new Error('IT manager access required.');if(!supabase)throw new Error('Storage unavailable.');const url=inventoryUrl(req.body.url);const {error}=await supabase.from('office_config').upsert({key:'it:inventory',value:url});if(error)throw new Error('Inventory link could not be saved.');office.engine.inventory=url;res.json({url});}));
 app.post('/api/rooms',wrap(async(req,res)=>{const id=String(req.body.room);if(!mayManageFloor(accessIdentity(req.identity!),roomFloor(id)))throw new Error('Floor manager access required.');if(!supabase)throw new Error('Storage unavailable.');const settings=cleanRoomSettings(id,req.body.settings);const {error}=await supabase.from('office_config').upsert({key:'room:'+id,value:settings});if(error)throw new Error('Room settings could not be saved.');office.engine.roomSettings[id]=settings;await office.reconcileVoice();res.json({ok:true});}));
+// The task board. Who may see and do what is decided in shared/tasks.ts, for the signed-in person only.
+app.get('/api/tasks', wrap(async (req, res) => { if (!taskStore) throw new Error('Tasks are not set up yet.'); res.json(await taskBoard(taskStore, req.identity!)); }));
+app.post('/api/tasks', wrap(async (req, res) => {
+  if (!taskStore) throw new Error('Tasks are not set up yet.');
+  const { boards, tell } = await updateTasks(taskStore, req.identity!, req.body || {});
+  office?.tasksChanged(boards, tell);
+  res.json(await taskBoard(taskStore, req.identity!));
+}));
 app.use('/api/admin', (req: AuthRequest, res, next) => {
   if (req.identity!.approved===false || req.identity!.role === 'member') { res.status(403).json({ error: 'Administrator access required.' }); return; } next();
 });
@@ -115,7 +124,7 @@ app.post('/api/admin/links', wrap(async (req, res) => {
   if (error) throw new Error('Work links could not be saved.'); office.engine.links = links; res.json({ ok: true });
 }));
 // Our own errors carry a message meant for people; anything else (a malformed request, a bug) gets a plain one.
-app.use((error: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => res.status(400).json({ error: error.type?.startsWith('entity.') || ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(error.name) ? 'That request could not be read. Please try again.' : error.message || 'Please try again.' }));
+app.use((error: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => res.status(error instanceof AccessDenied ? 403 : 400).json({ error: error.type?.startsWith('entity.') || ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(error.name) ? 'That request could not be read. Please try again.' : error.message || 'Please try again.' }));
 const httpServer = http.createServer(app);
 const gameServer = new OfficeServer({ transport: new WebSocketTransport({ server: httpServer, maxPayload: 16 * 1024 }) });
 gameServer.define('office', OfficeRoom);
