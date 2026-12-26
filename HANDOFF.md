@@ -560,3 +560,13 @@ Branch `task-board-2026-12-26` (on top of `company-picker-2026-12-26`), not depl
 - Task dashboard for the SMMs and their operations manager, modelled on the team's task sheet (see CLAUDE.md, "Task dashboard"). The sheet itself was only read, and nothing from it is in this repository.
 - The controls legend beside the map is gone; the controls are at the top of Settings (keys on a computer, thumbs on a phone).
 - Validation: 203 tests, typecheck, build; two people on a local test server (hand out, arrives at once, finished, verified; ordinary members and signed-out people refused). Not tried: the database script and the real Supabase storage.
+
+## 2026-12-26 — Release: phones, open lobby and company login, task dashboard, softer block people (protocol 15)
+
+- Released `softer-characters-2026-12-26`, which contains `phone-2026-12-26`, `company-picker-2026-12-26` and `task-board-2026-12-26` (fast-forwarded to `main` at `9321c73`). 203 tests, typecheck and build passed.
+- Database first: migration `task_board` applied to the live Supabase project (recorded there as version 20261226022126; the file is `supabase/migrations/20261226190000_task_board.sql`). Checked: insert, update and log as `service_role` in a rolled-back transaction; row-level security on; no access for `anon` or `authenticated`; both tables empty.
+- Backend: Render deploy `dep-dcni9ijtqb8s73d68er0`, `/health` reports protocol 15. Joining without a valid login is refused.
+- Frontend: Pages workflow run 51883332031 succeeded. Live ooooffice.org checked as a visitor at computer and phone size: lobby, company picker, wardrobe, no console errors, no task dashboard for visitors.
+- Not checked: a real Google sign-in through the company picker, the dashboard with real people, voice, a real phone.
+- Seen, not new: a visitor starts so close to the entrance that the camera sits inside their own faded body until they walk forward.
+- Rollback: `b9e8fa9` / protocol 14, frontend and backend together. The two task tables can stay; the old version ignores them.
