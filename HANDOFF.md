@@ -598,3 +598,12 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - `pages.yml` has a new first job, `app`. It has never run: it only runs on `main`. The scripts it uses are run by `android.yml` on every change.
 - Validation: 215 tests, typecheck, build. The pop-up in a finished build (new website, new app file, Later, Update now) and in the shared office on a local test server (back on the same floor and room). The page with five kinds of browser.
 - Not tried: installing on a real Android phone or iPhone, Google sign-in inside the installed app.
+
+## 2026-12-26 — RELEASED: the free app, accounts and reports
+
+- Live: `main` `dd3b172`, protocol 16. Migration `accounts_and_reports` applied first (tried with a made-up person in a transaction that undid itself), then Render `dep-dcnqk7ec6qcc73e79e7g`, then Pages run 51943591250 (its new `app` job worked the first time).
+- Checked live: https://ooooffice.org/app, `ooooffice.apk` (app version 1, 212 KB, signed with the owner's key), `assetlinks.json` matches that key, `version.json`, privacy/terms/delete pages, lobby without console errors, server refuses account deletion without a login.
+- The two GitHub secrets are in place. The key is in the owner's home folder, not in this repository.
+- Not checked: installing on a real phone, Google sign-in inside the installed app, whether mail to support@ooooffice.org arrives (Cloudflare's mail records are live).
+- Every push to `main` makes a new build, so everybody in the office gets the update message, also for notes only. Keep notes on a branch until the next real release (this entry too).
+- Roll back to `3f31c20` (protocol 15), website and server together; the new table and function can stay.

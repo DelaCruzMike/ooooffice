@@ -35,6 +35,7 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 
 - Push to `main` runs `.github/workflows/pages.yml`: tests, build, then **waits for the backend `/health` to report the same protocol** before publishing to GitHub Pages: https://ooooffice.org (custom domain, Cloudflare DNS on the user's personal account; the old https://delacruzmike.github.io/ooooffice/ address redirects there once the custom domain is set).
 - Render (`ooooffice-server`, service `srv-dbn6vf6c6qcc73crcd3g`, workspace "Michael's workspace") says auto-deploy is on for `main`, but it has never fired: every deploy so far was triggered manually. After pushing, check the deploy list; if nothing is queued, trigger the deploy with the Render connector, then confirm https://ooooffice-server.onrender.com/health shows the new protocol.
+- Every push to `main` makes a new build and shows everybody in the office the update message. Do not push notes alone to `main`; keep them on a branch until the next release.
 - If the Pages run timed out waiting for the backend, push again or re-run the workflow once the backend is live.
 - Any change to shared geometry, movement or messages needs a `PROTOCOL_VERSION` bump in `shared/world.ts` **and** the matching number in the Pages workflow check. Backend goes first, frontend follows.
 - Roll back frontend and backend together to the previous release commit.
