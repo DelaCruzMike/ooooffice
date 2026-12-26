@@ -3,7 +3,8 @@
 set -euo pipefail
 apk=$1; image="system-images;android-34;google_apis_playstore;x86_64"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-mkdir -p shots; step=start
+# Both tools have to agree on where the simulated phone lives.
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" shots; step=start
 trap 'code=$?; [ $code = 0 ] || echo "::error::Stopped at: $step. $(tail -n 6 shots/log.txt 2>/dev/null | tr "\n" " " | cut -c1-1500)"; adb emu kill > /dev/null 2>&1 || true' EXIT
 begin() { step=$1; echo "== $(date +%T) $1"; }
 begin "installing the phone"
