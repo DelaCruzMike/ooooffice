@@ -40,9 +40,10 @@ timeout 30 adb logcat -d -b crash > shots/crash.txt || true
 if grep -q "org.ooooffice.app" shots/crash.txt; then echo "::error::The app crashed: $(head -c 1500 shots/crash.txt | tr '\n' ' ')"; exit 1; fi
 echo "::notice::In front: $(grep -m1 -o 'com[^ ]*/[^ }]*' shots/activity.txt || echo unknown)"
 echo "::notice::On screen: $(grep -oE '(text|content-desc)="[^"]{3,}"' shots/ui.xml 2>/dev/null | head -25 | tr '\n' ' ' | cut -c1-1500)"
-{ sudo apt-get update && sudo apt-get install -y imagemagick; } > shots/apt.txt 2>&1 || echo "::error::$(tail -3 shots/apt.txt | tr "\n" " ")"
-for n in 1-opening 2-office; do
-  convert "shots/$n.png" -resize 640x640 -quality 38 "shots/$n.jpg"
-  base64 -w0 "shots/$n.jpg" | fold -w 3500 > "shots/$n.b64"; echo >> "shots/$n.b64"
-  i=0; while read -r line; do i=$((i+1)); kind=notice; [ "$n" = 2-office ] && kind=warning; echo "::$kind title=$n-$(printf %02d $i)::$line"; done < "shots/$n.b64"
-done
+begin "asking Chrome"
+timeout 20 adb forward tcp:9333 localabstract:chrome_devtools_remote; timeout 20 adb reverse tcp:4173 tcp:4173
+timeout 180 node android/temp-probe.mjs || echo "::error::probe stopped"
+{ sudo apt-get update && sudo apt-get install -y imagemagick; } > shots/apt.txt 2>&1
+n=3-branch; convert "shots/$n.png" -resize 1000x1000 -quality 45 "shots/$n.jpg"
+base64 -w0 "shots/$n.jpg" | fold -w 3500 > "shots/$n.b64"; echo >> "shots/$n.b64"
+i=0; while read -r line; do i=$((i+1)); echo "::warning title=$n-$(printf %02d $i)::$line"; done < "shots/$n.b64"
