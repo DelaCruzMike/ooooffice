@@ -1,5 +1,7 @@
 # Google Play: what to fill in
 
+**Parked on 26 December 2026:** the user wants the app to stay free, so people get it from ooooffice.org/app (see `android/README.md`). This is ready for the day that changes. Two things would be different then: build the bundle with `gradle :app:bundleRelease`, and give Google Play the key we already use, or the apps people have cannot be updated from there.
+
 Everything the Play Console asks for, ready to copy. The rules were checked on 26 December 2026; links are at the bottom.
 
 ## Order of work
@@ -7,9 +9,9 @@ Everything the Play Console asks for, ready to copy. The rules were checked on 2
 1. In Cloudflare, Compute, Email Service, Email Routing: make `support@ooooffice.org` forward to a mailbox somebody reads. First, because Google sends a code to it in step 2, and because the privacy policy, terms and account-deletion page name it.
 2. Open a **personal** Play Console account (US$25 once). See "The account" below.
 3. Release the website and server with account deletion, reporting and the written pages (database script first).
-4. Make the upload key (`android/make-upload-key.sh`), add the two GitHub secrets, run "Build the Android app" once more.
+4. Build `app-release.aab`, signed with the existing key.
 5. Create the app in Play Console and upload `app-release.aab` to **Internal testing**. Up to 100 people can install it from Google Play within minutes, before any review of the listing.
-6. Copy the app signing key's fingerprint into `public/.well-known/assetlinks.json` and release the website. The address bar disappears.
+6. If Google signs with another key than ours, add its fingerprint to `assetlinks.json` (`android/add-to-website.sh`). The address bar disappears.
 7. Fill in the listing and forms below. A new personal account also needs a closed test with 12 people for 14 days in a row.
 8. Apply for production.
 

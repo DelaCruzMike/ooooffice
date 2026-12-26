@@ -1,6 +1,6 @@
 // The page people get as a link, ooooffice.org/app: puts their own kind of device first and offers the quickest way in.
 const agent=navigator.userAgent,$=id=>document.getElementById(id);
-const iphone=/iPhone|iPad|iPod/.test(agent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,android=/Android/.test(agent),device=iphone?'iphone':android?'android':'computer';
+const android=/Android/.test(agent),iphone=!android&&(/iPhone|iPad|iPod/.test(agent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),device=iphone?'iphone':android?'android':'computer';
 const cards=[...document.querySelectorAll('[data-for]')],mine=cards.find(c=>c.dataset.for===device);
 mine.classList.add('mine');cards[0].before(mine);
 
@@ -18,4 +18,4 @@ button.addEventListener('click',async()=>{if(!offer)return;const asked=offer;off
 addEventListener('appinstalled',()=>{button.hidden=true;$('done').hidden=false;$('done').scrollIntoView({block:'center'});});
 
 // The installation file is only offered when this release has one.
-fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{if(v&&v.apk>0)$('file').hidden=false;}).catch(()=>{});
+fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{if(v&&v.apk>0){$('file').hidden=false;$('file').open=android;}}).catch(()=>{});

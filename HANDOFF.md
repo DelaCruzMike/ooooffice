@@ -588,3 +588,13 @@ Branch `play-store-2026-12-26`, not deployed. **Protocol 16** (chat lines carry 
 - Validation: 212 tests, typecheck, build. The database script ran on an empty PostgreSQL on GitHub (applied twice, person fully removed, browsers refused), not on the live database. Two people on a local test server: report a message and a person, hide, administrator's list, delete account. A bundle signed with a key from `make-upload-key.sh` verifies.
 - The simulated phone cannot show 3D on its screen (a plain red test square stays invisible too); read straight from the page, the lobby is drawn completely and without errors.
 - Not tried: a real phone, Google sign-in and the microphone inside the app, deleting a real account.
+
+## 2026-12-26 — The app without a store (local review)
+
+Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (user: "completely free for now"). Protocol 16, same release order.
+
+- ooooffice.org/app: one link for Android, iPhone and computers. Installation file for Android on the website itself, signed with the user's own key (`android/make-signing-key.sh`, two GitHub secrets).
+- Updates pop up in the office and lead back to the same place. The app file gets its own message when it is outdated.
+- `pages.yml` has a new first job, `app`. It has never run: it only runs on `main`. The scripts it uses are run by `android.yml` on every change.
+- Validation: 215 tests, typecheck, build. The pop-up in a finished build (new website, new app file, Later, Update now) and in the shared office on a local test server (back on the same floor and room). The page with five kinds of browser.
+- Not tried: installing on a real Android phone or iPhone, Google sign-in inside the installed app.

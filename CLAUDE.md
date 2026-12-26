@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (212 tests on 2026-12-26)
+    npm test                      # node:test suite (215 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -69,11 +69,12 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - Preview: any `preview-…` link shows the OM's board with made-up tasks; add `&preview-role=smm` for an SMM's. On the local test server, test names starting `om-` / `smm-` get those roles.
 - Not built yet: recurring tasks per shift, shift cover, the schedule, SMMs handing tasks to other teams.
 
-## Android app and Google Play
+## The app, without a store
 
-- `android/` is a small app (`org.ooooffice.app`, permanent) that opens ooooffice.org full screen in the phone's own Chrome (Trusted Web Activity), so website releases reach it at once. Not a web view: Google blocks its sign-in there. Read `android/README.md` before touching it; `docs/play-store/README.md` has the store texts, pictures, form answers and the order of work.
-- Nothing is installed on the Mac: `.github/workflows/android.yml` builds it and opens it on a simulated phone. It never publishes. Signing needs the secrets `ANDROID_UPLOAD_KEY` and `ANDROID_UPLOAD_KEY_PASSWORD`; the key itself is never committed.
-- `public/.well-known/assetlinks.json` stays `[]` until Play Console shows the app signing key's fingerprint. Without it the app shows an address bar. `pages.yml` must keep publishing folders that start with a dot.
+- **Free, no Google Play (user's decision, 2026-12-26).** People get one link: https://ooooffice.org/app (`public/app.html`, `app-page.js`; in the local preview `/app.html`). It puts their own device first: Android (Chrome's Install, or the file `ooooffice.apk`), iPhone (Safari, Add to Home Screen; there is no free installation file for iPhones), computer (Chrome, Edge, Safari).
+- `android/` is a small app (`org.ooooffice.app`, permanent) that opens ooooffice.org full screen in the phone's own Chrome (Trusted Web Activity). Not a web view: Google blocks its sign-in there. Read `android/README.md` first. **Raise `android/version.txt` with every change to it.** `pages.yml` builds it with the secrets `ANDROID_KEY` / `ANDROID_KEY_PASSWORD` and puts it on the website together with `version.json` and `.well-known/assetlinks.json`; without the secrets a release simply has no installation file.
+- **Updates pop up** (`src/app-update.ts`, `src/UpdateCard.tsx`): every build has its own name in `version.json`; an open office looks every 5 minutes, when it comes back into view, and every 15 seconds while joining fails. "Update now" reloads and leads back to the same company and place (`OfficeConnection.stepOut`). Preview: add `&preview-update=website` or `&preview-update=app`.
+- From 2027 Google wants to know who made every Android app, everywhere: a free account covers 50 phones (`android/README.md`). Google Play texts and pictures are parked in `docs/play-store/`.
 
 ## Accounts, reports and hiding people
 
