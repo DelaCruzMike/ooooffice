@@ -24,20 +24,23 @@ echo "::notice::$(timeout 20 adb shell dumpsys package com.android.chrome | grep
 # Here Chrome is told to take the website's word for it, to see the app as people will. It also skips its own welcome pages.
 timeout 30 adb shell am set-debug-app --persistent com.android.chrome
 timeout 30 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run --disable-digital-asset-link-verification-for-url=https://ooooffice.org" > /data/local/tmp/chrome-command-line'
+# Android's own "Viewing full screen" hint would cover the picture.
+timeout 20 adb shell settings put secure immersive_mode_confirmations confirmed
 timeout 120 adb install -r "$apk"
 begin "opening the app"
 timeout 60 adb shell am start -n org.ooooffice.app/.OfficeActivity
 shot() { timeout 30 adb exec-out screencap -p > "shots/$1.png"; }
 sleep 5; shot 1-opening
-sleep 45; shot 2-office
+sleep 55; shot 2-office
 begin "looking at the result"
+echo "::notice::Screen: $(timeout 20 adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' || echo unknown) (wide means sideways)"
 timeout 30 adb shell dumpsys activity activities | grep -E "ResumedActivity" | tee shots/activity.txt || true
 timeout 40 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && timeout 30 adb pull /sdcard/ui.xml shots/ui.xml > /dev/null || true
 timeout 30 adb logcat -d -b crash > shots/crash.txt || true
 if grep -q "org.ooooffice.app" shots/crash.txt; then echo "::error::The app crashed: $(head -c 1500 shots/crash.txt | tr '\n' ' ')"; exit 1; fi
 echo "::notice::In front: $(grep -m1 -o 'com[^ ]*/[^ }]*' shots/activity.txt || echo unknown)"
 echo "::notice::On screen: $(grep -oE '(text|content-desc)="[^"]{3,}"' shots/ui.xml 2>/dev/null | head -25 | tr '\n' ' ' | cut -c1-1500)"
-sudo apt-get install -y imagemagick > /dev/null 2>&1
+{ sudo apt-get update && sudo apt-get install -y imagemagick; } > shots/apt.txt 2>&1 || echo "::error::$(tail -3 shots/apt.txt | tr "\n" " ")"
 for n in 1-opening 2-office; do
   convert "shots/$n.png" -resize 640x640 -quality 38 "shots/$n.jpg"
   base64 -w0 "shots/$n.jpg" | fold -w 3500 > "shots/$n.b64"; echo >> "shots/$n.b64"
