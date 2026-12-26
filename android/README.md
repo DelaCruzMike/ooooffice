@@ -26,6 +26,6 @@ Never commit it: this repository is public. Keep the folder: Android only accept
 
 ## From 2027
 
-Google will ask for every Android app, in every country, who made it, also outside Google Play. The free "limited distribution" account is enough for up to 50 phones and asks for no ID or fee; bigger costs US$25. [Limited distribution](https://developer.android.com/developer-verification/guides/limited-distribution), [timeline](https://developer.android.com/developer-verification), [questions](https://developer.android.com/developer-verification/guides/faq). Chrome's own "Install" is not affected.
+Google will ask for every Android app, in every country, who made it, also outside Google Play. The free "limited distribution" account covers up to 50 phones and asks for no ID or fee, but Google means it for students and hobbyists, so check then whether a company team fits; the full account costs US$25. [Limited distribution](https://developer.android.com/developer-verification/guides/limited-distribution), [timeline](https://developer.android.com/developer-verification), [questions](https://developer.android.com/developer-verification/guides/faq). Chrome's own "Install" should not be affected (Google makes that app itself; not confirmed by those pages).
 
 Google Play is parked, not thrown away: texts, pictures and form answers are in `docs/play-store/`.
