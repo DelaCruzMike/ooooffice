@@ -1,6 +1,8 @@
 import {jumpPlayer,stepPlayer,type Doors,type Locks,type MoveInput,type Player} from './world.js';
 import {cabinStep,liftCrossing} from './elevator.js';
 import type {RoomSettingsMap} from './room-settings.js';
+import {mayManageFloor} from './building.js';
+import {may} from './permissions.js';
 /**
  * Your own movement, in small steps. The browser takes a step, shows it at once and sends that same step; the server takes
  * exactly the same one. Both run `walk` below on the same numbers, so they end up in the same place and nobody has to be
@@ -19,8 +21,8 @@ export const validStep=(s:unknown):s is Step=>Array.isArray(s)&&s.length===5&&wh
 export const seconds=(s:Step)=>s[4]/10000;
 export const inputOf=(s:Step):MoveInput=>({x:s[0]/1000,z:s[1]/1000,sprint:Boolean(s[2]&RUN),heading:s[3]===null?undefined:s[3]/1000});
 export type Surroundings={locks:Locks;doors:Doors;roomSettings:RoomSettingsMap};
-/** A room set to one department only lets that department (and managers) walk in. */
-export const roomOpenTo=(p:Player,room:string,settings:RoomSettingsMap)=>room===p.room||p.role!=='member'||!settings[room]||settings[room].access==='team'||settings[room].department===p.department;
+/** A room kept for one department or team only lets them in, whoever manages the floor, and people who may go everywhere. */
+export const roomOpenTo=(p:Player,room:string,settings:RoomSettingsMap)=>{const s=settings[room];return room===p.room||!s||s.access==='team'||s.department===p.department||Boolean(p.team)&&s.department===p.team||may(p,'every-floor')||mayManageFloor(p,p.floor);};
 /**
  * One step. 'lift' means the step would lead through the lift doors: the person stays where they are and the server decides
  * whether they get in. `allowed` is the server's last word on entering a room; 'waiting' means ask again in a moment.

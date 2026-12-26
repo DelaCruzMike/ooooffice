@@ -1,4 +1,6 @@
 import { cleanReport, REPORTABLE_MS, REPORT_DAYS, type NewReport, type Report } from '../shared/reports.js';
+import { may } from '../shared/permissions.js';
+import { companyStore, departmentsOf, mayReadReport } from './company.js';
 import { loadTesting, supabase, type Identity } from './services.js';
 export interface ReportStore {
   add(report: NewReport): Promise<void>;
@@ -57,8 +59,14 @@ export async function fileReport(store: ReportStore, i: Identity, body: Record<s
   const report: NewReport = { by: i.email, byName: i.name, about: about.email, aboutName: about.name, reason, details, message: line?.text || '' };
   await store.add(report); sent.set(i.email, [...lately, now]); return report;
 }
-/** Administrators see every open report except those about themselves. */
-export async function reportsFor(store: ReportStore, i: Identity) { return (await store.open()).filter(r => r.about !== i.email); }
+/** The open reports about people this administrator is responsible for, and never those about themselves. */
+export async function reportsFor(store: ReportStore, i: Identity) {
+  if (!may(i, 'reports')) return [];
+  const open = await store.open(); if (!open.length || !i.access) return open.filter(r => r.about !== i.email);
+  const homes = i.access.wide ? new Map<string, string>() : await departmentsOf(companyStore, i.company!), mine: Report[] = [];
+  for (const r of open) if (await mayReadReport(i, r.about, homes.get(r.about))) mine.push(r);
+  return mine;
+}
 export async function closeReport(store: ReportStore, i: Identity, id: unknown) {
   if (!(await reportsFor(store, i)).some(r => r.id === id)) throw new Error('That report is already closed.');
   await store.close(id as number, i.email);

@@ -1,3 +1,4 @@
+import {may} from './permissions.js';
 import {applyDepartmentDefaults,auditoriumSpec,auditoriumHeight,type AuditoriumSpec} from './department-interiors.js';
 import {LOBBY_LAYOUT,LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
 export {LOBBY_FURNITURE,LOBBY_SEATS} from './lobby.js';
@@ -63,8 +64,9 @@ export const allRooms=()=>[...ROOMS,...IT_ROOMS,...HR_ROOMS,...SALES_ROOMS];
 export const roomFloor=(id:string):FloorId=>id.includes(':')?id.split(':')[0] as FloorId:id.startsWith('it-')?'1':id.startsWith('hr-')?'2':id.startsWith('sales-')?'4':'3';
 export function floorRoomAt(p:Vec,floor:FloorId){return floorRooms(floor).find(r=>inside(p,r))?.id||`${floor}:hallway`;}
 export function cleanFloors(value:unknown):FloorId[]{return Array.isArray(value)?FLOOR_IDS.filter(f=>f!=='G'&&value.includes(f)):[];}
-export function mayEnter(p:Pick<Player,'role'|'approved'|'floors'>,floor:FloorId){return floor==='G'||p.approved&&(p.role!=='member'||p.floors.includes(floor));}
-export function mayManageFloor(p:Pick<Player,'role'|'approved'|'floors'|'managedFloors'>,floor:FloorId){return mayEnter(p,floor)&&p.approved&&(p.role!=='member'||p.managedFloors.includes(floor));}
+export function mayEnter(p:Pick<Player,'role'|'approved'|'floors'|'can'>,floor:FloorId){return floor==='G'||p.approved&&(may(p,'every-floor')||p.floors.includes(floor));}
+/** Rooms, doors and the like on this floor. Without a list of permissions (tests, preview) a level above member is enough. */
+export function mayManageFloor(p:Pick<Player,'role'|'approved'|'floors'|'managedFloors'|'can'>,floor:FloorId){return mayEnter(p,floor)&&p.approved&&(p.can?p.can.includes('rooms')&&p.managedFloors.includes(floor):p.role!=='member'||p.managedFloors.includes(floor));}
 export const NEW_FURNITURE:Furniture[]=[];export const NEW_SEATS:Seat[]=[];export const IT_BEDS:Bed[]=[];
 function prop(kind:string,room:string,x:number,z:number,w:number,d:number,h=1,extra:Partial<Furniture>={}){const p={id:`${room}-${kind}-${NEW_FURNITURE.length}`,kind,room,x,z,w,d,h,...extra};NEW_FURNITURE.push(p);return p;}
 function seatAt(room:string,x:number,z:number,rotation=0,kind:Seat['kind']='shared',y=0,label='seat'){NEW_SEATS.push({id:`${room}-${label}-${NEW_SEATS.length}`,room,x,z,rotation,y,kind});}

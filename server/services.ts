@@ -1,4 +1,6 @@
 import {cleanFloors,type FloorId} from '../shared/building.js';
+import {accessOf,cleanStructure,isLeader,newStructure,officeRole,type Access,type Member,type Permission,type Structure} from '../shared/company.js';
+import {COMPANIES} from '../shared/companies.js';
 import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
@@ -19,7 +21,53 @@ export async function initializeVoice() {
   }
   voiceReady = true;
 }
-export type Identity = { approved?:boolean;floors?:FloorId[];managedFloors?:FloorId[]; id: string; email: string; role: Role; name: string; department: string; avatar: typeof DEFAULT_AVATAR };
+export type Identity = { approved?:boolean;floors?:FloorId[];managedFloors?:FloorId[]; id: string; email: string; role: Role; name: string; department: string; avatar: typeof DEFAULT_AVATAR;
+  /** Their company, and what they may do in it (shared/company.ts). */
+  company?: string; team?: string; title?: string; can?: Permission[]; access?: Access };
+export const HOME_COMPANY = COMPANIES[0].id;
+export type SavedCompany = { id: string; name: string; structure: Structure; version: number };
+const companies = new Map<string, { at: number; value: SavedCompany }>();
+export const rememberCompany = (value: SavedCompany) => { companies.set(value.id, { at: Date.now(), value }); };
+/** How a company is organised. Kept for five minutes; the panel puts its own changes in here at once. */
+export async function companyOf(id: string): Promise<SavedCompany> {
+  const known = companies.get(id);
+  if (known && Date.now() - known.at < 300000) return known.value;
+  if (!supabase) { const value = { id, name: id, structure: newStructure(), version: 1 }; rememberCompany(value); return value; }
+  const { data, error } = await supabase.from('companies').select('id,name,structure,version').eq('id', id).maybeSingle();
+  if (error || !data) { if (known) return known.value; throw new Error('Your company could not be loaded just now. Please try again.'); }
+  const value = { id: data.id, name: data.name, structure: cleanStructure(data.structure), version: data.version }; rememberCompany(value); return value;
+}
+export const MEMBER_COLUMNS = 'email,company,role,company_role,company_wide,approved,department,team,floors,managed_floors,access_requested';
+/** `role` is the old column with three levels. It stays in step, so an earlier version of the server still understands everyone; where the two disagree, somebody was changed by an earlier version and the old column is right. */
+export function memberOf(row: Record<string, unknown>): Member {
+  const level = row.role, stored = String(row.company_role || 'member');
+  const role = level === 'owner' ? 'owner' : level === 'administrator' ? stored === 'smm' ? stored : 'smm' : stored === 'smm' || stored === 'owner' ? 'member' : stored;
+  return { email: String(row.email), approved: row.approved === true, role, department: String(row.department || ''), team: String(row.team || ''), floors: cleanFloors(row.floors), managedFloors: cleanFloors(row.managed_floors), wide: isLeader(role) && row.company_wide === true, requested: row.access_requested === true };
+}
+export const rowOf = (company: string, m: Member) => ({ email: m.email, company, role: m.role === 'owner' ? 'owner' : m.role === 'smm' ? 'administrator' : 'member', company_role: m.role, company_wide: m.wide, approved: m.approved, department: m.department, team: m.team, floors: m.floors, managed_floors: m.managedFloors, access_requested: m.requested === true });
+/** What the office needs to know about someone, from how they are stored. */
+export function officeAccess(company: string, structure: Structure, m: Member) {
+  const access = accessOf(structure, m);
+  return { company, access, role: officeRole(access), approved: access.approved, floors: access.floors, managedFloors: access.managedFloors, can: access.can, title: access.title, department: access.department || (access.approved ? 'Team' : 'Visitor'), team: access.team };
+}
+/** The names people chose in the office, or their Google names, by email address. */
+let nameList: { at: number; names: Map<string, string> } | undefined;
+export async function namesByEmail() {
+  if (!supabase) return new Map<string, string>();
+  if (nameList && Date.now() - nameList.at < 60000) return nameList.names;
+  const [users, profiles] = await Promise.all([supabase.auth.admin.listUsers({ page: 1, perPage: 500 }), supabase.from('profiles').select('id,name')]);
+  const chosen = new Map((profiles.data || []).map(p => [p.id as string, p.name as string]));
+  const names = new Map((users.data?.users || []).map(u => [String(u.email || '').toLowerCase(), (chosen.get(u.id) || String(u.user_metadata?.full_name || '')).slice(0, 40)]));
+  nameList = { at: Date.now(), names }; return names;
+}
+/** The local test server has no accounts: a test name decides who somebody is, until the panel changes them. */
+export const testMembers = new Map<string, Member>();
+export function testMember(id: string): Member {
+  const email = `${id}@example.invalid`, known = testMembers.get(email); if (known) return known;
+  const role = /^om-/.test(id) ? 'owner' : /^smm-/.test(id) ? 'smm' : /^head-/.test(id) ? 'head' : /^floor-/.test(id) ? 'floor-manager' : 'member', department = role === 'smm' || role === 'head' ? 'Social Media / Marketing' : 'Test';
+  const m: Member = { email, name: `Pilot ${id}`, approved: !/^new-/.test(id), role, department, team: '', floors: ['1', '2', '3', '4'], managedFloors: role === 'floor-manager' ? ['1'] : [], wide: role === 'smm' };
+  testMembers.set(email, m); return m;
+}
 export const loadTesting = env.NODE_ENV === 'test' && env.ENABLE_LOAD_TEST === 'true' && Boolean(env.LOAD_TEST_KEY);
 /** A definite no: the token is invalid or expired, or the account may not enter. Anything else may be a passing outage. */
 export class AccessDenied extends Error {}
@@ -35,7 +83,7 @@ async function checkToken(token: string): Promise<Identity> {
   if (loadTesting && token.startsWith(`${env.LOAD_TEST_KEY}:`)) {
     const id = token.slice(env.LOAD_TEST_KEY!.length + 1).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
     if (!id) throw new Error('Invalid test identity');
-    return { id: `test-${id}`, email: `${id}@example.invalid`, role: /^om-/.test(id) ? 'owner' : /^smm-/.test(id) ? 'administrator' : 'member', name: `Pilot ${id}`, department: 'Test', approved:true, floors:['1','2','3','4'], managedFloors:[], avatar: DEFAULT_AVATAR };
+    return { id: `test-${id}`, email: `${id}@example.invalid`, name: `Pilot ${id}`, avatar: DEFAULT_AVATAR, ...officeAccess(HOME_COMPANY, (await companyOf(HOME_COMPANY)).structure, testMember(id)) };
   }
   if (!supabase) throw new Error('Team sign-in is not configured. The local preview is available without connecting to the office.');
   if (!token) throw new AccessDenied('Please sign in.');
@@ -46,19 +94,19 @@ async function checkToken(token: string): Promise<Identity> {
   if (!user?.email) throw new AccessDenied('Please sign in again.');
   const email = user.email.toLowerCase();
   if (!user.email_confirmed_at || !user.identities?.some(i => i.provider === 'google' && String(i.identity_data?.email || '').toLowerCase() === email && i.identity_data?.email_verified !== false)) throw new AccessDenied('Please use a verified Google account to enter this office.');
-  let membership = await supabase.from('memberships').select('role,approved,department,floors,managed_floors').eq('email', email).maybeSingle();
+  let membership = await supabase.from('memberships').select(MEMBER_COLUMNS).eq('email', email).maybeSingle();
   // Bootstrap only the explicitly configured owner, whose email is verified by Google/Supabase (once, not on every check).
   if (env.OWNER_EMAIL && email === env.OWNER_EMAIL.toLowerCase() && !membership.error && (membership.data?.role !== 'owner' || !membership.data?.approved)) {
     const { error } = await supabase.from('memberships').upsert({ email, role: 'owner', approved: true }, { onConflict: 'email' });
     if (error) throw new Error('Office membership setup is incomplete.');
-    membership = await supabase.from('memberships').select('role,approved,department,floors,managed_floors').eq('email', email).maybeSingle();
+    membership = await supabase.from('memberships').select(MEMBER_COLUMNS).eq('email', email).maybeSingle();
   }
   if(!membership.error&&!membership.data){await supabase.from('memberships').upsert({email,role:'member',approved:false},{onConflict:'email',ignoreDuplicates:true});}
   if(membership.error)throw new Error('Building membership migration is required.');
-  const member=membership.data||{role:'member',approved:false,department:'Visitor',floors:[],managed_floors:[]};
+  const row=membership.data as Record<string,unknown>|null,company=await companyOf(String(row?.company||HOME_COMPANY)),member=memberOf(row||{email});
   const profile = await supabase.from('profiles').select('name,avatar').eq('id', user.id).maybeSingle();
   if (profile.error) throw new Error('Your profile could not be loaded. Please try again.');
-  return { id: user.id, email, approved:member.approved,floors:cleanFloors(member.floors),managedFloors:cleanFloors(member.managed_floors),role: member.role, department: member.department || 'Team', name: profile.data?.name || String(user.user_metadata.full_name || email.split('@')[0]).slice(0, 32), avatar: cleanAvatar(profile.data?.avatar) };
+  return { id: user.id, email, name: profile.data?.name || String(user.user_metadata.full_name || email.split('@')[0]).slice(0, 32), avatar: cleanAvatar(profile.data?.avatar), ...officeAccess(company.id, company.structure, member) };
 }
 export async function saveProfile(userId: string, p: Player) {
   if (!supabase) { if (loadTesting) return; throw new Error('Profile storage is unavailable.'); }

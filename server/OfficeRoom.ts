@@ -8,7 +8,9 @@ import { Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
 import { PLAYER_ACTIONS, type Place } from '../shared/engine.js';
 import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, AccessDenied, type Identity } from './services.js';
-import { mayUseTasks } from '../shared/tasks.js';
+import { mayAssignTasks, mayUseTasks } from '../shared/tasks.js';
+import { may } from '../shared/permissions.js';
+import { mayReadReport } from './company.js';
 import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
 /** How long a dropped-out person's place is remembered (see lastPlaces). */
 const LAST_PLACE_MS = 10 * 60_000;
@@ -106,7 +108,7 @@ export class OfficeRoom extends Room {
     try {
       for (const p of this.engine.players.values()) if (p.userId === userId) { this.remember(p.id); await this.removeSession(p.id, 'Your office was opened on another device.'); }
       const i = await this.identityResolver(auth.token);
-      const player=this.engine.add(c.sessionId,i.id,i.name,i.avatar,i.role,i.department);Object.assign(player,{approved:i.approved??true,floors:i.floors??['3'],managedFloors:i.managedFloors??[]});if(!loadTesting)this.engine.lobby(player);
+      const player=this.engine.add(c.sessionId,i.id,i.name,i.avatar,i.role,i.department);Object.assign(player,this.accessFields(i));if(!loadTesting)this.engine.lobby(player);
       const last=this.lastPlaces.get(userId);this.lastPlaces.delete(userId);if(last&&Date.now()-last.at<LAST_PLACE_MS)this.engine.comeBack(player,last.place);
       this.identities.set(c.sessionId, i); this.tokens.set(c.sessionId, auth.token);
       this.sendSnapshot(c); void this.mentionReports(c, i).catch(() => {});
@@ -159,21 +161,22 @@ export class OfficeRoom extends Room {
   /** Something on the task board changed: the boards it is on fetch it again, and whoever it concerns gets a line. */
   tasksChanged(boards: Set<string>, tell: { to: string; text: string }[]) {
     for (const [id, i] of this.identities) {
-      if (!mayUseTasks(i) || !(i.role === 'owner' || boards.has(i.email))) continue;
+      if (!mayUseTasks(i) || !(mayAssignTasks(i) || boards.has(i.email))) continue;
       this.clients.find(c => c.sessionId === id)?.send('tasks', { text: tell.find(m => m.to === i.email)?.text || '' });
     }
   }
   /** The last half hour of chat, in memory only, for reports. */
   recentChat = new RecentChat();
-  /** A line for the administrators in the office, except the one it is about. */
-  tellAdministrators(text: string, about: string) {
-    for (const [id, i] of this.identities) if (i.approved && i.role !== 'member' && i.email !== about) this.clients.find(c => c.sessionId === id)?.send('notice', text);
+  /** A line for the administrators in the office who read reports about this person. */
+  async tellAdministrators(text: string, about: string) {
+    const department = [...this.identities.values()].find(i => i.email === about)?.department;
+    for (const [id, i] of this.identities) if (await mayReadReport(i, about, department)) this.clients.find(c => c.sessionId === id)?.send('notice', text);
   }
   /** Reports that came in while no administrator was here. */
   private async mentionReports(c: Client, i: Identity) {
-    if (!reportStore || !i.approved || i.role === 'member') return;
+    if (!reportStore || !may(i, 'reports')) return;
     const open = (await reportsFor(reportStore, i)).length;
-    if (open) c.send('notice', `${open === 1 ? 'One report is' : `${open} reports are`} waiting under Settings, Office administration.`);
+    if (open) c.send('notice', `${open === 1 ? 'One report is' : `${open} reports are`} waiting under Settings, Company administration.`);
   }
   async removeSession(id: string, message: string) {
     this.reconnecting.get(id)?.reject(); this.reconnecting.delete(id);
@@ -201,13 +204,28 @@ export class OfficeRoom extends Room {
     const affectedIds=new Set([...affected.map(p=>p.id),...[...this.voiceSessions].filter(([,zone])=>[...floors].some(f=>zone.startsWith(f+':'))).map(([id])=>id)]);void Promise.all([...affectedIds].map(id=>this.stopVoice(id))).then(()=>{for(const id of changed){if(next[id].closed&&[...this.engine.players.values()].some(p=>p.floor===roomFloor(id)&&inside(p,doorRect(id),.4)))continue;this.engine.doors[id]={...next[id],version:(before[id].version||0)+1,pending:false};}}).catch(()=>{for(const p of affected)this.clients.find(c=>c.sessionId===p.id)?.send('notice','Door audio transition could not finish. Please retry.');}).finally(()=>{for(const p of affected)this.voiceTransitions.delete(p.id);for(const id of changed)this.engine.doors[id].pending=false;this.doorTransaction=false;});
   }
   async reconcileVoice(){if(this.reconciling)return;this.reconciling=true;try{await Promise.allSettled([...this.voiceSessions].map(async([id,zone])=>{const p=this.engine.players.get(id);if(!p||this.voiceTransitions.has(id))return;const next=resolveVoice(p,this.engine.doors,this.engine.roomSettings);if(next===zone)return;this.voiceTransitions.add(id);this.clients.find(c=>c.sessionId===id)?.send('voice:zone',next);try{await this.stopVoice(id);}finally{this.voiceTransitions.delete(id);}}));}finally{this.reconciling=false;}}
+  private accessFields(i: Identity) { return { role: i.role, department: i.department, team: i.team ?? '', title: i.title ?? '', can: i.can, approved: i.approved ?? true, floors: i.floors ?? ['3' as FloorId], managedFloors: i.managedFloors ?? [] }; }
+  /** Somebody's role, team or floors are different now: at once, wherever they are. */
+  private async applyAccess(id: string, i: Identity) {
+    const p = this.engine.players.get(id), known = this.identities.get(id); if (!p || !known) return;
+    const { role, department, team, title, can, approved, floors, managedFloors, company, access } = i;
+    Object.assign(known, { role, department, team, title, can, approved, floors, managedFloors, company, access }); Object.assign(p, this.accessFields(i));
+    if (!mayEnter(p, p.floor)) { await this.stopVoice(id); this.engine.lobby(p); }
+  }
+  /** After a change in the administration panel. Whoever could not be moved out of a closed floor is asked to come in again. */
+  async refreshAccess(who: (i: Identity) => boolean = () => true) {
+    await Promise.all([...this.identities].filter(([, i]) => who(i)).map(async ([id]) => {
+      const token = this.tokens.get(id); if (!token) return;
+      try { await this.applyAccess(id, await this.identityResolver(token)); }
+      catch { await this.removeSession(id, 'Your access has changed. Please come in again.').catch(() => {}); }
+    }));
+  }
   async revalidate() {
     if (this.authCheck) return; this.authCheck = true;
     try {
       await Promise.allSettled([...this.tokens].map(async ([id, token]) => {
         try {
-          const i = await this.identityResolver(token); const p = this.engine.players.get(id);
-          if (p) { p.role=i.role;p.department=i.department;p.approved=i.approved??true;p.floors=i.floors??['3'];p.managedFloors=i.managedFloors??[];if(!mayEnter(p,p.floor)){await this.stopVoice(id);this.engine.lobby(p);} }
+          await this.applyAccess(id, await this.identityResolver(token));
         } catch (e) { if (e instanceof AccessDenied) await this.removeSession(id, 'Your session expired or office access changed. Please sign in again.'); /* else: Supabase is unreachable for a moment; keep everyone in and check again next time. */ }
       }));
     } finally { this.authCheck = false; }

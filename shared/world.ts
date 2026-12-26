@@ -1,3 +1,4 @@
+import type {Permission} from './permissions.js';
 import {applyDepartmentDefaults} from './department-interiors.js';
 import {floorStep,floorBeds,floorGroundHeight,floorCanStand,floorWalls,floorFurniture,floorRooms,allRooms,type FloorId} from './building.js';
 import {SM_ROOMS} from './sm-plan.js';
@@ -15,7 +16,7 @@ export type Avatar = { cosmetics?:Cosmetics; skin: string; hair: string; style: 
 export type Role = 'owner' | 'administrator' | 'member';
 export const EMOTES = ['wave','salute','clap','kiss','groove','shuffle','disco'] as const;
 export type Emote = '' | typeof EMOTES[number];
-export type Player = Vec & { floor:FloorId;approved:boolean;floors:FloorId[];managedFloors:FloorId[];inElevator:boolean; id: string; userId: string; name: string; department: string; role: Role; rotation: number; y: number; vy: number; grounded: boolean; moving: boolean; room: string; status: 'available' | 'busy' | 'away'; avatar: Avatar; emote: Emote; emoteAt: number; seat: string | null; bed: string | null; voice: boolean; mic: boolean; forcedMute: boolean };
+export type Player = Vec & { floor:FloorId;approved:boolean;floors:FloorId[];managedFloors:FloorId[];inElevator:boolean; id: string; userId: string; name: string; department: string;/** Their team in the department, and what their role is called. */team?:string;title?:string; role: Role;/** What they may do (permissions.ts). Everyone gets it: the lift has to know which floors its passengers may enter. */can?:Permission[]; rotation: number; y: number; vy: number; grounded: boolean; moving: boolean; room: string; status: 'available' | 'busy' | 'away'; avatar: Avatar; emote: Emote; emoteAt: number; seat: string | null; bed: string | null; voice: boolean; mic: boolean; forcedMute: boolean };
 export type Rect = { x: number; z: number; w: number; d: number };
 /** walled: an open (doorless, public) room that still has walls; openings: doorless gaps cut into a wall. */
 export type OfficeRoom = Rect & { id: string; name: string; short: string; color: string; seats: number; side: 'north' | 'south' | 'east' | 'west'; enclosed: boolean; doorOffset?:number;/** More doors on the same wall as the main one, as offsets like doorOffset; they open and close together. */extraDoors?:number[];roomType?:string;npcAccess?:string[];walled?:boolean;openings?:{side:'north'|'south'|'east'|'west';offset:number;width:number}[] };

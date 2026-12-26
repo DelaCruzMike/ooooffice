@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (224 tests on 2026-12-26)
+    npm test                      # node:test suite (240 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -65,12 +65,22 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 ## Visitors and companies
 
 - The lobby is open to everyone without a login; a visitor is alone in their own local copy (`LocalPreview`, `approved:false`) and does not connect to the server. Going upstairs (the lift by button or on foot, or "Log in to your company") opens `src/CompanyPicker.tsx`: pick a company, then log in with Google. The pick survives the trip to Google in `src/company-entry.ts`.
-- Companies are listed in `shared/companies.ts`; `/api/session` refuses unknown ones. There is one: Creator Support PH OPC. **Do not just add a second entry**: the server has one room, one membership table, one set of links and room settings and unprefixed voice channels. A second company needs all of those per company first.
+- Companies are listed in `shared/companies.ts`; `/api/session` refuses unknown ones. There is one: Creator Support PH OPC. **Do not just add a second entry**: the server has one room, one set of links and room settings and unprefixed voice channels. A second company needs all of those per company first. People, departments, teams and roles already are (`memberships.company`, table `companies`), and `/api/session` refuses an account of another company.
 - The lift refuses anyone not approved (`Elevator.action`, `OfficeEngine.liftRefused`), also signed-in people still waiting for approval.
+
+## Company administration
+
+- `src/CompanyAdmin.tsx` (toolbar or Settings, "Company administration"): people, departments and teams, roles and permissions, who is in the office, reports, work links. Only owners, department heads, floor managers and social media managers can open it (user's decision, 2026-12-26); each sees only the people and tabs they are responsible for.
+- All rules are in `shared/company.ts` and `shared/permissions.ts`, used by the server, the panel and the preview alike. `domain` is what somebody is responsible for: a head or SMM their department, a floor manager the departments on `managedFloors`, anyone with `wide` the whole company. Nobody can change their own access, give more than they have, or touch another leader; only an owner can do that and decide what the leading roles may do. Roles made by an administrator never open the panel (permissions marked `leaders` cannot be ticked for them).
+- Check a permission with `may(player,'…')`, never with `role`. `role` (`owner`, `administrator`, `member`) is only kept so the older server and database stay readable (`rowOf`, `memberOf`).
+- Server: `server/company.ts`, `server/services.ts` (`Identity.access`, `companyOf`), routes in `server/index.ts`. A change counts at once for people already inside (`OfficeRoom.refreshAccess`). Two administrators changing the structure at once: the second is asked to look again (`version`). A new name for a department or team goes along to its people and rooms (`save_company`).
+- A room is kept for a department or team by its name (`roomOpenTo`), so two teams with the same name (Quality Assurance on floors 3 and 4) both count; they still need access to the floor.
+- Database: `supabase/migrations/20261227090000_company_admin.sql`. **Not applied yet**; it has to go in before the server that uses it.
+- Preview: any `preview-…` link opens it with a made-up company (`src/preview-company.ts`); `&preview-role=owner|head|floor|smm|member` shows it as that person. On the local test server, test names starting `om-` `head-` `floor-` `smm-` get those roles and `new-` is still waiting to be let in.
 
 ## Task dashboard
 
-- `src/TaskPanel.tsx` (drop-down under the room name, above the map) for social media managers only: role `administrator` = SMM, `owner` = operations manager (OM). Everyone else, and visitors, never see it; the server refuses them too.
+- `src/TaskPanel.tsx` (drop-down under the room name, above the map) for whoever has the permission `tasks` (use it) or `tasks-assign` (hand out and check, the operations manager's part). At the start that is SMMs and owners; an owner can change it under Roles & permissions. Everyone else, and visitors, never see it; the server refuses them too.
 - All rules are in `shared/tasks.ts` (who may do what, statuses, handoff, counts) and follow the team's own task sheet. The OM hands out, edits, verifies, sends back and cancels; the current owner starts, blocks, hands off, adds proof and finishes. A handed-off task stays with its owner until the other person accepts. Unlike the sheet, a finished task no longer counts as open or overdue while it waits for the check.
 - Storage: `server/tasks.ts` and `supabase/migrations/20261226190000_task_board.sql` (tables `tasks`, `task_log`). Applied to the live database on 2026-12-26. Changes reach open boards through the `tasks` message; two people changing one task at once: the second is asked to look again (`version`).
 - The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports.
@@ -88,7 +98,7 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 
 - Written pages: `public/privacy.html`, `terms.html`, `delete-account.html` (no scripts, `pages.css`). They promise things: chat remembered for 30 minutes in memory only, reports deleted after 90 days, voice never recorded. Change the page when the behaviour changes. They name support@ooooffice.org.
 - Deleting your own account: Settings, or ooooffice.org/#delete-account. `server/account.ts` takes the person out of the office, then calls the database function `forget_person` (membership gone, tasks and reports keep an alias), then removes the sign-in. The last owner cannot. **A new table or column that holds a person must be added to `forget_person`.**
-- Reports: `shared/reports.ts`, `server/reports.ts` (`RecentChat` supplies what was really said), listed in Office administration for administrators and owners, never to the person a report is about. Hiding is on the reporter's device only (`src/hidden-people.ts`, by account id; `ChatMessage.from`).
+- Reports: `shared/reports.ts`, `server/reports.ts` (`RecentChat` supplies what was really said), listed in Company administration (Reports) for those with the permission `reports`, about people they are responsible for, never to the person a report is about. Hiding is on the reporter's device only (`src/hidden-people.ts`, by account id; `ChatMessage.from`).
 - Database: `supabase/migrations/20261226230000_accounts_and_reports.sql`.
 
 ## Characters

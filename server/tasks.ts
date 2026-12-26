@@ -1,6 +1,7 @@
 import { changeTask, createTask, boardsTouched, isClosed, mayAssignTasks, mayUseTasks, maySee, type NewTask, type Task, type TaskAction, type TaskBoard, type TaskMessage, type TaskPerson } from '../shared/tasks.js';
 import { COMPANIES } from '../shared/companies.js';
-import { AccessDenied, loadTesting, supabase, type Identity } from './services.js';
+import { accessOf } from '../shared/company.js';
+import { AccessDenied, companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, supabase, type Identity } from './services.js';
 /** One office, one company for now; tasks carry the company so a second one can never see them. */
 const COMPANY = COMPANIES[0].id;
 /** Closed tasks stay on the board for a day and a half, so "done today" is right wherever someone is. */
@@ -59,24 +60,23 @@ class SavedTasks implements TaskStore {
     const { error } = await this.db.from('task_log').insert({ task_id: e.taskId, by_person: e.by, action: e.action, from_status: e.fromStatus, to_status: e.toStatus, from_owner: e.fromOwner, to_owner: e.toOwner, notes: e.notes });
     if (error) throw new Error('log');
   }
-  /** Approved administrators and the owner, with the name they chose in the office (or their Google name). */
+  /** Everyone whose role comes with the board, with the name they chose in the office (or their Google name). */
   async people() {
     if (this.names && Date.now() - this.names.at < 60000) return this.names.people;
-    const { data: members, error } = await this.db.from('memberships').select('email,role').eq('approved', true).in('role', ['owner', 'administrator']).order('email');
+    const { data: members, error } = await this.db.from('memberships').select(MEMBER_COLUMNS).eq('approved', true).eq('company', COMPANY).order('email');
     if (error) throw new Error('The team could not be loaded. Please try again.');
-    const [users, profiles] = await Promise.all([this.db.auth.admin.listUsers({ page: 1, perPage: 500 }), this.db.from('profiles').select('id,name')]);
-    const chosen = new Map((profiles.data || []).map(p => [p.id as string, p.name as string])), named = new Map((users.data?.users || []).map(u => [String(u.email || '').toLowerCase(), chosen.get(u.id) || String(u.user_metadata?.full_name || '')]));
-    const people = members.map(m => ({ id: m.email as string, name: (named.get(m.email) || String(m.email).split('@')[0]).slice(0, 40), manager: m.role === 'owner' }));
+    const [named, { structure }] = await Promise.all([namesByEmail(), companyOf(COMPANY)]);
+    const people = members.map(m => accessOf(structure, memberOf(m as unknown as Record<string, unknown>))).filter(a => a.can.includes('tasks')).map(a => ({ id: a.email, name: (named.get(a.email) || a.email.split('@')[0]).slice(0, 40), manager: a.can.includes('tasks-assign') }));
     this.names = { at: Date.now(), people }; return people;
   }
 }
 /** On the local test server there are no accounts: whoever has looked at the board counts as the team. */
 export const taskStore: TaskStore | null = supabase ? new SavedTasks(supabase) : loadTesting ? new MemoryTasks() : null;
-const actorOf = (i: Identity) => ({ id: i.email, role: i.role, approved: i.approved });
+const actorOf = (i: Identity) => ({ id: i.email, role: i.role, approved: i.approved, can: i.can });
 function allowed(i: Identity) { if (!mayUseTasks(actorOf(i))) throw new AccessDenied('The task board is for social media managers.'); }
 export async function taskBoard(store: TaskStore, i: Identity): Promise<TaskBoard> {
   allowed(i); const me = actorOf(i);
-  if (store instanceof MemoryTasks && !store.known.some(p => p.id === me.id)) store.known.push({ id: me.id, name: i.name, manager: i.role === 'owner' });
+  if (store instanceof MemoryTasks && !store.known.some(p => p.id === me.id)) store.known.push({ id: me.id, name: i.name, manager: mayAssignTasks(me) });
   const [tasks, people] = await Promise.all([store.list(), store.people()]);
   return { me: me.id, manager: mayAssignTasks(me), tasks: tasks.filter(t => maySee(t, me)), people };
 }

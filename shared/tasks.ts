@@ -1,4 +1,5 @@
 import type {Role} from './world.js';
+import {may,type Permission} from './permissions.js';
 /**
  * The task board: who may do what with a task, and what happens then. The same rules run on the server and in the local
  * preview. They follow the team's existing task sheet: the current owner carries a task until it is finished or somebody
@@ -20,12 +21,12 @@ export type Task={
  version:number;
 };
 export type TaskPerson={id:string;name:string;manager:boolean};
-export type TaskActor={id:string;role:Role;approved?:boolean};
+export type TaskActor={id:string;role:Role;approved?:boolean;can?:Permission[]};
 export type TaskBoard={me:string;manager:boolean;tasks:Task[];people:TaskPerson[]};
-/** The board is for social media managers and their operations manager; in Ooooffice those are the administrators and the owner. */
-export const mayUseTasks=(a:Pick<TaskActor,'role'|'approved'>)=>a.approved!==false&&a.role!=='member';
+/** The board is for social media managers and their operations manager, and for roles that were given it (company.ts). */
+export const mayUseTasks=(a:Pick<TaskActor,'role'|'approved'|'can'>)=>may(a,'tasks');
 /** Handing out, checking, changing and cancelling tasks: the operations manager. */
-export const mayAssignTasks=(a:Pick<TaskActor,'role'|'approved'>)=>a.approved!==false&&a.role==='owner';
+export const mayAssignTasks=(a:Pick<TaskActor,'role'|'approved'|'can'>)=>may(a,'tasks-assign');
 export const taskCode=(t:Pick<Task,'id'>)=>`TASK-${t.id}`;
 export const isClosed=(t:Pick<Task,'status'>)=>t.status==='Verified'||t.status==='Cancelled';
 /** Still somebody's work: finished tasks only wait for the manager's check. */
