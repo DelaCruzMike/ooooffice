@@ -20,12 +20,16 @@ export async function api(path: string, body?: unknown) {
   return data;
 }
 type Handlers = { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void };
+/** Colyseus: the room is gone (4212) or no seat is being held (4214). */
+const SEAT_GONE = new Set([4212, 4214]);
 export class OfficeConnection {
   room?: Room;
   intentional = false;
   unsubscribe?: () => void;
   private client?: Client;
   private latest: Snapshot = emptySnapshot();
+  /** When the server was last heard from: after a phone has been asleep this is long ago. */
+  private heard = 0;
   async connect(session: Session, handlers: Handlers) {
     // Wake a free instance before starting the authenticated matchmaking request.
     await fetch(`${serverUrl}/health`, { signal: AbortSignal.timeout(90000) }).then(async r => { if (!r.ok) throw new Error('The office is still starting.');const health=await r.json();if(health.protocol&&health.protocol!==PROTOCOL_VERSION)throw new Error('The office is being updated. Reload this page in a moment.');if(!health.accounts&&!(import.meta.env.DEV&&health.loadTesting&&location.hostname==='127.0.0.1'))throw new Error('Team sign-in is temporarily unavailable. You can keep exploring the preview.'); });
@@ -40,10 +44,10 @@ export class OfficeConnection {
     this.unsubscribe = () => { subscription?.unsubscribe(); removeEventListener('pagehide', closing); };
   }
   private attach(room: Room, handlers: Handlers) {
-    this.room = room;
+    this.room = room; this.heard = Date.now();
     room.onMessage('snapshot', (s: Snapshot) => { if(s.protocol!==PROTOCOL_VERSION){handlers.removed('Your office version changed. Reload this page.');return;} this.latest=s; handlers.snapshot(s,room.sessionId); });
-    room.onMessage('patch', (p: Patch) => { this.latest=applyPatch(this.latest,p); handlers.snapshot(this.latest,room.sessionId); });
-    room.onMessage('heartbeat', () => {});
+    room.onMessage('patch', (p: Patch) => { this.heard=Date.now(); this.latest=applyPatch(this.latest,p); handlers.snapshot(this.latest,room.sessionId); });
+    room.onMessage('heartbeat', () => { this.heard=Date.now(); });
     room.onMessage('door:requests',handlers.requests);room.onMessage('chat', handlers.chat); room.onMessage('notice', handlers.notice);
     room.onMessage('removed', (text: string) => { this.intentional = true; handlers.removed(text); });
     room.onMessage('voice:zone', handlers.voiceZone); room.onMessage('voice:muted', handlers.muted);
@@ -54,17 +58,19 @@ export class OfficeConnection {
   private async reconnect(room: Room, code: number, handlers: Handlers) {
     if (code === 4001 || !this.client || !room.reconnectionToken) { handlers.disconnected(); return; }
     handlers.notice('Connection lost. Reconnecting…');
-    const started = Date.now();
+    const started = Date.now(), silent = started - this.heard;
     for (let attempt = 0; Date.now() - started < 18000 && !this.intentional; attempt++) {
       await new Promise(r => setTimeout(r, Math.min(500 * 2 ** attempt, 3000)));
       if (typeof navigator !== 'undefined' && navigator.onLine === false) continue;
       try { const back = await this.client.reconnect(room.reconnectionToken); if (this.intentional) { void back.leave(); return; } this.attach(back, handlers); handlers.notice('Reconnected.'); return; }
-      catch { /* not reachable yet; try again */ }
+      // Refused right after a blip only means the server has not noticed the drop yet; refused after a long silence means the seat is gone.
+      catch (e) { if (SEAT_GONE.has(Number((e as { code?: number }).code)) && silent > 25000) break; }
     }
     if (!this.intentional) handlers.disconnected();
   }
   send(type: string, data: unknown = {}) { if (this.room?.connection.isOpen) this.room.send(type, data); }
-  async disconnect() { this.intentional = true; this.unsubscribe?.(); await this.room?.leave(); this.room = undefined; }
+  /** Leaving a connection that is already dead never gets an answer, so it is not waited for (rejoining would hang on it). */
+  async disconnect() { this.intentional = true; this.unsubscribe?.(); const room = this.room; this.room = undefined; if (room?.connection.isOpen) await Promise.race([room.leave().catch(() => 0), new Promise(r => setTimeout(r, 2500))]); }
 }
 export {type VoiceState} from './voice-session';
 import {OfficeVoice as VoiceSession} from './voice-session';

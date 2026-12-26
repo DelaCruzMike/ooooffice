@@ -534,3 +534,12 @@ Branch `qa-2026-12-08`. **Protocol 14** (update format changed; backend first, t
 - Released `qa-2026-12-08` (fast-forwarded to `main` at `84b82e5`). Backend: Render deploy `dep-dcd0m61ksfps73bdvmm0`, `/health` reports protocol 14. Frontend: Pages workflow succeeded; live ooooffice.org checked: Content-Security-Policy present, no violations on load, sign-in hands off to Google with `redirect_to=https://ooooffice.org/`, bundle has `npc:talk` and the reconnect code. Voice under the policy still to be confirmed by a signed-in person.
 - Keep-awake finding: GitHub ran the 5-minute `keep-warm.yml` schedule only 3 times in ~36 hours (it throttles schedules), so the free server still sleeps. A free alternative is a Cloudflare Worker cron trigger on the user's personal Cloudflare account. The user stays on Render's free plan (decided 2026-12-10).
 - Rollback: `dfe614b` / protocol 13: roll frontend and backend back together.
+
+## 2026-12-26 — Phone version (local review)
+
+Branch `phone-2026-12-26`, not deployed. Protocol stays 14; the server changed (`lastPlaces` in `OfficeRoom`), so deploy Render too. Full write-up: `reports/phone-2026-12-26/REPORT.md`.
+
+- New: `src/phone.css`, `src/device.ts`, `src/sharpness.ts`, `public/manifest.webmanifest`, `public/icons`, `tests/phone.test.ts`.
+- Fixed on every device: rejoining after a dead connection could hang (`OfficeConnection.disconnect`); the administration tick boxes for floor access and floor manager shared a label.
+- Validation: 187 tests, typecheck, build, `loadtest:building`. Not tried on a real phone yet.
+- Rollback: `b9e8fa9` / protocol 14.

@@ -1,3 +1,4 @@
+import {touchScreen} from './device';
 import {useEffect,useRef,useState} from 'react';
 import BowlingLane from './BowlingLane';
 import {bowlingFrames,bowlingProgress,newBowling} from '../shared/sports';
@@ -38,9 +39,9 @@ export default function BowlingPanel({activity,snapshot,myId,practice,action}:{a
    {can&&<><ol className="bowling-steps">{STAGES.map((s,i)=><li key={s.id} className={i<current?'done':i===current?'now':''}>{i+1} {s.label}</li>)}</ol>
     {(stage==='power'||stage==='spin')&&<div className="bowling-power" aria-label="Power meter"><i style={{height:`${(stage==='power'?powerNow:locked.power)*100}%`}}/><b>POWER</b></div>}
     {stage==='spin'&&<div className="bowling-spin" aria-label="Spin meter"><span>◀ hook</span><div><i style={{left:`${(spinNow+1)*50}%`}}/></div><span>hook ▶</span></div>}
-    <span className="bowling-tip">{STAGES[current].tip}</span></>}
+    <span className="bowling-tip">{touchScreen()?STAGES[current].tip.replace(' (or use ←/→)',''):STAGES[current].tip}</span></>}
   </div>}
-  {can&&<button className="button primary full bowling-tap" onClick={advance}>{stage==='position'?'Lock position':stage==='aim'?'Lock direction':stage==='power'?'Lock power':'Lock spin and bowl'} <small>(tap the lane or press Space)</small></button>}
+  {can&&<button className="button primary full bowling-tap" onClick={advance}>{stage==='position'?'Lock position':stage==='aim'?'Lock direction':stage==='power'?'Lock power':'Lock spin and bowl'} <small>(or tap the lane<span className="keys-only">, or press Space</span>)</small></button>}
   {g.players.length>0&&<div className="bowling-scorecards">{g.players.map(id=>{const fs=frames(id),p=bowlingProgress(g.rolls[id]||[]);return <div key={id} className={g.players[g.turn]===id&&g.phase!=='finished'?'active':''}><strong>{name(id)} · {p.done?`Final ${fs.at(-1)?.total??0}`:`Frame ${p.frame+1}`}</strong><div className="bowling-frames">{fs.map((f,i)=><div key={i}><small>{i+1}</small><span>{marks(f.rolls)||' '}</span><b>{f.total??''}</b></div>)}</div></div>;})}</div>}
   {g.phase==='finished'&&<p className="game-result">{`${g.winner.map(name).join(' and ')} ${g.winner.length>1||g.winner[0]===myId?'win':'wins'}.`}</p>}
   <div className="game-actions">{!joined?<button className="button primary" disabled={g.players.length>=4||g.phase!=='lobby'} onClick={()=>send('game:join')}>{g.phase==='lobby'?'Join the lane':'Game in progress'}</button>:<button className="button" onClick={()=>send('game:leave')}>Leave game</button>}{g.phase==='lobby'&&g.players[0]===myId&&<button className="button primary" onClick={()=>send('game:start')}>Start ten frames</button>}{joined&&g.phase==='finished'&&<button className="button primary" onClick={()=>send('game:reset')}>Play again</button>}{g.phase==='lobby'&&<span className="muted">Up to four bowlers. The first to join starts the game.</span>}</div>

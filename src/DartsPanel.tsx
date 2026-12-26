@@ -51,7 +51,7 @@ export default function DartsPanel({activity,snapshot,myId,practice,action}:{act
   <details className="game-rules"><summary>How to play</summary><ul>
    <li><b>Aim</b>: press and hold on the board. The ring shows your aim and how much your hand is drifting. Drag to adjust (on touch, the aim sits just above your finger).</li>
    <li><b>Throw</b>: let go. The ring shrinks and turns green as your hand settles; hold too long and it starts to drift again.</li>
-   <li>Keyboard: arrows move the aim; hold Space and release to throw.</li>
+   <li className="keys-only">Keyboard: arrows move the aim; hold Space and release to throw.</li>
    <li><b>301</b>: each player starts on 301 and throws three darts a turn. Treble ring scores 3×, double ring 2×, outer bull 25, bullseye 50.</li>
    <li>Finish on exactly zero. Going below zero is a bust: your score goes back to where the turn started.</li>
   </ul></details></>;

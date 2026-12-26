@@ -76,12 +76,12 @@ export default function PoolPanel({activity,snapshot,myId,practice,action}:{acti
   <div className="game-actions">
    {joined&&g.phase==='finished'&&<button className="button primary" disabled={!g.players.every(Boolean)} onClick={()=>send('game:reset')}>{practice||g.mode==='solo'?'Rack again':`Rematch (${g.confirm.length}/${g.players.filter(id=>!id.startsWith('guest-')).length})`}</button>}
    {joined?<button className="button" onClick={()=>send('game:leave')}>{playing&&g.mode!=='solo'?'Resign':'Leave table'}</button>:g.players.includes('')&&g.phase==='finished'?<button className="button primary" onClick={()=>send('game:join')}>Take the open seat</button>:<span className="muted">Watching · {seated}/{g.players.length} seated</span>}
-   {myTurn&&<span className="muted">Keys: ←/→ aim (Shift = fine) · ↑/↓ power {Math.round(preset*100)}% · Space shoots</span>}
+   {myTurn&&<span className="muted keys-only">Keys: ←/→ aim (Shift = fine) · ↑/↓ power {Math.round(preset*100)}% · Space shoots</span>}
   </div><Rules/></>;
 }
 
 function Rules(){return <details className="game-rules"><summary>How to play</summary><ul>
- <li><b>Aim</b> by dragging anywhere on the table; the cue points where you drag. Use the <b>FINE</b> wheel (or the mouse wheel) for small adjustments.</li>
+ <li><b>Aim</b> by dragging anywhere on the table; the cue points where you drag. Use the <b>FINE</b> wheel <span className="keys-only">(or the mouse wheel) </span>for small adjustments.</li>
  <li><b>Shoot</b> by pulling the power bar on the left down and letting go. Pull further for a harder shot.</li>
  <li><b>Spin</b>: tap the cue ball button and pick where the tip strikes: top for follow, bottom for draw, sides for English.</li>
  <li><b>Break</b> from behind the line. Pocket a ball or drive four to a cushion, or it is a foul. The table stays open after the break; the 8 on the break is spotted.</li>

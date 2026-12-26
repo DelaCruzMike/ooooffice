@@ -5,9 +5,11 @@ import {cleanRoomSettings} from '../shared/room-settings.js';
 import { SnapshotDiffer, SerializeCache } from '../shared/sync.js';
 import { Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
-import { PLAYER_ACTIONS } from '../shared/engine.js';
+import { PLAYER_ACTIONS, type Place } from '../shared/engine.js';
 import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, AccessDenied, type Identity } from './services.js';
 import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
+/** How long a dropped-out person's place is remembered (see lastPlaces). */
+const LAST_PLACE_MS = 10 * 60_000;
 export let office: OfficeRoom;
 export class OfficeRoom extends Room {
   // Authenticate at HTTP matchmaking, before reserving any of the 50 seats.
@@ -99,14 +101,25 @@ export class OfficeRoom extends Room {
     let release!: () => void; const current = new Promise<void>(r => release = r); this.joining.set(userId, current);
     await previous;
     try {
-      for (const p of this.engine.players.values()) if (p.userId === userId) await this.removeSession(p.id, 'Your office was opened on another device.');
+      for (const p of this.engine.players.values()) if (p.userId === userId) { this.remember(p.id); await this.removeSession(p.id, 'Your office was opened on another device.'); }
       const i = await this.identityResolver(auth.token);
       const player=this.engine.add(c.sessionId,i.id,i.name,i.avatar,i.role,i.department);Object.assign(player,{approved:i.approved??true,floors:i.floors??['3'],managedFloors:i.managedFloors??[]});if(!loadTesting)this.engine.lobby(player);
+      const last=this.lastPlaces.get(userId);this.lastPlaces.delete(userId);if(last&&Date.now()-last.at<LAST_PLACE_MS)this.engine.comeBack(player,last.place);
       this.identities.set(c.sessionId, i); this.tokens.set(c.sessionId, auth.token);
       this.sendSnapshot(c);
     } finally { release(); if (this.joining.get(userId) === current) this.joining.delete(userId); }
   }
   onDispose(){this.engine.dispose();}
+  /**
+   * Where people were when they dropped out without leaving (a phone locked or switched to another app for longer than
+   * the seat is held). Joining again within ten minutes puts them back there instead of in the lobby. Memory only.
+   */
+  private lastPlaces = new Map<string, { place: Place; at: number }>();
+  private remember(id: string) {
+    const userId = this.engine.players.get(id)?.userId, place = this.engine.placeOf(id); if (!userId || !place) return;
+    for (const [k, v] of this.lastPlaces) if (Date.now() - v.at >= LAST_PLACE_MS) this.lastPlaces.delete(k);
+    this.lastPlaces.set(userId, { place, at: Date.now() });
+  }
   /** People whose connection dropped: their place is kept for a short while so the app can reconnect. */
   private reconnecting = new Map<string, { reject: () => void }>();
   reconnectSeconds = 20;
@@ -122,6 +135,7 @@ export class OfficeRoom extends Room {
         back.leave(4001);
       } catch { this.reconnecting.delete(c.sessionId); }
     }
+    if (!consented) this.remember(c.sessionId);
     const zone = this.voiceSessions.get(c.sessionId);
     this.differs.delete(c.sessionId);const before=structuredClone(this.engine.doors);this.engine.remove(c.sessionId);this.coordinateDoors(before); this.identities.delete(c.sessionId); this.tokens.delete(c.sessionId); this.counts.delete(c.sessionId); this.lastSave.delete(c.sessionId); this.lastSync.delete(c.sessionId); this.nextVoiceAttempt.delete(c.sessionId);
     if (zone) {

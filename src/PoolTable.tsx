@@ -1,3 +1,4 @@
+import {touchScreen} from './device';
 import {useEffect,useRef} from 'react';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
@@ -24,10 +25,11 @@ const FIT={x:2.12,z:1.18};
 
 /**
  * Top-down 8-ball table. Screen right is +x (the foot of the table, where the rack sits) and screen up is +z,
- * so table coordinates map linearly to the canvas. The cue, guideline and pocket markers are only drawn for the shooter.
+ * so table coordinates map linearly to the canvas. On a canvas taller than wide (an upright phone) the table is turned a
+ * quarter: screen up is +x, with the rack at the top, and screen right is -z. The cue, guideline and pocket markers are only drawn for the shooter.
  */
-export default function PoolTable(props:PoolTableProps){const canvas=useRef<HTMLCanvasElement>(null),state=useRef(props),view=useRef({right:FIT.x,top:FIT.z}),pressed=useRef<number|null>(null);state.current=props;
- useEffect(()=>{if(!canvas.current)return;const engine=new Engine(canvas.current,true,{preserveDrawingBuffer:true}),scene=new Scene(engine);scene.clearColor=new Color4(0,0,0,0);scene.detachControl();
+export default function PoolTable(props:PoolTableProps){const canvas=useRef<HTMLCanvasElement>(null),state=useRef(props),view=useRef({right:FIT.x,top:FIT.z,upright:false}),pressed=useRef<number|null>(null);state.current=props;
+ useEffect(()=>{if(!canvas.current)return;const engine=new Engine(canvas.current,true,{preserveDrawingBuffer:true});if(touchScreen())engine.setHardwareScalingLevel(1/Math.min(2,devicePixelRatio));const scene=new Scene(engine);scene.clearColor=new Color4(0,0,0,0);scene.detachControl();
   const camera=new FreeCamera('pool camera',new Vector3(0,6,0),scene);camera.rotation.set(Math.PI/2,0,0);camera.mode=Camera.ORTHOGRAPHIC_CAMERA;camera.minZ=.1;camera.maxZ=20;camera.inputs.clear();
   const hemi=new HemisphericLight('pool fill',new Vector3(0,1,0),scene);hemi.intensity=.78;hemi.groundColor=new Color3(.25,.25,.25);
   const sun=new DirectionalLight('pool key',new Vector3(-.35,-1,.45),scene);sun.intensity=.55;
@@ -98,9 +100,10 @@ export default function PoolTable(props:PoolTableProps){const canvas=useRef<HTML
    kitchen.setEnabled(s.showHand&&g.inHand==='kitchen');
    markers.forEach((m,i)=>{m.setEnabled(s.callPockets&&s.called!==i);m.scaling.setAll(1+Math.sin(t*4+i)*.08);});calledDot.setEnabled(s.callPockets&&s.called!==null);if(s.called!==null){const p=POCKETS[s.called];calledDot.position.set(p.x,.172,p.z);}
    scene.render();});
-  const resize=()=>{engine.resize();const aspect=engine.getRenderWidth()/Math.max(1,engine.getRenderHeight());const right=aspect>FIT.x/FIT.z?FIT.z*aspect:FIT.x,top=right/aspect;Object.assign(camera,{orthoLeft:-right,orthoRight:right,orthoTop:top,orthoBottom:-top});view.current={right,top};};
+  const resize=()=>{engine.resize();const aspect=engine.getRenderWidth()/Math.max(1,engine.getRenderHeight());const upright=aspect<1,across=upright?FIT.z:FIT.x,down=upright?FIT.x:FIT.z,right=aspect>across/down?down*aspect:across,top=right/aspect;
+   if(upright!==view.current.upright){camera.rotation.y=upright?Math.PI/2:0;rest=Quaternion.RotationAxis(Vector3.Up(),upright?Math.PI/2:-Math.PI/2).multiply(rest);placed.clear();}Object.assign(camera,{orthoLeft:-right,orthoRight:right,orthoTop:top,orthoBottom:-top});view.current={right,top,upright};};
   resize();const observer=new ResizeObserver(resize);observer.observe(canvas.current);return()=>{observer.disconnect();scene.dispose();engine.dispose();};},[]);
- const point=(e:React.PointerEvent<HTMLCanvasElement>)=>{const r=e.currentTarget.getBoundingClientRect(),{right,top}=view.current;return {x:((e.clientX-r.left)/r.width*2-1)*right,z:(1-(e.clientY-r.top)/r.height*2)*top};};
+ const point=(e:React.PointerEvent<HTMLCanvasElement>)=>{const r=e.currentTarget.getBoundingClientRect(),{right,top,upright}=view.current,across=((e.clientX-r.left)/r.width*2-1)*right,up=(1-(e.clientY-r.top)/r.height*2)*top;return upright?{x:up,z:-across}:{x:across,z:up};};
  return <canvas ref={canvas} className="pool-canvas" style={{touchAction:'none'}} aria-label="Eight-ball table seen from above"
   onPointerDown={e=>{if(!props.onPointer)return;e.currentTarget.setPointerCapture(e.pointerId);pressed.current=e.pointerId;props.onPointer('down',point(e));}}
   onPointerMove={e=>{if(props.onPointer&&pressed.current===e.pointerId)props.onPointer('move',point(e));}}

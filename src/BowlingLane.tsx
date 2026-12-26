@@ -1,3 +1,4 @@
+import {touchScreen} from './device';
 import {useEffect,useRef} from 'react';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
@@ -17,7 +18,7 @@ import type {BowlingGame} from '../shared/sports';
  * While the ball rolls the camera follows it down to the pins.
  */
 export default function BowlingLane({game,x,angle,showArrow,onPointer}:{game:BowlingGame;x:number;angle:number;showArrow:boolean;onPointer?:(kind:'down'|'move'|'up',dx:number)=>void}){const canvas=useRef<HTMLCanvasElement>(null),state=useRef({game,x,angle,showArrow});state.current={game,x,angle,showArrow};const press=useRef<{id:number;x:number}|null>(null);
- useEffect(()=>{if(!canvas.current)return;const engine=new Engine(canvas.current,true,{preserveDrawingBuffer:true}),scene=new Scene(engine);scene.clearColor=new Color4(.09,.12,.12,1);scene.detachControl();
+ useEffect(()=>{if(!canvas.current)return;const engine=new Engine(canvas.current,true,{preserveDrawingBuffer:true});if(touchScreen())engine.setHardwareScalingLevel(1/Math.min(2,devicePixelRatio));const scene=new Scene(engine);scene.clearColor=new Color4(.09,.12,.12,1);scene.detachControl();
   const camera=new ArcRotateCamera('lane camera',Math.PI/2,1.31,5.4,new Vector3(0,.2,1.1),scene);camera.inputs.clear();camera.minZ=.05;
   const hemi=new HemisphericLight('lane fill',new Vector3(0,1,.2),scene);hemi.intensity=.7;hemi.groundColor=new Color3(.2,.2,.22);const key=new DirectionalLight('lane key',new Vector3(.2,-1,-.5),scene);key.intensity=.6;
   const mats=new Map<string,StandardMaterial>(),mat=(color:string,shine=0,glow=false,alpha=1)=>{const k=color+shine+glow+alpha;let m=mats.get(k);if(!m){m=new StandardMaterial(k,scene);m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(shine,shine,shine);m.specularPower=64;m.alpha=alpha;if(glow){m.emissiveColor=Color3.FromHexString(color);m.disableLighting=true;}mats.set(k,m);}return m;};

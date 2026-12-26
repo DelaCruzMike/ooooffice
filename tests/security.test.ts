@@ -69,3 +69,22 @@ test('website security policy: only its own scripts, and only the services it us
   assert.ok(connect.includes('wss://*.livekit.cloud'),'voice');assert.ok(policy.includes("object-src 'none'")&&policy.includes("base-uri 'self'")&&policy.includes("frame-src 'none'"));
   assert.match(readFileSync('vite.config.ts','utf8'),/apply: 'build'/,'production builds only (the dev server needs inline scripts)');
 });
+test('someone who dropped out returns to where they were; someone who left, or lost access, starts in the lobby',async()=>{
+  const room=new OfficeRoom();room.reconnectSeconds=0;
+  const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',avatar:DEFAULT_AVATAR,approved:true,floors:['1' as const,'3' as const]};
+  const fake=(id:string)=>({sessionId:id,send:()=>{},leave:()=>{}}) as unknown as Client;let floors:('1'|'3')[]=['1','3'];room.identityResolver=async()=>({...identity,floors});
+  const join=async(id:string)=>{await room.onJoin(fake(id),{},{identity,token:'t'});return room.engine.players.get(id)!;};
+  const commons=ROOMS.find(r=>r.id==='csr')!,spot={x:commons.x,z:commons.z};
+  let p=await join('a');assert.equal(p.floor,'G','first visit: lobby');
+  room.engine.comeBack(p,{floor:'3',x:-5,z:12.5,rotation:1});const at={x:p.x,z:p.z};await room.onLeave(fake('a'),false);assert.equal(room.engine.players.size,0);
+  p=await join('b');assert.equal(p.floor,'3');assert.deepEqual({x:p.x,z:p.z},at);assert.equal(p.rotation,1);assert.equal(p.approved,true);
+  await room.onLeave(fake('b'),true);p=await join('c');assert.equal(p.floor,'G','left on purpose: lobby');
+  // Locked while away: outside the room, on the same floor.
+  room.engine.comeBack(p,{floor:'3',...spot,rotation:0});await room.onLeave(fake('c'),false);room.engine.doors.csr.closed=true;p=await join('d');assert.equal(p.floor,'3');assert.notEqual(p.room,'csr');
+  // Access to the floor withdrawn while away: lobby.
+  await room.onLeave(fake('d'),false);floors=['1'];p=await join('e');assert.equal(p.floor,'G');
+  // Sitting down when the connection dropped: back on their feet, clear of the furniture.
+  floors=['1','3'];p.floors=['1','3'];room.engine.comeBack(p,{floor:'3',x:-5,z:12.5,rotation:0});await room.onLeave(fake('e'),false);p=await join('f');
+  const {floorSeats,floorCanStand}=await import('../shared/building.js');const seat=floorSeats('3')[0];Object.assign(p,{seat:seat.id,x:seat.x,z:seat.z});await room.onLeave(fake('f'),false);p=await join('g');
+  assert.equal(p.floor,'3');assert.equal(p.seat,null);assert.ok(floorCanStand(p,'3'));
+});

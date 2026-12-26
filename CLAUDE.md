@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (184 tests on 2026-12-10)
+    npm test                      # node:test suite (187 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -54,6 +54,13 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 
 Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`BowlingLane`, `DartsPanel`, `ChessPanel`, `Connect4Panel`); `GamePanel` only routes. Rules live in `shared/sports.ts` (pool, bowling) and `shared/engine.ts`; physics in `shared/sports-physics.ts` (one pool simulation per table). Every game's state is keyed by activity id (`games.pool[id]`, `games.chess[id]`, …), so every table, board and lane is independent; each pool table and bowling lane has its own physics. In the local preview one person plays every seat (pool placeholders are `guest-N`). Game state is per floor: `games` (SM), `itGames`, `salesGames`. Tests: `tests/pool.test.ts`, `tests/board-games.test.ts`, `tests/darts.test.ts`.
 
+## Phones and tablets
+
+- All touch layout lives in `src/phone.css` (after `styles.css`). Touch = `(pointer:coarse),(max-width:900px)`, the same query as `TOUCH_QUERY` in `src/device.ts`; phone upright = `max-width:600px`; phone sideways = `max-height:550px` landscape and touch. `.touch-only` / `.keys-only` swap wording. Check new screens at 375x812, 812x375, 320x568, 768x1024 and a desktop size.
+- `src/device.ts`: keyboard height, keep-screen-on while in the office, home-screen install. `src/sharpness.ts`: phones start sharp and drop resolution only when frames are slow; computers keep the old fixed rule.
+- Returning: a person whose connection dropped comes back to where they were for 10 minutes (`OfficeRoom.remember`, `OfficeEngine.comeBack`; doors and permissions are checked again). The app rejoins by itself when the phone is unlocked.
+- Installable: `public/manifest.webmanifest`, `public/icons`. There is deliberately no offline service worker: it could keep serving an old version after a release.
+
 ## Floor plans
 
 Rooms are cut to their contents and share walls; see `docs/department-room-defaults.md` (fitting, elevator standard, NPC spacing), `tests/it-fitment.test.ts` and `tests/sm-fitment.test.ts`. Floors 1 and 3 both run on the shared floor system in `shared/building.ts` (areas, generated walls, `floorStep`, `buildFloor`); the Commons and meeting-room arrangements are shared in `shared/commons-layout.ts`.
@@ -63,3 +70,4 @@ Rooms are cut to their contents and share walls; see `docs/department-room-defau
 - Real multi-person voice/privacy acceptance test (doors, muted rooms, elevator, reconnects).
 - Long-session resource/memory cleanup measurements.
 - Full room-by-room visual and NPC walkthrough.
+- Phone version on real devices (iPhone Safari, Android Chrome): on-screen keyboard, voice, sign-in from the installed app, battery and heat.
