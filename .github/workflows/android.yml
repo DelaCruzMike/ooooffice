@@ -71,10 +71,6 @@ jobs:
         with:
           name: ooooffice-android
           path: built
-      - uses: actions/setup-node@v6
-        with: {node-version: 22, cache: npm}
-      - name: Temporary, this branch's website for the simulated phone
-        run: npm ci > /dev/null && npm run build -- --base=./ > /dev/null && (nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /dev/null 2>&1 &)
       - name: Open the app on a simulated phone
         run: bash android/try-on-emulator.sh "$(find built -name app-debug.apk)"
       - uses: actions/upload-artifact@v7

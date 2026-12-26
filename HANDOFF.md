@@ -584,5 +584,7 @@ Branch `play-store-2026-12-26`, not deployed. **Protocol 16** (chat lines carry 
 - Android app in `android/`, built and tried on a simulated phone by GitHub; see CLAUDE.md, "Android app and Google Play". Nothing has been uploaded to Google Play.
 - In the office: delete my account, report a person or message, hide a person, terms accepted when going in. Pages: privacy policy, terms and community rules, account deletion.
 - Store texts, pictures and form answers: `docs/play-store/`.
-- Validation: 211 tests, typecheck, build. The database script ran on an empty PostgreSQL on GitHub (applied twice, person fully removed, browsers refused), not on the live database. Two people on a local test server: report a message and a person, hide, administrator's list, delete account. A bundle signed with a key from `make-upload-key.sh` verifies.
+- Found by the simulated phone (a Pixel, 914 wide sideways) and fixed: such a screen could get the computer layout, with the map over the welcome card and no thumb controls. Any short sideways screen now gets the phone layout.
+- Validation: 212 tests, typecheck, build. The database script ran on an empty PostgreSQL on GitHub (applied twice, person fully removed, browsers refused), not on the live database. Two people on a local test server: report a message and a person, hide, administrator's list, delete account. A bundle signed with a key from `make-upload-key.sh` verifies.
+- The simulated phone cannot show 3D on its screen (a plain red test square stays invisible too); read straight from the page, the lobby is drawn completely and without errors.
 - Not tried: a real phone, Google sign-in and the microphone inside the app, deleting a real account.

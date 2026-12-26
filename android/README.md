@@ -10,7 +10,7 @@ Why not a web view: Google does not allow its sign-in inside one. Here the sign-
 
 ## Building
 
-Nothing has to be installed. A push that touches `android/` runs `.github/workflows/android.yml`: it builds the app, checks its name, target and permissions, then opens it on a simulated phone and keeps the pictures. The result is under the run's Artifacts:
+Nothing has to be installed. A push that touches `android/` runs `.github/workflows/android.yml`: it builds the app, checks its name, target and permissions, then opens it on a simulated phone and keeps the pictures. The office itself stays empty in those pictures: this simulated phone has no graphics chip and shows no 3D from any website (checked on 26 December 2026; the lobby was drawn correctly underneath). Use a real phone to judge the 3D. The result is under the run's Artifacts:
 
 - `app-release.aab`: the bundle for Google Play. Signed only when the upload key is in the repository's secrets.
 - `app-debug.apk`: to try on a phone directly. It shows Chrome's address bar, because the website only vouches for the Play version.
