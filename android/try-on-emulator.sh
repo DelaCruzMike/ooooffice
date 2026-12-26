@@ -44,8 +44,8 @@ begin "asking Chrome"
 timeout 20 adb forward tcp:9333 localabstract:chrome_devtools_remote; timeout 20 adb reverse tcp:4173 tcp:4173
 timeout 200 node android/temp-probe.mjs || echo "::error::probe stopped"
 { sudo apt-get update && sudo apt-get install -y imagemagick; } > shots/apt.txt 2>&1
-n=3-branch; convert "shots/$n.png" -resize 1000x1000 -quality 45 "shots/$n.jpg"
+if [ -s shots/3-branch.png ]; then n=3-branch; convert "shots/$n.png" -resize 1000x1000 -quality 45 "shots/$n.jpg"
 base64 -w0 "shots/$n.jpg" | fold -w 3500 > "shots/$n.b64"; echo >> "shots/$n.b64"
-i=0; while read -r line; do i=$((i+1)); echo "::warning title=$n-$(printf %02d $i)::$line"; done < "shots/$n.b64"
+i=0; while read -r line; do i=$((i+1)); echo "::warning title=$n-$(printf %02d $i)::$line"; done < "shots/$n.b64"; fi
 if [ -s shots/4-canvas.jpg ]; then convert shots/4-canvas.jpg -resize 640x640 -quality 40 shots/4c.jpg; base64 -w0 shots/4c.jpg | fold -w 3500 > shots/4c.b64; echo >> shots/4c.b64
 i=0; while read -r line; do i=$((i+1)); echo "::notice title=4-canvas-$(printf %02d $i)::$line"; done < shots/4c.b64; fi
