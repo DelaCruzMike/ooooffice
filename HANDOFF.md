@@ -571,6 +571,8 @@ Branch `task-board-2026-12-26` (on top of `company-picker-2026-12-26`), not depl
 - Seen, not new: a visitor starts so close to the entrance that the camera sits inside their own faded body until they walk forward.
 - Rollback: `b9e8fa9` / protocol 14, frontend and backend together. The two task tables can stay; the old version ignores them.
 
-## 2026-12-26 — Lobby start spot moved in from the entrance (not deployed)
+## 2026-12-26 — Release: lobby start spot moved in from the entrance
 
 Branch `entrance-2026-12-26`, from the released `main` (`c8f4448`). People start at z 8.4 instead of 13.8, past the security gate, so the camera has its full 3.5 m behind them instead of sitting inside their faded body. A new test keeps that space clear. Protocol stays 15: old and new versions work together, because the server decides where signed-in people start. Release needs Render (signed-in people) and Pages (visitors). 204 tests.
+
+Released: `main` at `64db29d`, Render deploy `dep-dcnii0nb9u1s73c9rk30`, Pages run 51885281144. Live ooooffice.org checked as a visitor: full character in view, no console errors. Rollback: `c8f4448` (same protocol).
