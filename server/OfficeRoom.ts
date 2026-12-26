@@ -62,7 +62,7 @@ export class OfficeRoom extends Room {
     // A full snapshot is the most expensive thing to send: one every 2 seconds at most (the app asks once, on joining).
     this.onMessage('sync', c => { const now=Date.now(); if(this.permit(c.sessionId)&&now-(this.lastSync.get(c.sessionId)||0)>=2000){ this.lastSync.set(c.sessionId,now); this.sendSnapshot(c); } });
     // Re-check everyone's sign-in and access once a minute (changes made in the admin panel apply at once anyway).
-    this.clock.setInterval(() => { void this.revalidate(); }, 60000);
+    this.clock.setInterval(() => { void this.revalidate(); this.recentChat.tidy(); }, 60000);
     this.clock.setInterval(()=>{for(const c of this.clients)c.send('door:requests',this.engine.requestsFor(c.sessionId));},500);
     this.onMessage('input', (c, d) => this.permit(c.sessionId) && this.engine.input(c.sessionId, d));
     for (const type of PLAYER_ACTIONS) this.onMessage(type, (c, d) => {

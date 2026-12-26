@@ -38,7 +38,9 @@ export const reportStore: ReportStore | null = supabase ? new SavedReports(supab
 export class RecentChat {
   private lines: { id: string; email: string; name: string; text: string; at: number }[] = [];
   add(line: { id: string; email: string; name: string; text: string; at: number }) { this.lines.push(line); if (this.lines.length > 1000) this.lines.shift(); }
-  find(id: unknown, now = Date.now()) { this.lines = this.lines.filter(l => now - l.at < REPORTABLE_MS); return this.lines.find(l => l.id === id); }
+  /** Called every minute too, so nothing is remembered longer than promised (public/privacy.html). */
+  tidy(now = Date.now()) { this.lines = this.lines.filter(l => now - l.at < REPORTABLE_MS); return this.lines.length; }
+  find(id: unknown, now = Date.now()) { this.tidy(now); return this.lines.find(l => l.id === id); }
   forget(email: string) { this.lines = this.lines.filter(l => l.email !== email); }
 }
 const sent = new Map<string, number[]>();

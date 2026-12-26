@@ -576,3 +576,13 @@ Branch `task-board-2026-12-26` (on top of `company-picker-2026-12-26`), not depl
 Branch `entrance-2026-12-26`, from the released `main` (`c8f4448`). People start at z 8.4 instead of 13.8, past the security gate, so the camera has its full 3.5 m behind them instead of sitting inside their faded body. A new test keeps that space clear. Protocol stays 15: old and new versions work together, because the server decides where signed-in people start. Release needs Render (signed-in people) and Pages (visitors). 204 tests.
 
 Released: `main` at `64db29d`, Render deploy `dep-dcnii0nb9u1s73c9rk30`, Pages run 51885281144. Live ooooffice.org checked as a visitor: full character in view, no console errors. Rollback: `c8f4448` (same protocol).
+
+## 2026-12-26 — Android app and what Google Play asks for (local review)
+
+Branch `play-store-2026-12-26`, not deployed. **Protocol 16** (chat lines carry the writer's account id). Release order: apply `supabase/migrations/20261226230000_accounts_and_reports.sql`, then Render, then Pages. `support@ooooffice.org` has to work first, because the written pages name it.
+
+- Android app in `android/`, built and tried on a simulated phone by GitHub; see CLAUDE.md, "Android app and Google Play". Nothing has been uploaded to Google Play.
+- In the office: delete my account, report a person or message, hide a person, terms accepted when going in. Pages: privacy policy, terms and community rules, account deletion.
+- Store texts, pictures and form answers: `docs/play-store/`.
+- Validation: 211 tests, typecheck, build. The database script ran on an empty PostgreSQL on GitHub (applied twice, person fully removed, browsers refused), not on the live database. Two people on a local test server: report a message and a person, hide, administrator's list, delete account. A bundle signed with a key from `make-upload-key.sh` verifies.
+- Not tried: a real phone, Google sign-in and the microphone inside the app, deleting a real account.

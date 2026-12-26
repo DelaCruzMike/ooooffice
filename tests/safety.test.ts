@@ -27,7 +27,7 @@ test('a report carries what was really said, reaches the administrators, and nev
 test('reports are refused when they make no sense, and cannot flood the administrators',async()=>{
  const store=new MemoryReports(),chat=new RecentChat(),cat=who('cat'),dan={email:'dan@example.invalid',name:'Dan'},here=(id:string)=>id==='seat-dan'?dan:id==='seat-cat'?{email:cat.email,name:'Cat'}:undefined,now=Date.now(),reason='Spam or a scam';
  for(const body of [{person:'seat-dan'},{person:'seat-dan',reason:'x'},{person:'gone',reason},{person:'seat-cat',reason},{message:'unknown',reason},{reason}])await assert.rejects(fileReport(store,cat,body,chat,here,now));
- chat.add({id:'old',email:dan.email,name:'Dan',text:'x',at:now-REPORTABLE_MS-1});await assert.rejects(fileReport(store,cat,{message:'old',reason},chat,here,now),/too old/);
+ chat.add({id:'old',email:dan.email,name:'Dan',text:'x',at:now-REPORTABLE_MS-1});assert.equal(chat.tidy(now),0,'forgotten after half an hour');await assert.rejects(fileReport(store,cat,{message:'old',reason},chat,here,now),/too old/);
  for(let i=0;i<10;i++)await fileReport(store,cat,{person:'seat-dan',reason},chat,here,now);
  await assert.rejects(fileReport(store,cat,{person:'seat-dan',reason},chat,here,now),/many reports/);assert.equal(store.entries.length,10);
  await fileReport(store,cat,{person:'seat-dan',reason},chat,here,now+3600001);

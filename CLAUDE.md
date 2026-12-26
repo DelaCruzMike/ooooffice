@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (203 tests on 2026-12-26)
+    npm test                      # node:test suite (211 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -68,6 +68,19 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports.
 - Preview: any `preview-…` link shows the OM's board with made-up tasks; add `&preview-role=smm` for an SMM's. On the local test server, test names starting `om-` / `smm-` get those roles.
 - Not built yet: recurring tasks per shift, shift cover, the schedule, SMMs handing tasks to other teams.
+
+## Android app and Google Play
+
+- `android/` is a small app (`org.ooooffice.app`, permanent) that opens ooooffice.org full screen in the phone's own Chrome (Trusted Web Activity), so website releases reach it at once. Not a web view: Google blocks its sign-in there. Read `android/README.md` before touching it; `docs/play-store/README.md` has the store texts, pictures, form answers and the order of work.
+- Nothing is installed on the Mac: `.github/workflows/android.yml` builds it and opens it on a simulated phone. It never publishes. Signing needs the secrets `ANDROID_UPLOAD_KEY` and `ANDROID_UPLOAD_KEY_PASSWORD`; the key itself is never committed.
+- `public/.well-known/assetlinks.json` stays `[]` until Play Console shows the app signing key's fingerprint. Without it the app shows an address bar. `pages.yml` must keep publishing folders that start with a dot.
+
+## Accounts, reports and hiding people
+
+- Written pages: `public/privacy.html`, `terms.html`, `delete-account.html` (no scripts, `pages.css`). They promise things: chat remembered for 30 minutes in memory only, reports deleted after 90 days, voice never recorded. Change the page when the behaviour changes. They name support@ooooffice.org.
+- Deleting your own account: Settings, or ooooffice.org/#delete-account. `server/account.ts` takes the person out of the office, then calls the database function `forget_person` (membership gone, tasks and reports keep an alias), then removes the sign-in. The last owner cannot. **A new table or column that holds a person must be added to `forget_person`.**
+- Reports: `shared/reports.ts`, `server/reports.ts` (`RecentChat` supplies what was really said), listed in Office administration for administrators and owners, never to the person a report is about. Hiding is on the reporter's device only (`src/hidden-people.ts`, by account id; `ChatMessage.from`).
+- Database: `supabase/migrations/20261226230000_accounts_and_reports.sql`.
 
 ## Characters
 
