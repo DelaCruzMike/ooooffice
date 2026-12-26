@@ -4,8 +4,8 @@ Everything the Play Console asks for, ready to copy. The rules were checked on 2
 
 ## Order of work
 
-1. Open a Play Console account (US$25 once). See "Which account" below.
-2. In Cloudflare, Email, Email Routing: make `support@ooooffice.org` forward to a mailbox somebody reads. The privacy policy, terms and account-deletion page name this address, so it has to work before they go live.
+1. In Cloudflare, Compute, Email Service, Email Routing: make `support@ooooffice.org` forward to a mailbox somebody reads. First, because Google sends a code to it in step 2, and because the privacy policy, terms and account-deletion page name it.
+2. Open a **personal** Play Console account (US$25 once). See "The account" below.
 3. Release the website and server with account deletion, reporting and the written pages (database script first).
 4. Make the upload key (`android/make-upload-key.sh`), add the two GitHub secrets, run "Build the Android app" once more.
 5. Create the app in Play Console and upload `app-release.aab` to **Internal testing**. Up to 100 people can install it from Google Play within minutes, before any review of the listing.
@@ -13,15 +13,17 @@ Everything the Play Console asks for, ready to copy. The rules were checked on 2
 7. Fill in the listing and forms below. A new personal account also needs a closed test with 12 people for 14 days in a row.
 8. Apply for production.
 
-## Which account
+## The account
+
+**Decided on 26 December 2026: personal.**
 
 | | Personal | Organization |
 |---|---|---|
-| Shown on Google Play | Your own name | The company's name |
-| Needed | Identity check | D-U-N-S number (free, can take 30 days or more), company documents, website and phone |
+| Shown on Google Play | Developer name (free to choose, can be changed: "Ooooffice"), and the owner's legal name, country and developer email | Developer name, and the company's legal name, address, email and phone |
+| Needed | Government ID, a card that is not prepaid, and a real Android phone (Android 10 or newer) for a check in the Play Console app | D-U-N-S number (free, can take 30 days or more), company documents, website and phone |
 | Before the public release | Closed test: 12 people, 14 days in a row | Not needed, say Google's community guides |
 
-The app carries the name of whoever owns the account, and can be transferred later.
+Developer email, shown to everyone: `support@ooooffice.org`, not a private address. The full home address is only shown for apps that earn money. The app can be transferred to another account later.
 
 ## Listing
 
@@ -96,7 +98,7 @@ Everything is encrypted on the way: yes. People can ask for deletion: yes. Locat
 
 ## Google's rules
 
-- [Create an account](https://support.google.com/googleplay/android-developer/answer/6112435), [account types](https://support.google.com/android-developer-console/answer/16641046)
+- [Create an account](https://support.google.com/googleplay/android-developer/answer/6112435), [account types](https://support.google.com/android-developer-console/answer/16641046), [what Google asks for and shows](https://support.google.com/googleplay/android-developer/answer/13628312), [phone check](https://support.google.com/googleplay/android-developer/answer/14316361)
 - [12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465), [testing tracks](https://support.google.com/googleplay/android-developer/answer/9845334)
 - [Android version to target](https://support.google.com/googleplay/android-developer/answer/11926878)
 - [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111), [chat and other user content](https://support.google.com/googleplay/android-developer/answer/9876937)
