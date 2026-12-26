@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (188 tests on 2026-12-26)
+    npm test                      # node:test suite (192 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -18,7 +18,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
     npm run stresstest            # 50 people: locked meeting, town hall, games, lift, a flooding client, a dropped
                                   # connection; reports update gaps, server CPU/memory, data per person (STRESS_SECONDS)
 
-Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an exact spot):
+Preview links (dev only, no login; `preview-at=x,z,facingDegrees` jumps to an exact spot). Any `preview-…` link shows the building as someone signed in; the plain address http://127.0.0.1:5177/ is what a visitor sees (lobby only, company picker, with a preview-only "go in without logging in"):
 - Lobby: http://127.0.0.1:5177/?preview-floor=G
 - IT: http://127.0.0.1:5177/?preview-floor=1&preview-room=it-common
 - Admin & HR: http://127.0.0.1:5177/?preview-floor=2 (add &preview-time=10:00 to see the staff at any time of day)
@@ -53,6 +53,12 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 ## Games
 
 Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`BowlingLane`, `DartsPanel`, `ChessPanel`, `Connect4Panel`); `GamePanel` only routes. Rules live in `shared/sports.ts` (pool, bowling) and `shared/engine.ts`; physics in `shared/sports-physics.ts` (one pool simulation per table). Every game's state is keyed by activity id (`games.pool[id]`, `games.chess[id]`, …), so every table, board and lane is independent; each pool table and bowling lane has its own physics. In the local preview one person plays every seat (pool placeholders are `guest-N`). Game state is per floor: `games` (SM), `itGames`, `salesGames`. Tests: `tests/pool.test.ts`, `tests/board-games.test.ts`, `tests/darts.test.ts`.
+
+## Visitors and companies
+
+- The lobby is open to everyone without a login; a visitor is alone in their own local copy (`LocalPreview`, `approved:false`) and does not connect to the server. Going upstairs (the lift by button or on foot, or "Log in to your company") opens `src/CompanyPicker.tsx`: pick a company, then log in with Google. The pick survives the trip to Google in `src/company-entry.ts`.
+- Companies are listed in `shared/companies.ts`; `/api/session` refuses unknown ones. There is one: Creator Support PH OPC. **Do not just add a second entry**: the server has one room, one membership table, one set of links and room settings and unprefixed voice channels. A second company needs all of those per company first.
+- The lift refuses anyone not approved (`Elevator.action`, `OfficeEngine.liftRefused`), also signed-in people still waiting for approval.
 
 ## Phones and tablets
 

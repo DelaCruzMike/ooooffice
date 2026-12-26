@@ -8,7 +8,7 @@ export class Elevator {
  state=newElevator();time=0;
  constructor(private players:Map<string,Player>){}
  near(p:Player){const e=floorConfig(p.floor).landing;return Math.hypot(p.x-e.x,p.z-e.z)<3.5;}
- action(p:Player,type:string,value:unknown){const s=this.state;if(!p.inElevator&&!this.near(p))return;
+ action(p:Player,type:string,value:unknown){const s=this.state;if(!p.inElevator&&(!this.near(p)||!p.approved))return;
  if(type==='elevator:call'){if(!s.queue.includes(p.floor)&&s.destination!==p.floor)s.queue.push(p.floor);if(s.floor===p.floor&&s.phase==='idle')this.open();}
  if(type==='elevator:enter'){if(p.inElevator||s.floor!==p.floor||s.phase!=='open')return;if(s.occupants.length>=5){s.notice='Elevator full — 5/5';return;}s.occupants.push(p.id);Object.assign(p,{inElevator:true,x:(s.occupants.length%3-1)*.8,z:-.6+Math.floor(s.occupants.length/3)*1.1,room:'elevator',seat:null,bed:null,y:0,vy:0,grounded:true});s.at=this.time;s.notice='';}
  if(!p.inElevator)return;

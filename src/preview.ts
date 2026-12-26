@@ -4,10 +4,10 @@ import { DEFAULT_AVATAR, ACTIVITIES, ROOMS, entrance, type Avatar, type MoveInpu
 export const PREVIEW_ID='you-preview';
 export class LocalPreview {
  engine=new OfficeEngine(true);
- constructor(avatar?:Avatar,options?:{floor?:import('../shared/building').FloorId;room?:string;crowd?:boolean;activity?:string;at?:string;time?:string}){
+ constructor(avatar?:Avatar,options?:{floor?:import('../shared/building').FloorId;room?:string;crowd?:boolean;activity?:string;at?:string;time?:string;/** Every floor open, as for someone signed in. Without it this is a visitor: the lobby only. */member?:boolean}){
   // preview-time=HH:MM starts the office clock at that time of day (it then runs on in real time), to see any part of the staff's day.
   {const m=/^(\d{1,2}):(\d{2})$/.exec(options?.time??'');if(m){const start=Number(m[1])*60+Number(m[2]),from=Date.now();this.engine.npcs.clock=()=>(start+(Date.now()-from)/60000)%1440;}}
-try{this.engine.roomSettings=JSON.parse(localStorage.getItem('ooooffice.rooms')||'{}');}catch{};this.engine.add(PREVIEW_ID,PREVIEW_ID,'You',avatar||DEFAULT_AVATAR,'owner','Team');
+try{this.engine.roomSettings=JSON.parse(localStorage.getItem('ooooffice.rooms')||'{}');}catch{};this.engine.add(PREVIEW_ID,PREVIEW_ID,'You',avatar||DEFAULT_AVATAR,'member','Visitor');if(options?.member)this.admit();else Object.assign(this.me,{approved:false,floors:[]});this.engine.liftRefused=()=>{this.askedForLift=true;};
   const actors:Partial<Player>[]=[{id:'demo-1',name:'Alex · demo',x:-10,z:7,rotation:1.2,avatar:{...DEFAULT_AVATAR,skin:'#a56f50',shirt:'#cc9f79',style:'bun'}},{id:'demo-2',name:'Sam · demo',x:-17,z:3.5,rotation:.5,avatar:{...DEFAULT_AVATAR,shirt:'#8c9fba',hair:'#d4bd86',style:'bob'}},{id:'demo-3',name:'Jules · demo',x:-3,z:1.5,rotation:2.4,avatar:{...DEFAULT_AVATAR,shirt:'#bba3c7',accessory:'glasses'}}];
   for(const a of actors){const p=this.engine.add(a.id!,a.id!,a.name!,a.avatar!,'member','Demo');Object.assign(p,a);}
   try{this.engine.inventory=localStorage.getItem('ooooffice.inventory')||'';}catch{/* Preview also works when browser storage is unavailable. */}if(!options?.room&&!options?.activity&&!options?.crowd)this.engine.lobby(this.me);
@@ -19,6 +19,9 @@ try{this.engine.roomSettings=JSON.parse(localStorage.getItem('ooooffice.rooms')|
   if(options?.crowd){for(let i=0;i<400&&this.engine.players.size<50;i++){const q={x:this.me.x+(i%20-10)*.72,z:this.me.z+(Math.floor(i/20)-10)*.72};if(!floorCanStand(q,'3')||floorRoomAt(q,'3')!=='lounge')continue;const id=`crowd-${i}`,p=this.engine.add(id,id,`Demo ${i}`,{...DEFAULT_AVATAR,shirt:['#7c8871','#8c9fba','#cc9f79','#bba3c7'][i%4]},'member','Demo');Object.assign(p,q,{room:'lounge'});}}
 
  }
+ /** Set when a visitor walks into the lift; the page answers with the company picker. */
+ askedForLift=false;
+ admit(){Object.assign(this.me,{approved:true,role:'owner',department:'Team'});}
  get me(){return this.engine.players.get(PREVIEW_ID)!;}
  get snapshot(){return this.engine.snapshotFor(PREVIEW_ID);}
  step(dt:number,input:MoveInput){this.engine.input(PREVIEW_ID,input);this.engine.tick(dt);return this.me;}

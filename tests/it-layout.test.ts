@@ -46,8 +46,8 @@ test('commons stay public and closed glass rooms block entry and isolate voice',
  const e=new OfficeEngine(),p=player(e,'a','1');p.room='it-common';assert.match(resolveVoice(p,e.doors),/^1:proximity/);assert.equal(e.doors['it-common'],undefined);
  for(const id of ['it-krams','it-pantry','it-meeting-small','it-cctv']){const r=IT_ROOMS.find(r=>r.id===id)!,entry=entrance(r),dx=r.side==='west'?1:r.side==='east'?-1:0,dz=r.side==='north'?1:r.side==='south'?-1:0;Object.assign(p,{x:entry.x-dx,z:entry.z-dz,room:'1:hallway'});const doors=newDoors();doors[id].closed=true;for(let i=0;i<20;i++)stepPlayer(p,{x:dx,z:dz},.05,newLocks(),doors);assert.notEqual(p.room,id);p.room=id;assert.match(resolveVoice(p,doors),/private/);}
 });
-test('direct IT preview requires no account and starts on a clear commons position',()=>{
- const preview=new LocalPreview(DEFAULT_AVATAR,{floor:'1',room:'it-common'});assert.equal(preview.me.floor,'1');assert.equal(preview.me.room,'it-common');assert.equal(preview.me.role,'owner');assert.ok(floorCanStand(preview.me,'1'));const before=preview.me.z;preview.step(.05,{x:0,z:1});assert.ok(preview.me.z>before);
+test('direct IT preview link (development, as someone signed in) starts on a clear commons position',()=>{
+ const preview=new LocalPreview(DEFAULT_AVATAR,{floor:'1',room:'it-common',member:true});assert.equal(preview.me.floor,'1');assert.equal(preview.me.room,'it-common');assert.equal(preview.me.role,'owner');assert.ok(floorCanStand(preview.me,'1'));const before=preview.me.z;preview.step(.05,{x:0,z:1});assert.ok(preview.me.z>before);
 });
 
 test('occupants can leave a closed IT room and meeting locks do not trap them',()=>{const e=new OfficeEngine(),p=player(e,'inside','1'),r=IT_ROOMS.find(r=>r.id==='it-meeting-small')!,entry=entrance(r);Object.assign(p,{x:entry.x,z:entry.z+1,room:r.id});e.doors[r.id].closed=true;e.locks[r.id].locked=true;for(let i=0;i<20;i++){e.input(p.id,{x:0,z:-1});e.tick(.05);}assert.notEqual(p.room,r.id);assert.equal(e.doors[r.id].closed,false);});

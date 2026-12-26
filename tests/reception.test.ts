@@ -20,8 +20,8 @@ test('reception distinguishes current location, named floors and unknown questio
  assert.equal(receptionAnswer('Where is the engineering room?',preview).topic,'departments');
  assert.equal(receptionAnswer('What is the salary policy?',preview).topic,'fallback');
 });
-test('reception explains access without suggesting it can approve or requiring preview login',()=>{
- assert.match(receptionAnswer('Do I need to log in?',preview).text,/no login is needed/);
+test('reception explains that the lobby is open and upstairs needs a company login, without suggesting it can approve',()=>{
+ const visitor=receptionAnswer('Do I need to log in?',preview).text;assert.match(visitor,/open to everyone, no login needed/);assert.match(visitor,/pick your company, and sign in/);
  const live=receptionAnswer('Can I get access?',{...preview,localPreview:false});
  assert.match(live.text,/administrator reviews/);assert.match(live.text,/cannot grant approval/);
 });

@@ -30,10 +30,10 @@ export class OfficeConnection {
   private latest: Snapshot = emptySnapshot();
   /** When the server was last heard from: after a phone has been asleep this is long ago. */
   private heard = 0;
-  async connect(session: Session, handlers: Handlers) {
+  async connect(session: Session, company: string, handlers: Handlers) {
     // Wake a free instance before starting the authenticated matchmaking request.
     await fetch(`${serverUrl}/health`, { signal: AbortSignal.timeout(90000) }).then(async r => { if (!r.ok) throw new Error('The office is still starting.');const health=await r.json();if(health.protocol&&health.protocol!==PROTOCOL_VERSION)throw new Error('The office is being updated. Reload this page in a moment.');if(!health.accounts&&!(import.meta.env.DEV&&health.loadTesting&&location.hostname==='127.0.0.1'))throw new Error('Team sign-in is temporarily unavailable. You can keep exploring the preview.'); });
-    const reservation=await fetch(`${serverUrl}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:'{}'});const {roomId,error}=await reservation.json();if(!reservation.ok)throw new Error(error||'Could not join the office.');
+    const reservation=await fetch(`${serverUrl}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({company})});const {roomId,error}=await reservation.json();if(!reservation.ok)throw new Error(error||'Could not join the office.');
     this.client = new Client(serverUrl.replace(/^http/, 'ws'));
     this.attach(await this.client.joinById(roomId, { token: session.access_token, protocol: PROTOCOL_VERSION }), handlers);
     this.send('sync');

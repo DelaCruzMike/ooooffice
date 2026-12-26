@@ -11,6 +11,7 @@ import { authenticate, supabase, livekit, voiceToken, validateLinks, loadTesting
 import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
+import { requestedCompany } from '../shared/companies.js';
 const app = express(); app.disable('x-powered-by');
 const origins = (process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,http://localhost:5173').split(',').map(s => s.trim());
 app.use(cors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['Authorization', 'Content-Type'] }));
@@ -27,6 +28,7 @@ app.use('/api', async (req: AuthRequest, res, next) => {
 const wrap = (fn: (req: AuthRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => { Promise.resolve(fn(req, res)).catch(next); };
 app.post('/api/session', wrap(async (req, res) => {
   if (!office) throw new Error('The office is still starting. Please try again.');
+  if (!requestedCompany(req.body?.company)) { res.status(400).json({ error: 'Choose your company first.' }); return; }
   // Free the existing seat before reserving a replacement, including when the office has 50 members.
   for (const p of office.engine.players.values()) if (p.userId === req.identity!.id) await office.removeSession(p.id, 'Your office was opened on another device.');
   res.json({ roomId: office.roomId, identity: req.identity });

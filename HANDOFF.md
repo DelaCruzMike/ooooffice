@@ -544,3 +544,11 @@ Branch `phone-2026-12-26`, not deployed. Protocol stays 14; the server changed (
 - Phones are landscape only (`src/TurnPhone.tsx`, `useHeldUpright`, `goSideways`).
 - Validation: 188 tests, typecheck, build, `loadtest:building`. Not tried on a real phone yet.
 - Rollback: `b9e8fa9` / protocol 14.
+
+## 2026-12-26 — Open lobby and company picker (local review)
+
+Branch `company-picker-2026-12-26` (on top of `phone-2026-12-26`), not deployed. Protocol stays 14; the server changed (`/api/session` takes `company`, the lift refuses unapproved people), so deploy Render first, then Pages. Pages from before this change still join while there is only one company.
+
+- "Join shared lobby" is now "Log in to your company": picker with the company logo, then "Continue with Google"; someone already signed in confirms with "Enter the office" or uses another account.
+- Without a login people get the lobby only (before: their own copy of the whole building).
+- Validation: 192 tests, typecheck, build, a join and leave on a local test server. Not tried: the real trip through Google sign-in and back (needs the live site).

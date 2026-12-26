@@ -31,6 +31,6 @@ export function ReceptionPanel({receptionistName='Reception',currentFloor,localP
    <label htmlFor="reception-question">Ask about the office</label>
    <div><input id="reception-question" type="text" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={300} placeholder="e.g. Which floor is HR on?" autoComplete="off"/><button className="button primary" type="submit" disabled={!question.trim()}>Ask</button></div>
   </form>
-  <button className="button reception-access" type="button" onClick={onRequestAccess}>{localPreview?'Join shared lobby':'Request office access'}</button>
+  <button className="button reception-access" type="button" onClick={onRequestAccess}>{localPreview?'Log in to your company':'Request office access'}</button>
  </div>;
 }
