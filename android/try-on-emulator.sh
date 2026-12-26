@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the app on a simulated Android phone, opens it and takes pictures. Runs on GitHub's build machines.
 set -euo pipefail
-apk=$1; image="system-images;android-34;google_apis_playstore;x86_64"
+apk=$1; image="system-images;android-34;google_apis;x86_64"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 # Both tools have to agree on where the simulated phone lives.
 export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" shots; step=start
@@ -13,10 +13,13 @@ timeout 300 sdkmanager --install "$image" emulator > shots/log.txt 2>&1 < /dev/n
 begin "creating the phone"
 echo no | timeout 60 avdmanager create avd -n phone -k "$image" -d pixel_6 --force > shots/log.txt 2>&1
 begin "starting the phone"
+# First, so the phone knows this computer's key and does not ask for permission on a screen nobody sees.
+timeout 30 adb start-server > /dev/null 2>&1; adb devices > /dev/null
 nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/log.txt 2>&1 < /dev/null &
 timeout 120 adb wait-for-device
 timeout 300 bash -c 'until [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
 begin "installing the app"
+echo "::notice::$(timeout 20 adb shell dumpsys package com.android.chrome | grep -m1 versionName | xargs || true) (Chrome on the simulated phone)"
 # Until the app is on Google Play the website does not vouch for it yet, so Chrome would show its address bar.
 # Here Chrome is told to take the website's word for it, to see the app as people will. It also skips its own welcome pages.
 timeout 30 adb shell am set-debug-app --persistent com.android.chrome
