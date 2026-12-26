@@ -10,5 +10,5 @@
 .report-line{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:2px;padding:0;border:0;border-radius:8px;background:none;color:#8a8c7c;vertical-align:middle}.report-line:hover,.report-line:focus-visible{color:#a8483c;background:#a8483c14}
 .person-actions{display:flex;gap:14px}.person-actions button{padding:4px 0;border:0;background:none;color:#6d7a63;font-size:11px;text-decoration:underline;text-underline-offset:3px}
 .person.is-hidden .person-avatar,.person.is-hidden .person-details>strong{opacity:.5}
-@media(pointer:coarse),(max-width:900px){.report-panel fieldset label,.check-line,.legal-links a,.legal-links button,.person-actions button{min-height:44px;font-size:14px}.legal-links a{display:inline-flex;align-items:center}.report-line{width:40px;height:36px}}
+@media(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape){.report-panel fieldset label,.check-line,.legal-links a,.legal-links button,.person-actions button{min-height:44px;font-size:14px}.legal-links a{display:inline-flex;align-items:center}.report-line{width:40px;height:36px}}
 @media(max-height:550px) and (orientation:landscape){.report-panel fieldset{grid-template-columns:1fr 1fr;width:100%}.report-panel,.account-panel{gap:8px}.fine-print{margin-top:8px!important}}

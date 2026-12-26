@@ -1,6 +1,9 @@
 import {useEffect,useState} from 'react';
-/** Fingers rather than a mouse. The same condition as the touch controls in styles.css and phone.css. */
-export const TOUCH_QUERY='(pointer:coarse),(max-width:900px)';
+/**
+ * Fingers rather than a mouse, or a window with no room for the computer layout. The same condition as in the style sheets.
+ * The last part is for phones wider than 900 held sideways that do not report a finger (seen on a simulated Pixel).
+ */
+export const TOUCH_QUERY='(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape)';
 export const touchScreen=()=>matchMedia(TOUCH_QUERY).matches;
 
 /**
