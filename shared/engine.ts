@@ -7,6 +7,7 @@ import {cleanRoomSettings,type RoomSettingsMap} from './room-settings.js';
 import {newPool,rackPool,poolSide,onEight,canPlaceCue,poolShotClock,POOL_SEATS,newBowling,rackPins,bowlingProgress,type PoolMode,type BowlingGame} from './sports.js';
 import type {SportsPhysics} from './sports-physics.js';
 import { Chess } from 'chess.js';
+import {JUMP,StepQueue,inputOf,ownPlace,seconds,takeStep,walk,type Own,type Steps} from './movement.js';
 import { ACTIVITIES,BEDS,SEATS,EMOTES,PROTOCOL_VERSION,makePlayer,stepPlayer,jumpPlayer,groundHeight,canStand,roomAt,newLocks,newGames,newDarts,activityDistance,newChess,newGame,dropDisc,cleanAvatar,type Avatar,type Player,type Vec,type ChatMessage,type WorkLink,type Snapshot,type Role,type MoveInput,type Activity,newDoors,doorRect,doorRects,inside,ROOMS,type EntryRequest } from './world.js';
 /** Points for a dart at (x, y); see dartHit for the board geometry. */
 export function dartScore(x:number,y:number){return dartHit(x,y).score;}
@@ -18,7 +19,7 @@ export const PLAYER_ACTIONS=['elevator:call','elevator:enter','elevator:exit','e
 export type Place={floor:Player['floor'];x:number;z:number;rotation:number};
 export class OfficeEngine {
  roomSettings:RoomSettingsMap={};inventory='';npcs=new NpcSystem();
- players=new Map<string,Player>();inputs=new Map<string,MoveInput & {at:number}>();locks=newLocks();doors=newDoors();requests=new Map<string,EntryRequest>();private requestAt=new Map<string,number>();private physics=new Map<string,SportsPhysics>();private physicsLoading=new Map<string,Promise<SportsPhysics>>();games=newGames('3');itGames=newGames('1');salesGames=newGames('4');
+ players=new Map<string,Player>();/** A direction that is held until the next one (local preview and load tests). */inputs=new Map<string,MoveInput & {at:number}>();/** The website sends the very steps it took (movement.ts). */steps=new Map<string,StepQueue>();locks=newLocks();doors=newDoors();requests=new Map<string,EntryRequest>();private requestAt=new Map<string,number>();private physics=new Map<string,SportsPhysics>();private physicsLoading=new Map<string,Promise<SportsPhysics>>();games=newGames('3');itGames=newGames('1');salesGames=newGames('4');
  private gamesFor(a:Activity){const floor=roomFloor(a.room);return floor==='1'?this.itGames:floor==='4'?this.salesGames:this.games;}links:WorkLink[]=[];
  private sports(a:Activity){const floor=roomFloor(a.room);let pending=this.physicsLoading.get(floor);if(!pending){pending=import('./sports-physics.js').then(async m=>{await m.initSports();const physics=new m.SportsPhysics();this.physics.set(floor,physics);return physics;});this.physicsLoading.set(floor,pending);}return pending;}
  elevator=new Elevator(this.players);
@@ -27,8 +28,8 @@ export class OfficeEngine {
  private rate=new Map<string,{chat:number;emote:number;dart:number;talk?:number}>();
  constructor(public practice=false){}
  add(id:string,userId:string,name:string,avatar:Avatar,role:Role,department:string){if(this.players.size>=50)throw new Error('The office is full. Please try again shortly.');const p=makePlayer(id,name,avatar);Object.assign(p,{userId,role,department});this.players.set(id,p);return p;}
- remove(id:string){this.elevator.state.occupants=this.elevator.state.occupants.filter(x=>x!==id);this.leaveGames(id);this.players.delete(id);this.inputs.delete(id);this.rate.delete(id);for(const k of this.requestAt.keys())if(k.startsWith(id+':'))this.requestAt.delete(k);for(const[k,r]of this.requests)if(r.visitor===id)this.requests.delete(k);this.updateDoors();for(const lock of Object.values(this.locks))if(lock.host===id){lock.host=null;lock.locked=false;}}
- input(id:string,data:unknown){if(!data||typeof data!=='object')return;const {x,z,sprint,heading}=data as MoveInput;if(!Number.isFinite(x)||!Number.isFinite(z))return;const len=Math.max(1,Math.hypot(x,z));this.inputs.set(id,{x:x/len,z:z/len,sprint:sprint===true,heading:Number.isFinite(heading)?Math.atan2(Math.sin(heading!),Math.cos(heading!)):undefined,at:Date.now()});}
+ remove(id:string){this.elevator.state.occupants=this.elevator.state.occupants.filter(x=>x!==id);this.leaveGames(id);this.players.delete(id);this.inputs.delete(id);this.steps.delete(id);this.rate.delete(id);for(const k of this.requestAt.keys())if(k.startsWith(id+':'))this.requestAt.delete(k);for(const[k,r]of this.requests)if(r.visitor===id)this.requests.delete(k);this.updateDoors();for(const lock of Object.values(this.locks))if(lock.host===id){lock.host=null;lock.locked=false;}}
+ input(id:string,data:unknown){if(!data||typeof data!=='object')return;if(Array.isArray((data as Steps).s)){if(!this.players.has(id))return;let q=this.steps.get(id);if(!q)this.steps.set(id,q=new StepQueue());q.add(data as Steps);return;}const {x,z,sprint,heading}=data as MoveInput;if(!Number.isFinite(x)||!Number.isFinite(z))return;const len=Math.max(1,Math.hypot(x,z));this.inputs.set(id,{x:x/len,z:z/len,sprint:sprint===true,heading:Number.isFinite(heading)?Math.atan2(Math.sin(heading!),Math.cos(heading!)):undefined,at:Date.now()});}
  private updateDoors(){const now=Date.now();for(const[id,d]of Object.entries(this.doors)){const occupants=[...this.players.values()].filter(p=>p.room===id);if(!occupants.length){d.closed=false;d.until=0;for(const[k,r]of this.requests)if(r.room===id)this.requests.delete(k);}else if(d.until&&now>=d.until&&!this.thresholdOccupied(id)){d.closed=true;d.until=0;}}for(const[k,r]of this.requests)if(r.expires<=now||!this.players.has(r.visitor)||this.players.get(r.visitor)?.room===r.room)this.requests.delete(k);}
  private thresholdOccupied(room:string){return [...this.players.values()].some(p=>p.floor===roomFloor(room)&&doorRects(room).some(d=>inside(p,d,.4)));}
  requestsFor(id:string){const p=this.players.get(id);return p?[...this.requests.values()].filter(r=>roomFloor(r.room)===p.floor&&(r.visitor===id||mayManageFloor(p,p.floor)||p.room===r.room)).map(r=>({...r})):[];}
@@ -41,11 +42,19 @@ export class OfficeEngine {
  if(type==='door:dismiss'){const request=this.requests.get(String(d.request));if(request?.room===room)this.requests.delete(request.id);}
  }
  tick(dt:number,approveTransition:(p:Player,next:Vec)=>boolean=()=>true){for(const physics of this.physics.values())physics.tick(dt);const now=Date.now();for(const set of[this.games,this.itGames,this.salesGames])for(const g of Object.values(set.pool))poolShotClock(g,now);this.updateDoors();this.elevator.tick(dt);this.npcs.tick(dt,this.doors,[...this.players.values()]);for(const p of this.players.values()){
-  if(!p.inElevator&&!mayEnter(p,p.floor)){p.moving=false;continue;}
-  const input=this.inputs.get(p.id),i=input&&Date.now()-input.at<600?input:{x:0,z:0}/* inputs arrive every 50 ms; allow for network hiccups before treating you as stopped */;if(p.inElevator){this.elevator.move(p,i,dt);if(p.z>1.35&&i.z>0&&this.elevator.state.phase==='open'&&approveTransition(p,{...this.elevator.exitPosition(p.floor),inElevator:false} as Vec))this.elevator.action(p,'elevator:exit',null);continue;}const next={...p};stepPlayer(next,i,dt,this.locks,this.doors);
-  const settings=this.roomSettings[next.room];const access=next.room===p.room||p.role!=='member'||!settings||settings.access==='team'||settings.department===p.department;
-  if(this.elevator.crossing(p,next)){if(!p.approved){p.moving=false;this.liftRefused?.(p);continue;}if(this.elevator.state.floor===p.floor&&this.elevator.state.phase==='open'&&approveTransition(p,{...next,inElevator:true} as Vec))this.elevator.action(p,'elevator:enter',null);p.moving=false;continue;}
-  if(access&&approveTransition(p,next)){if(p.room!==next.room&&this.doors[p.room]?.closed){this.doors[p.room].closed=false;this.doors[p.room].until=Date.now()+5000;}Object.assign(p,next);}else{stepPlayer(p,{x:0,z:0},dt,this.locks,this.doors);p.moving=false;}
+  const queue=this.steps.get(p.id);
+  if(!p.inElevator&&!mayEnter(p,p.floor)){p.moving=false;queue?.drop();continue;}
+  const around={locks:this.locks,doors:this.doors,roomSettings:this.roomSettings},room=p.room;let away=false;
+  const go=(i:MoveInput,length:number,jump=false)=>{
+   if(jump&&!p.inElevator)jumpPlayer(p);const result=walk(p,i,length,around,approveTransition);
+   if(p.inElevator){away=true;if(p.z>1.35&&i.z>0&&this.elevator.state.phase==='open'&&approveTransition(p,{...this.elevator.exitPosition(p.floor),inElevator:false} as Vec)){this.elevator.action(p,'elevator:exit',null);return 'stop' as const;}}
+   if(result==='lift'){away=true;if(!p.approved){this.liftRefused?.(p);return result;}if(this.elevator.state.floor===p.floor&&this.elevator.state.phase==='open'&&approveTransition(p,{...p,inElevator:true} as Vec))this.elevator.action(p,'elevator:enter',null);p.moving=false;}
+   return result;};
+  if(queue)queue.run(p,dt,s=>go(inputOf(s),seconds(s),Boolean(s[2]&JUMP)),length=>{go({x:0,z:0},length);},(copy,s)=>{takeStep(copy,s,around);});
+  else{const input=this.inputs.get(p.id);go(input&&Date.now()-input.at<600?input:{x:0,z:0}/* inputs arrive every 50 ms; allow for network hiccups before treating you as stopped */,dt);}
+  if(away)continue;
+  // Walking out of a closed room opens its door for a moment.
+  if(p.room!==room&&this.doors[room]?.closed){this.doors[room].closed=false;this.doors[room].until=Date.now()+5000;}
   if(p.emote&&Date.now()-p.emoteAt>(['groove','shuffle','disco'].includes(p.emote)?6500:p.emote==='kiss'?2400:3200))p.emote='';
   for(const[room,lock]of Object.entries(this.locks))if(lock.host===p.id&&p.room!==room){lock.host=null;lock.locked=false;}
   for(const a of ACTIVITIES)if(this.isPlaying(p.id,a)&&!this.near(p,a,4.2))this.leaveGame(p.id,a);
@@ -144,5 +153,7 @@ export class OfficeEngine {
  /** Back to where they were: only on a floor still open to them, and never into a room that has been locked or closed since. */
  comeBack(p:Player,place:Place){if(!mayEnter(p,place.floor))return false;const room=floorRoomAt(place,place.floor),shut=this.locks[room]?.locked||this.doors[room]?.closed,at=!shut&&floorCanStand(place,place.floor)?place:floorConfig(place.floor).spawn;Object.assign(p,{floor:place.floor,x:at.x,z:at.z,rotation:place.rotation,room:floorRoomAt(at,place.floor),inElevator:false,seat:null,bed:null,vy:0,grounded:true});p.y=floorGroundHeight(p,p.floor);return true;}
  lobby(p:Player){Object.assign(p,{floor:'G',...floorConfig('G').spawn,room:'G:hallway',inElevator:false,seat:null,bed:null,y:0,vy:0,grounded:true});}
- snapshot():Snapshot{return {elevator:structuredClone(this.elevator.state),npcs:this.npcs.states.map(n=>({...n})),inventory:this.inventory,roomSettings:structuredClone(this.roomSettings),protocol:PROTOCOL_VERSION,players:[...this.players.values()].map(p=>({...p,avatar:structuredClone(p.avatar)})),locks:structuredClone(this.locks),doors:Object.fromEntries(Object.entries(this.doors).map(([id,d])=>[id,{...d}])),games:structuredClone(this.games),links:this.links.map(l=>({...l}))};}
+ /** Where the server has this person, and after which of their own steps. */
+ own(id:string):Own|undefined{const p=this.players.get(id);return p&&ownPlace(p,this.steps.get(id)?.ack??0);}
+ snapshot():Snapshot{return {elevator:structuredClone(this.elevator.state),npcs:this.npcs.states.map(n=>({...n})),inventory:this.inventory,roomSettings:structuredClone(this.roomSettings),protocol:PROTOCOL_VERSION,players:[...this.players.values()].map(p=>({...p,...this.steps.get(p.id)?.ahead,avatar:structuredClone(p.avatar)})),locks:structuredClone(this.locks),doors:Object.fromEntries(Object.entries(this.doors).map(([id,d])=>[id,{...d}])),games:structuredClone(this.games),links:this.links.map(l=>({...l}))};}
 }

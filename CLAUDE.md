@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (215 tests on 2026-12-26)
+    npm test                      # node:test suite (224 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -50,6 +50,13 @@ Key places: `shared/it-plan.ts`, `shared/sm-plan.ts`, `shared/hr-plan.ts` and `s
 - Every action the website sends must be in `PLAYER_ACTIONS` (`shared/engine.ts`): Colyseus disconnects a client that sends an unregistered message. `tests/messages.test.ts` checks this.
 - Sign-in checks: throw `AccessDenied` (server/services.ts) only for a definite refusal; any other error is treated as a passing outage and nobody is removed.
 - Updates are per audience (`OfficeEngine.audience`) and diffed per person (`shared/sync.ts`: players and staff as motion tuples, games per table). A dropped connection is held for 20 s (`OfficeRoom.onLeave`) and the app reconnects by itself (`src/network.ts`).
+
+## Moving, jumping and the lift
+
+- Your own character moves in small numbered steps (`shared/movement.ts`). The browser takes a step at once (`src/prediction.ts`) and sends it; the server takes exactly the same step (`StepQueue`, at most as fast as time passes) and answers with your place after it (`you` in the updates). Both must run the same code: any new rule about where people may walk goes into `walk()`, never only into the engine or only into the scene. The old way (a held direction) is kept for the local preview and load tests.
+- `tests/movement.test.ts` plays a phone-like connection at 14, 30, 60 and 120 pictures a second. When testing by hand through an artificial delay, keep the messages in order: a real connection never swaps them.
+- Buttons used while the other thumb holds the walking stick need `press` or `tap` from `src/touch.ts`: browsers make no click of a second finger.
+- The lift panel shows what the lift itself says (destination and queue); a floor lights up the moment it is touched, also while moving.
 
 ## Games
 

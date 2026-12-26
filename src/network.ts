@@ -1,5 +1,6 @@
 import {publicServices} from './service-config';
 import { applyPatch, type Patch } from '../shared/sync';
+import type { Own } from '../shared/movement';
 import { emptySnapshot, PROTOCOL_VERSION } from '../shared/world';
 import { createClient, type Session } from '@supabase/supabase-js';
 import { Client, type Room } from 'colyseus.js';
@@ -19,7 +20,7 @@ export async function api(path: string, body?: unknown) {
   if (!response.ok) throw Object.assign(new Error(data.error || 'The office could not complete that action.'),{status:response.status});
   return data;
 }
-type Handlers = { snapshot: (s: Snapshot, id: string) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void; /** The task board changed; the text is for me, or empty. */ tasks: (text: string) => void };
+type Handlers = { snapshot: (s: Snapshot, id: string, you?: Own, fresh?: boolean) => void; chat: (m: ChatMessage) => void; notice: (s: string) => void; removed: (s: string) => void; disconnected: () => void; voiceZone: () => void; requests:(r:EntryRequest[])=>void; muted: (s: string) => void; /** The task board changed; the text is for me, or empty. */ tasks: (text: string) => void };
 /** Colyseus: the room is gone (4212) or no seat is being held (4214). */
 const SEAT_GONE = new Set([4212, 4214]);
 export class OfficeConnection {
@@ -45,8 +46,8 @@ export class OfficeConnection {
   }
   private attach(room: Room, handlers: Handlers) {
     this.room = room; this.heard = Date.now();
-    room.onMessage('snapshot', (s: Snapshot) => { if(s.protocol!==PROTOCOL_VERSION){handlers.removed('Your office version changed. Reload this page.');return;} this.latest=s; handlers.snapshot(s,room.sessionId); });
-    room.onMessage('patch', (p: Patch) => { this.heard=Date.now(); this.latest=applyPatch(this.latest,p); handlers.snapshot(this.latest,room.sessionId); });
+    room.onMessage('snapshot', ({you,...s}: Snapshot & {you?:Own}) => { if(s.protocol!==PROTOCOL_VERSION){handlers.removed('Your office version changed. Reload this page.');return;} this.latest=s; handlers.snapshot(s,room.sessionId,you,true); });
+    room.onMessage('patch', (p: Patch) => { this.heard=Date.now(); this.latest=applyPatch(this.latest,p); handlers.snapshot(this.latest,room.sessionId,p.you); });
     room.onMessage('heartbeat', () => { this.heard=Date.now(); });
     room.onMessage('door:requests',handlers.requests);room.onMessage('chat', handlers.chat); room.onMessage('notice', handlers.notice);
     room.onMessage('removed', (text: string) => { this.intentional = true; handlers.removed(text); });
@@ -68,6 +69,8 @@ export class OfficeConnection {
     }
     if (!this.intentional) handlers.disconnected();
   }
+  /** False while a dropped connection is being restored: walking would only lead to being put back. */
+  get open() { return Boolean(this.room?.connection.isOpen); }
   send(type: string, data: unknown = {}) { if (this.room?.connection.isOpen) this.room.send(type, data); }
   /** Leaving a connection that is already dead never gets an answer, so it is not waited for (rejoining would hang on it). */
   /** Reloading into a newer version: go without saying goodbye, so the office keeps our place (OfficeRoom.remember). */

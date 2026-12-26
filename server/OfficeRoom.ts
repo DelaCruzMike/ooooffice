@@ -30,7 +30,7 @@ export class OfficeRoom extends Room {
   voiceTransitions = new Set<string>();
   voiceExpiry = new Map<string, number>();
   private nextVoiceAttempt = new Map<string, number>();
-  private differs=new Map<string,SnapshotDiffer>();
+  private differs=new Map<string,SnapshotDiffer>();/** The place each browser was last told it is at. */private told=new Map<string,string>();
  private reconciling=false;doorTransaction=false;
   voiceRemoval = evictVoice;
   identityResolver = authenticate;
@@ -45,7 +45,7 @@ export class OfficeRoom extends Room {
     if (!rate || now - rate.at > 1000) { rate = { at: now, count: 0 }; this.counts.set(id, rate); }
     return ++rate.count <= 40;
   }
-  sendSnapshot(c:Client){const s=this.engine.snapshotFor(c.sessionId),differ=new SnapshotDiffer();differ.diff(s);this.differs.set(c.sessionId,differ);c.send('snapshot',s);}
+  sendSnapshot(c:Client){const s=this.engine.snapshotFor(c.sessionId),differ=new SnapshotDiffer();differ.diff(s);this.differs.set(c.sessionId,differ);const you=this.engine.own(c.sessionId);this.told.set(c.sessionId,String(you));c.send('snapshot',{...s,you});}
   async onCreate() {
     if(supabase){const {data,error}=await supabase.from('office_config').select('key,value').like('key','room:%');if(error)throw new Error('Room access settings could not be loaded.');if(data)this.engine.roomSettings=Object.fromEntries(data.filter(row=>allRooms().some(r=>r.id===row.key.slice(5))).map(row=>[row.key.slice(5),cleanRoomSettings(row.key.slice(5),row.value)]));}
     if(supabase){const {data}=await supabase.from('office_config').select('value').eq('key','it:inventory').maybeSingle();this.engine.inventory=typeof data?.value==='string'?data.value:'';}office = this; this.maxClients = 50; this.autoDispose = false;
@@ -54,7 +54,7 @@ export class OfficeRoom extends Room {
     this.clock.setInterval(() => { void this.reconcileVoice();
       // One snapshot per audience (everyone on a floor sees the same thing), serialised once, then diffed per person.
       const snapshot=this.engine.snapshot(),views=new Map<string,ReturnType<OfficeEngine['snapshotFor']>>(),cache=new SerializeCache();
-      for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const audience=this.engine.audience(client.sessionId);let view=views.get(audience);if(!view)views.set(audience,view=this.engine.snapshotFor(client.sessionId,snapshot));const patch=differ.diff(view,cache);if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
+      for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const audience=this.engine.audience(client.sessionId);let view=views.get(audience);if(!view)views.set(audience,view=this.engine.snapshotFor(client.sessionId,snapshot));const you=this.engine.own(client.sessionId),place=String(you),moved=place!==this.told.get(client.sessionId);let patch=differ.diff(view,cache);if(moved){this.told.set(client.sessionId,place);patch={...patch??{updates:[],motion:[],removed:[]},you};}if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
     if(loadTesting){this.onMessage('test:building',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,...(d.landing?floorConfig(floor).landing:floorConfig(floor).spawn)});const r=floorRooms(floor).find(r=>r.id===d.room);if(r){const e=entrance(r);Object.assign(p,{x:e.x,z:e.z+(r.side==='south'?-1.2:1.2)});}p.room=floorRoomAt(p,floor);});this.onMessage('test:metrics',c=>c.send('test:metrics',{...this.metrics,memory:process.memoryUsage(),cpu:process.cpuUsage(),at:Date.now(),players:this.engine.players.size}));
       // Put a test pilot at an exact spot (stress test only).
       this.onMessage('test:at',(c,d)=>{const p=this.engine.players.get(c.sessionId);if(!p||!FLOOR_IDS.includes(d?.floor)||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;const floor=d.floor as FloorId;Object.assign(p,{floor,floors:['1','2','3','4'],approved:true,inElevator:false,seat:null,bed:null,x:d.x,z:d.z,vy:0,grounded:true});p.room=floorRoomAt(p,floor);});}
@@ -140,7 +140,7 @@ export class OfficeRoom extends Room {
     }
     if (!consented) this.remember(c.sessionId);
     const zone = this.voiceSessions.get(c.sessionId);
-    this.differs.delete(c.sessionId);const before=structuredClone(this.engine.doors);this.engine.remove(c.sessionId);this.coordinateDoors(before); this.identities.delete(c.sessionId); this.tokens.delete(c.sessionId); this.counts.delete(c.sessionId); this.lastSave.delete(c.sessionId); this.lastSync.delete(c.sessionId); this.nextVoiceAttempt.delete(c.sessionId);
+    this.differs.delete(c.sessionId);this.told.delete(c.sessionId);const before=structuredClone(this.engine.doors);this.engine.remove(c.sessionId);this.coordinateDoors(before); this.identities.delete(c.sessionId); this.tokens.delete(c.sessionId); this.counts.delete(c.sessionId); this.lastSave.delete(c.sessionId); this.lastSync.delete(c.sessionId); this.nextVoiceAttempt.delete(c.sessionId);
     if (zone) {
       try { await this.stopVoice(c.sessionId); }
       catch { /* Retry stale voice cleanup, without logging identities or tokens. */ this.clock.setTimeout(() => void this.cleanupVoice(c.sessionId), 3000); }
@@ -178,7 +178,7 @@ export class OfficeRoom extends Room {
   async removeSession(id: string, message: string) {
     this.reconnecting.get(id)?.reject(); this.reconnecting.delete(id);
     const c = this.clients.find(c => c.sessionId === id);
-    const before=structuredClone(this.engine.doors);this.engine.remove(id);this.coordinateDoors(before); this.identities.delete(id); this.tokens.delete(id); this.counts.delete(id); this.lastSave.delete(id); this.lastSync.delete(id); this.differs.delete(id);
+    const before=structuredClone(this.engine.doors);this.engine.remove(id);this.coordinateDoors(before); this.identities.delete(id); this.tokens.delete(id); this.counts.delete(id); this.lastSave.delete(id); this.lastSync.delete(id); this.differs.delete(id); this.told.delete(id);
     if (c) { c.send('removed', message); c.leave(4001); }
     try { await this.stopVoice(id); }
     catch (error) { this.clock.setTimeout(() => void this.cleanupVoice(id), 3000); throw error; }

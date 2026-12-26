@@ -1,5 +1,6 @@
 import type { Snapshot,Player,ActivityGames } from './world.js';
 import type { NpcState } from './npcs.js';
+import type { Own } from './movement.js';
 export type Motion=[string,number,number,number,number,number,boolean,boolean];
 /** Staff position: id, x, z, rotation, height (all ×100). */
 export type NpcMotion=[string,number,number,number,number];
@@ -7,7 +8,7 @@ export type NpcMotion=[string,number,number,number,number];
  * What changed since the last update. People and staff arrive as whole records when something about them changes and
  * as a short motion tuple when they only moved; games arrive one table/board/lane at a time.
  */
-export type Patch={updates:Player[];motion:Motion[];removed:string[];npcs?:{updates:NpcState[];motion:NpcMotion[];removed:string[]};games?:Partial<{[K in keyof ActivityGames]:ActivityGames[K]}>;/** Games no longer in view, as kind/id. */gamesRemoved?:string[];office?:Partial<Omit<Snapshot,'players'|'npcs'|'games'>>};
+export type Patch={/** Your own place, for the browser that predicts it (movement.ts). */you?:Own;updates:Player[];motion:Motion[];removed:string[];npcs?:{updates:NpcState[];motion:NpcMotion[];removed:string[]};games?:Partial<{[K in keyof ActivityGames]:ActivityGames[K]}>;/** Games no longer in view, as kind/id. */gamesRemoved?:string[];office?:Partial<Omit<Snapshot,'players'|'npcs'|'games'>>};
 const round=(v:number)=>Math.round(v*100);
 const motion=(p:Player):Motion=>[p.id,round(p.x),round(p.z),round(p.rotation),round(p.y),round(p.vy),p.grounded,p.moving];
 const npcMotion=(n:NpcState):NpcMotion=>[n.id,round(n.x),round(n.z),round(n.rotation),round(n.y)];

@@ -86,15 +86,17 @@ try{
  const walkers=plan.map((p,i)=>p.role==='walker'?i:-1).filter(i=>i>=0),lifters=plan.map((p,i)=>p.role==='lift'?i:-1).filter(i=>i>=0);
  step('run');
  const before=await metrics();measuring=true;const started=Date.now();let tick=0,moves=0;const stepDelays:number[]=[];
- const timer=setInterval(()=>{tick++;walkers.forEach((i,k)=>{if(tick%40<30){const a=tick*.05+k;rooms[i].send('input',{x:Math.cos(a),z:Math.sin(a),sprint:k%2===0});}else if(tick%40===30)rooms[i].send('input',{x:0,z:0});if(tick%60===k)rooms[i].send('jump');});
+ // Like the website: every 50 ms the steps just taken (shared/movement.ts); a jump travels in a step.
+ const count=new Map<number,number>(),walk=(i:number,x:number,z:number,run=false,jump=false)=>{const n=(count.get(i)||0)+1;count.set(i,n+1);const step=(flags:number)=>[Math.round(x*1000),Math.round(z*1000),flags,null,250];rooms[i].send('input',{n,s:[step(Number(run)+(jump?2:0)),step(Number(run))]});};
+ const timer=setInterval(()=>{tick++;walkers.forEach((i,k)=>{if(tick%40<30){const a=tick*.05+k;walk(i,Math.cos(a),Math.sin(a),k%2===0,tick%60===k);}else if(tick%40===30)walk(i,0,0);});
   if(tick%25===0){rooms[tick/25%12].send('chat',{zone:`4:room:sales-meeting-small`,text:`Meeting note ${tick}`,scope:'room'});rooms[12+tick/25%20].send('chat',{zone:`1:room:it-auditorium`,text:`Question ${tick}`,scope:'room'});}
   if(tick%150===10)lifters.forEach(i=>rooms[i].send('elevator:call'));if(tick%150===40)lifters.forEach(i=>rooms[i].send('elevator:enter'));if(tick%150===60)rooms[lifters[0]].send('elevator:select',{floor:['1','2','3','4'][tick/150%4|0]});if(tick%150===120)lifters.forEach(i=>rooms[i].send('elevator:exit'));
   if(tick%12===0&&tick%40<28)rooms[c1].send('game:chess',{activity:chess.id,from:'e2',to:'e4'});
  },50);
  // How long until a step shows up: a walker who has stopped starts again; measure until the server says they're moving.
- const probe=setInterval(()=>{const i=walkers[3];if(tick%40===34){const t=performance.now();rooms[i].send('input',{x:1,z:0});const check=setInterval(()=>{if(me(i)?.moving){stepDelays.push(performance.now()-t);clearInterval(check);}else if(performance.now()-t>2000)clearInterval(check);},5);moves++;}},50);
+ const probe=setInterval(()=>{const i=walkers[3];if(tick%40===34){const t=performance.now();walk(i,1,0);walk(i,1,0);const check=setInterval(()=>{if(me(i)?.moving){stepDelays.push(performance.now()-t);clearInterval(check);}else if(performance.now()-t>2000)clearInterval(check);},5);moves++;}},50);
  // The flooder: snapshots on repeat, nonsense input, oversized chat, unknown messages.
- const flood=setInterval(()=>{if(process.env.STRESS_FLOOD==='0')return;const r=rooms[ABUSER];for(let k=0;k<10;k++)r.send('sync');r.send('input',{x:NaN,z:Infinity});r.send('input','junk');r.send('chat',{zone:'x',text:'x'.repeat(4000)});r.send('nope:'+tick,{});r.send('game:chess',{activity:'nope',from:{},to:[]});},50);
+ const flood=setInterval(()=>{if(process.env.STRESS_FLOOD==='0')return;const r=rooms[ABUSER];for(let k=0;k<10;k++)r.send('sync');r.send('input',{x:NaN,z:Infinity});r.send('input','junk');r.send('input',{n:-1,s:'junk'});r.send('input',{n:tick,s:Array(5000).fill([1e9,NaN,99,'x',-1])});r.send('chat',{zone:'x',text:'x'.repeat(4000)});r.send('nope:'+tick,{});r.send('game:chess',{activity:'nope',from:{},to:[]});},50);
  const healthDelays:number[]=[];
  const heapSamples:number[]=[];
  while(Date.now()-started<seconds*1000){await pause(1000);const t=performance.now();await fetch(url+'/health');healthDelays.push(performance.now()-t);if((Date.now()-started)%20000<1000){const m=await metrics();if(m)heapSamples.push(Math.round(m.memory.heapUsed/2**20));}
