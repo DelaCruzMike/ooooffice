@@ -3,6 +3,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {AvatarRig} from './avatar';
 import type {OfficeArt} from './art';
+import {SoftBody} from './soft-body';
 import {npcDepartment,type NpcState} from '../../shared/npcs';
 import {staffInfo} from '../../shared/staff';
 import {makePlayer,DEFAULT_AVATAR,type Avatar,type Player} from '../../shared/world';
@@ -10,15 +11,21 @@ import {floorWalls} from '../../shared/building';
 export class NpcRig {
  handProp?:TransformNode;beverage?:TransformNode;shaker?:TransformNode;servingGlass?:TransformNode;securityWand?:TransformNode;guitar?:TransformNode;avatar?:AvatarRig;root:TransformNode;label:Mesh;bubble?:Mesh;phrase='';legs:TransformNode[]=[];
  constructor(private a:OfficeArt,public n:NpcState){if(n.profile!=='cat'){const p=this.player(n);this.avatar=new AvatarRig(a,p,'');this.root=this.avatar.root;this.label=this.avatar.label;
- if(n.profile==='guard'||n.profile==='lobby-security'){a.box('security tie',0,1.23,.23,.065,.29,.025,'#263346',this.root);a.box('security belt',0,.85,.17,.43,.055,.035,'#222c31',this.root);const hat=a.cyl('solid black security hat',0,.22,-.01,.43,.16,'#000000',this.avatar.head);hat.material=a.mat('#000000',1,true);const peak=a.box('black hat peak',0,.17,.2,.4,.045,.26,'#000000',this.avatar.head);peak.material=hat.material;if(n.profile==='guard'){const baton=new TransformNode('right hand baton grip',a.scene);baton.parent=this.avatar.rightElbow;baton.position.set(0,-.33,.06);baton.rotation.x=Math.PI/2;a.cyl('baton grip',0,0,0,.055,.15,'#161616',baton);a.cyl('baton shaft',0,.27,0,.065,.42,'#161616',baton);}else{a.box('security badge',-.12,1.29,.235,.08,.1,.02,'#c7b37a',this.root);this.securityWand=new TransformNode('handheld security scanner',a.scene);this.securityWand.parent=this.avatar.rightElbow;this.securityWand.position.set(0,-.37,.06);a.box('scanner handle',0,0,0,.055,.16,.055,'#202a2f',this.securityWand);a.box('scanner paddle',0,-.18,0,.13,.25,.045,'#303f43',this.securityWand);a.box('scanner indicator',0,-.09,.03,.035,.025,.01,'#99ba70',this.securityWand);}}
- else if(n.profile==='custodian'){a.cyl('broom handle',0,-.4,.1,.035,1.05,'#b39864',this.avatar.rightElbow);const broom=a.cyl('walis tambo',0,-.94,.1,.4,.28,'#c5ad65',this.avatar.rightElbow,.07);broom.scaling.z=.35;a.cyl('dustpan handle',0,-.56,.1,.035,.65,'#394e5c',this.avatar.leftElbow);a.box('dustpan',0,-.89,.25,.37,.045,.35,'#4f7998',this.avatar.leftElbow);}}
+ const rig=this.avatar,wear=new SoftBody(),front=(y:number)=>rig.chest(0,y);
+ if(n.profile==='guard'||n.profile==='lobby-security'){
+  wear.cord([[0,1.425,front(1.42)+.012],[0,1.3,front(1.3)+.01],[0,1.12,front(1.12)+.01],[0,1.07,front(1.07)+.008]],[.02,.021,.032,.008],'#263346',0,{flat:.3}).loft([[.838,.232,.156],[.842,.244,.166],[.878,.244,.167],[.882,.236,.16]],'#222c31',0,{e:3,sides:24}).block(0,.86,.168,.06,.045,.014,'#b9b08c');
+  if(n.profile==='lobby-security')wear.block(-.13,1.29,rig.chest(.13,1.29)+.006,.06,.075,.012,'#c7b37a',0,{e:3});
+  new SoftBody().loft([[.09,.183,.181,-.008],[.094,.192,.19,-.008],[.15,.19,.188,-.01],[.17,.215,.215,-.004],[.235,.225,.228,-.006],[.262,.19,.195,-.01],[.27,.08,.08,-.01]],'#17191b',0,{e:2.4,sides:26}).block(0,.1,.2,.31,.02,.17,'#0e0f10',0,{e:3,turn:[.22,0,0]}).ball(0,.2,.216,.026,.03,.01,'#c7b37a').mesh('security hat',a.scene,rig.head).material=a.peopleMaterial();
+  if(n.profile==='guard'){const baton=new TransformNode('right hand baton grip',a.scene);baton.parent=rig.rightElbow;baton.position.set(0,-.4,.035);baton.rotation.x=Math.PI/2;a.cyl('baton grip',0,0,0,.045,.15,'#161616',baton);a.cyl('baton shaft',0,.27,0,.05,.42,'#161616',baton);}
+  else{this.securityWand=new TransformNode('handheld security scanner',a.scene);this.securityWand.parent=rig.rightElbow;this.securityWand.position.set(0,-.42,.04);a.box('scanner handle',0,0,0,.045,.16,.045,'#202a2f',this.securityWand);a.box('scanner paddle',0,-.18,0,.11,.25,.035,'#303f43',this.securityWand);a.box('scanner indicator',0,-.09,.026,.035,.025,.01,'#99ba70',this.securityWand);}}
+ else if(n.profile==='custodian'){a.cyl('broom handle',0,-.4,.05,.03,1.05,'#b39864',rig.rightElbow);const broom=a.cyl('walis tambo',0,-.94,.05,.4,.28,'#c5ad65',rig.rightElbow,.07);broom.scaling.z=.35;a.cyl('dustpan handle',0,-.56,.05,.03,.65,'#394e5c',rig.leftElbow);a.box('dustpan',0,-.89,.2,.37,.045,.35,'#4f7998',rig.leftElbow);}
+ if(n.profile==='bartender')wear.cord([[0,1.345,front(1.345)],[0,1.33,front(1.33)+.001],[0,1.2,front(1.2)+.001],[0,1.0,front(1)+.003],[0,.8,front(.9)+.012],[0,.6,front(.9)+.018]],[.085,.1,.14,.2,.225,.225],'#31453e',0,{flat:.022,sides:20}).cord([[-.062,1.437,.125],[-.02,1.437,.135],[0,1.437,.137],[.02,1.437,.135],[.062,1.437,.125]],[.026,.014,.012,.014,.026],'#243b33',0,{flat:.6});
+ const shape=staffInfo(n.name).body;if(shape?.belly)wear.ball(0,1,.1,.205,.2,.185,p.avatar.shirt,0,{e:2.2,sides:22,shade:(_x,y)=>1-.12*Math.max(0,(.95-y)/.15)});
+ if(!wear.empty)wear.mesh('uniform',a.scene,rig.torso).material=a.peopleMaterial();}
  else{this.root=new TransformNode(n.name,a.scene);const color=n.variant===5?'#d5c5a4':n.variant===6?'#d59354':'#24262c',body=a.sphere('cat body',0,.35,0,.65,color,this.root);body.scaling.set(n.variant===7?1.15:.75,.8,1.25);const head=a.sphere('cat head',0,.55,.4,.38,n.variant===5?'#5d4d45':color,this.root);for(const side of[-1,1]){const ear=a.cyl('cat ear',side*.12,.76,.4,.14,.22,color,this.root,0);ear.rotation.z=side*.15;a.sphere('cat eye',side*.085,.59,.57,.045,n.variant===5?'#6ea4ca':'#b4bd78',this.root);for(const z of[-.23,.23]){const leg=new TransformNode('cat leg',a.scene);leg.parent=this.root;leg.position.set(side*.18,.22,z);a.cyl('paw',0,-.08,0,.12,.27,color,leg);this.legs.push(leg);}}a.sphere('cat nose',0,.51,.59,.05,'#9b7773',this.root);const tail=a.cyl('cat tail',0,.47,-.52,.09,.6,color,this.root);tail.rotation.x=.8;if(n.variant===6){a.sphere('white bib',0,.35,.35,.32,'#f2e8d8',this.root);a.sphere('white muzzle',0,.5,.52,.2,'#f2e8d8',this.root);}this.label=a.text(n.name,0,1.05,0,1,.2,'#fff9ed','#48564b',0,this.root);this.label.billboardMode=Mesh.BILLBOARDMODE_ALL;}
- if((n.profile==='ambient'||n.profile==='office'||staffInfo(n.name).base)&&this.avatar){this.handProp=new TransformNode('ambient handheld',a.scene);this.handProp.parent=this.avatar.rightElbow;this.handProp.position.set(0,-.32,.06);a.box('phone or book',0,0,0,.15,.24,.025,'#334d54',this.handProp);a.box('phone display',0,0,.02,.12,.18,.01,'#c3d4ca',this.handProp);this.beverage=this.drinkProp(this.avatar.rightElbow,n.seat?'#b78250':'#f0e8d6');}
+ if((n.profile==='ambient'||n.profile==='office'||staffInfo(n.name).base)&&this.avatar){this.handProp=new TransformNode('ambient handheld',a.scene);this.handProp.parent=this.avatar.rightElbow;this.handProp.position.set(0,-.4,.055);a.box('phone or book',0,0,0,.15,.24,.025,'#334d54',this.handProp);a.box('phone display',0,0,.02,.12,.18,.01,'#c3d4ca',this.handProp);this.beverage=this.drinkProp(this.avatar.rightElbow,n.seat?'#b78250':'#f0e8d6');}
  if(n.profile==='bartender'&&this.avatar){
-  a.box('bartender apron bib',0,1.22,.22,.3,.37,.035,'#31453e',this.root);
-  a.box('bartender apron skirt',0,.87,.2,.43,.36,.035,'#31453e',this.root);
-  a.box('bartender bow tie',0,1.45,.2,.13,.045,.025,'#243b33',this.root);
-  this.shaker=new TransformNode('cocktail shaker',a.scene);this.shaker.parent=this.avatar.rightElbow;this.shaker.position.set(0,-.35,.03);
+  this.shaker=new TransformNode('cocktail shaker',a.scene);this.shaker.parent=this.avatar.rightElbow;this.shaker.position.set(0,-.4,.03);
   a.cyl('shaker body',0,-.02,0,.12,.24,'#bdc8c6',this.shaker,.1);
   a.cyl('shaker lid',0,.13,0,.085,.07,'#e1e6e1',this.shaker,.06);
   this.servingGlass=this.drinkProp(this.avatar.rightElbow,'#bd8c50');
@@ -26,13 +33,11 @@ export class NpcRig {
  if(n.profile==='musician'||staffInfo(n.name).plays){this.guitar=new TransformNode('guitar strap rig',a.scene);this.guitar.parent=this.root;this.guitar.position.set(.28,1.05,.32);const body=a.sphere('guitar body',0,-.12,0,.55,'#b58b56',this.guitar);body.scaling.set(.8,1,.25);const upper=a.sphere('guitar upper bout',0,.12,0,.36,'#b58b56',this.guitar);upper.scaling.z=.3;a.cyl('guitar sound hole',0,-.05,.08,.14,.015,'#3f332a',this.guitar).rotation.x=Math.PI/2;a.box('guitar neck',0,.48,0,.09,.65,.07,'#765338',this.guitar);a.box('guitar headstock',0,.85,0,.14,.18,.07,'#9f7848',this.guitar);for(let i=0;i<6;i++)a.box('guitar string',(i-2.5)*.011,.3,.095,.003,1.1,.003,'#d9d2b5',this.guitar);a.box('guitar strap',-.15,.17,-.04,.06,.9,.04,'#4a4840',this.guitar);}
  // Body shape beyond the avatar options: height, build, a pregnancy bump and a full-sleeve tattoo (see staff.ts).
  const body=staffInfo(n.name).body;if(body&&this.avatar){const g=body.girth??1;this.root.scaling.x*=g;this.root.scaling.z*=1+(g-1)*.8;this.root.scaling.y*=body.height??1;
-  if(body.belly){const bump=a.sphere('pregnancy bump',0,.98,.16,.44,this.player(n).avatar.shirt,this.root);bump.scaling.set(.92,.9,.78);}
-  if(body.sleeve==='left')for(let i=0;i<7;i++){const y=-.03-i*.038,d=.14+.04*y/.29+.008,band=a.cyl('sleeve tattoo',0,y,0,d,.026,i%2?'#3b4e57':'#26343b',this.avatar.leftElbow);band.rotation.y=i*.6;
-   if(i%2)for(const side of[-1,1])a.box('sleeve tattoo motif',side*d*.38,y-.019,.03,.03,.03,.02,'#26343b',this.avatar.leftElbow);}}
+  if(body.sleeve==='left'){const ink=new SoftBody();for(let i=0;i<7;i++){const y=-.03-i*.036,r=.0615-.0125*Math.min(1,-y/.27);ink.loft([[y-.012,r-.004,r-.004],[y-.011,r,r],[y+.011,r,r],[y+.012,r-.004,r-.004]],i%2?'#3b4e57':'#26343b',0,{e:2.4});if(i%2)for(const side of[-1,1])ink.block(side*r*.7,y-.018,r*.72,.02,.02,.01,'#26343b',0,{sides:8});}ink.mesh('sleeve tattoo',a.scene,this.avatar.leftElbow).material=a.peopleMaterial();}}
  this.a.compactRig(this.root);
  }
  private drinkProp(parent:TransformNode,color:string):TransformNode{
-  const cup=new TransformNode('handheld drink',this.a.scene);cup.parent=parent;cup.position.set(0,-.35,.08);
+  const cup=new TransformNode('handheld drink',this.a.scene);cup.parent=parent;cup.position.set(0,-.4,.06);
   this.a.cyl('drink cup',0,0,0,.12,.17,'#e1dfcd',cup,.14);
   this.a.cyl('drink surface',0,.089,0,.105,.008,color,cup);
   cup.setEnabled(false);return cup;

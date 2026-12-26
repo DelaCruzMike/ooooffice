@@ -69,6 +69,14 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - Preview: any `preview-…` link shows the OM's board with made-up tasks; add `&preview-role=smm` for an SMM's. On the local test server, test names starting `om-` / `smm-` get those roles.
 - Not built yet: recurring tasks per shift, shift cover, the schedule, SMMs handing tasks to other teams.
 
+## Characters
+
+- **Style (user's decision, 2026-12-26): block people, only 10-20% softer.** A realistic version was built and rejected as "creepy"; do not go back to it. It is parked on the branch `realistic-people-2026-12-26`, never for release.
+- `src/render/soft-body.ts` builds soft-edged shapes (`loft`, `ball`, `block`, `cord`, `wrap` for open jackets) with shading painted into the colours. `src/render/avatar.ts` puts a whole person into one mesh on an 11-joint skeleton, so elbows, knees and skirts bend instead of coming apart. Poses still just turn the joint nodes (`leftArm`, `rightElbow`, …); `alive` adds the walk, breathing and weight shifts, `smooth` glides between poses.
+- Things staff wear go through `SoftBody` onto `avatar.torso` or `avatar.head`, using `avatar.chest(x,y)` for the front of the body (`src/render/npc.ts`). Things in the hand hang on `rightElbow` at y -0.4.
+- Floor shadows: `AvatarRig.cast` draws the same mesh pressed flat along the room's light, for people within 14 m (8 m on Low graphics). The stencil stops overlapping limbs from darkening twice and keeps shadows off other people.
+- Preview: http://127.0.0.1:5177/?preview-floor=G&preview-at=0,8,180&preview-lineup=1 shows six different looks in a row; `&preview-crowd=50` on floor 3 checks speed. People more than 18 m away are posed every third frame, and anything over 28 m is not posed at all, so move yourself, not only the camera, when checking.
+
 ## Phones and tablets
 
 - All touch layout lives in `src/phone.css` (after `styles.css`). Touch = `(pointer:coarse),(max-width:900px)`, the same query as `TOUCH_QUERY` in `src/device.ts`; phone upright = `max-width:600px`; phone sideways = `max-height:550px` landscape and touch. `.touch-only` / `.keys-only` swap wording. Check new screens at 375x812, 812x375, 320x568, 768x1024 and a desktop size.

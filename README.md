@@ -29,7 +29,7 @@ Your Look opens a live rotatable character preview: six hairstyles, skin/hair/cl
 
 - `src`: React interface, Babylon scene, voice client, local preview, multiplayer client.
 - `shared`: authoritative movement, jumps, seats/beds, independent room locks, all game rules, floor geometry, and delta synchronization. Preview and server use the same engine.
-- `src/render`: reusable furniture builders, city skyline, facade, and faceted articulated characters.
+- `src/render`: reusable furniture builders, city skyline, facade, and soft-edged block characters (one mesh and one skeleton per person).
 - `server`: one authoritative Colyseus room; authenticated HTTP APIs; account and voice adapters.
 - `supabase/001_office.sql`: persistent storage migration with no direct browser table access.
 - `.github/workflows/pages.yml` and `render.yaml`: website and server deployment.
