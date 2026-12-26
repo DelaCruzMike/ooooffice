@@ -11,8 +11,46 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  # The Android installation file (ooooffice.org/app). The one already on the website is used again until the number in
+  # android/version.txt goes up, so an ordinary website release does not depend on the Android tools.
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.result.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this version of the app on the website already?
+        id: live
+        run: |
+          want=$(cat android/version.txt)
+          have=$(curl -fsS -m 20 https://ooooffice.org/version.json | jq -r '.apk // 0' || echo 0)
+          echo "Wanted: $want. On the website: $have."
+          if [ "$have" = "$want" ] && curl -fsS -m 60 -o ooooffice.apk https://ooooffice.org/ooooffice.apk; then echo "reuse=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: steps.live.outputs.reuse != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build and sign it
+        if: steps.live.outputs.reuse != 'true'
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEY" ]; then android/build-app.sh ooooffice.apk
+          else echo "::warning::No key for the Android app yet, so this release has no installation file. See android/README.md."; fi
+      - id: result
+        run: if [ -s ooooffice.apk ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: steps.result.outputs.ready == 'true'
+        with:
+          name: android-app
+          path: ooooffice.apk
+          retention-days: 3
   build:
     runs-on: ubuntu-latest
+    needs: app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +66,14 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+      - uses: actions/download-artifact@v4
+        if: needs.app.outputs.ready == 'true'
+        with:
+          name: android-app
+          path: android-app
+      - name: Put the Android app on the website
+        if: needs.app.outputs.ready == 'true'
+        run: android/add-to-website.sh android-app/ooooffice.apk dist
       - name: Wait for matching building backend
         env:
           OFFICE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}

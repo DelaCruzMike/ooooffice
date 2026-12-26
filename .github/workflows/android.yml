@@ -1,5 +1,5 @@
-name: Build the Android app
-# Builds the app and tries it on a simulated phone. It never publishes anything: the bundle is uploaded to Google Play by hand.
+name: Check the Android app
+# Builds the app and tries it on a simulated phone. It publishes nothing: the website release does that (pages.yml).
 on:
   workflow_dispatch:
   push:
@@ -13,54 +13,40 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - name: Fetch the upload key, when there is one
-        env:
-          KEY: ${{ secrets.ANDROID_UPLOAD_KEY }}
+      - name: Build, signed with a key that is thrown away afterwards
         run: |
-          if [ -n "$KEY" ]; then
-            umask 077; printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/upload.p12"
-            echo "UPLOAD_KEY_FILE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No upload key yet: the release bundle is not signed and Google Play will not take it. See android/README.md."
-          fi
-      - name: Build
-        working-directory: android
-        env:
-          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: gradle --no-daemon --console=plain :app:lintRelease :app:assembleDebug :app:assembleRelease :app:bundleRelease
+          android/make-signing-key.sh "$RUNNER_TEMP/key" > /dev/null < /dev/null
+          export ANDROID_KEY ANDROID_KEY_PASSWORD
+          ANDROID_KEY=$(cat "$RUNNER_TEMP/key/ANDROID_KEY.txt"); ANDROID_KEY_PASSWORD=$(cat "$RUNNER_TEMP/key/ANDROID_KEY_PASSWORD.txt")
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
+          android/build-app.sh ooooffice.apk :app:lintRelease
       - name: Check what came out
-        working-directory: android/app/build/outputs
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/36.* | tail -1)
-          apk=$(ls apk/release/*.apk)
-          "$tools/aapt2" dump badging "$apk" | tee badging.txt
-          grep -q "package: name='org.ooooffice.app' versionCode='$APP_VERSION_CODE'" badging.txt
+          "$tools/aapt2" dump badging ooooffice.apk | tee badging.txt
+          grep -q "package: name='org.ooooffice.app' versionCode='$(cat android/version.txt)'" badging.txt
           grep -q "targetSdkVersion:'36'" badging.txt
           # The app itself asks for nothing but the internet.
           permissions=$(grep -o "uses-permission: name='[^']*'" badging.txt | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED | sort -u)
           test "$permissions" = "uses-permission: name='android.permission.INTERNET'" || { echo "::error::Unexpected permissions: $permissions"; exit 1; }
-          echo "::notice::App version $APP_VERSION_CODE, Android 16 target, $(du -h bundle/release/app-release.aab | cut -f1) bundle, $(du -h "$apk" | cut -f1) app"
-          if [ -n "$UPLOAD_KEY_FILE" ]; then
-            jarsigner -verify bundle/release/app-release.aab | grep -q "jar verified"
-            echo "::notice::Signed with the upload key"
-          fi
+      - name: Put it on a stand-in website, the way a release does
+        run: |
+          mkdir site; echo '{"build":"check","apk":0}' > site/version.json
+          android/add-to-website.sh ooooffice.apk site
+          test "$(jq -r .apk site/version.json)" = "$(cat android/version.txt)"
+          print=$(openssl x509 -in "$RUNNER_TEMP/key/certificate.pem" -noout -fingerprint -sha256 | cut -d= -f2)
+          test "$(jq -r '.[0].target.sha256_cert_fingerprints[0]' site/.well-known/assetlinks.json)" = "$print"
       - uses: actions/upload-artifact@v7
         with:
-          name: ooooffice-android
-          path: |
-            android/app/build/outputs/bundle/release/app-release.aab
-            android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Remove the key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/upload.p12"
+          name: app-for-the-simulated-phone
+          path: ooooffice.apk
+          retention-days: 3
   try-it:
     needs: build
     runs-on: ubuntu-24.04
@@ -69,10 +55,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ooooffice-android
+          name: app-for-the-simulated-phone
           path: built
       - name: Open the app on a simulated phone
-        run: bash android/try-on-emulator.sh "$(find built -name app-debug.apk)"
+        run: bash android/try-on-emulator.sh built/ooooffice.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:

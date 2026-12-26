@@ -2,8 +2,8 @@ import {useState} from 'react';
 import {GoogleG} from './CompanyPicker';
 import './safety.css';
 /** Pages that also work on their own, outside the office (public/*.html). */
-export const PAGES={privacy:import.meta.env.BASE_URL+'privacy.html',rules:import.meta.env.BASE_URL+'terms.html'};
-export function LegalLinks({remove}:{remove:()=>void}){return <p className="legal-links"><a href={PAGES.privacy} target="_blank" rel="noopener">Privacy policy</a><a href={PAGES.rules} target="_blank" rel="noopener">Terms and community rules</a><button onClick={remove}>Delete my account</button></p>;}
+export const PAGES={app:import.meta.env.BASE_URL+'app.html',privacy:import.meta.env.BASE_URL+'privacy.html',rules:import.meta.env.BASE_URL+'terms.html'};
+export function LegalLinks({remove}:{remove:()=>void}){return <p className="legal-links"><a href={PAGES.app} target="_blank" rel="noopener">Get the app</a><a href={PAGES.privacy} target="_blank" rel="noopener">Privacy policy</a><a href={PAGES.rules} target="_blank" rel="noopener">Terms and community rules</a><button onClick={remove}>Delete my account</button></p>;}
 /** Deleting your own account. Reached from Settings and from public/delete-account.html (ooooffice.org/#delete-account). */
 export function AccountPanel({account,logIn,remove,stay}:{account?:string;logIn:()=>void;remove:()=>Promise<unknown>;stay:()=>void}){
  const[sure,setSure]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');

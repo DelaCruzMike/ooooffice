@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Get the Ooooffice app</title>
+<meta name="description" content="Free, for Android, iPhone and computers. Your team's virtual office with its own icon and the full screen.">
+<meta property="og:title" content="Get the Ooooffice app">
+<meta property="og:description" content="Free, for Android, iPhone and computers. Your team's virtual office with its own icon and the full screen.">
+<meta property="og:image" content="https://ooooffice.org/icons/icon-512.png">
+<meta property="og:url" content="https://ooooffice.org/app">
+<meta name="theme-color" content="#f7f5ef">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="pages.css">
+<script src="app-page.js" defer></script>
+</head>
+<body>
+<header><a href="./"><img src="icons/icon.svg" alt="">Ooooffice</a></header>
+<main id="get">
+<h1>Get the Ooooffice app</h1>
+<p class="when">Free. The same office as ooooffice.org, with its own icon and the full screen.</p>
+
+<section class="card" id="chat-app" hidden>
+<h2>Open this page in your browser first</h2>
+<p>You are inside a chat app, and it cannot install anything. <span id="chat-app-how">Tap the menu in the corner and choose “Open in browser”.</span></p>
+<p><a class="action" id="open-chrome" hidden>Open in Chrome</a></p>
+</section>
+
+<section class="card" data-for="android">
+<h2>Android phone</h2>
+<p><button class="action" id="install-android" type="button" hidden>Install Ooooffice</button></p>
+<ol id="steps-android">
+<li>Open this page in <strong>Chrome</strong>.</li>
+<li>Tap <strong>⋮</strong> at the top right, then <strong>Add to Home screen</strong>.</li>
+<li>Choose <strong>Install</strong>.</li>
+</ol>
+<details id="file" hidden>
+<summary>Use the installation file instead</summary>
+<p><a class="action" href="ooooffice.apk" download>Download ooooffice.apk</a></p>
+<ol>
+<li>Open the downloaded file.</li>
+<li>Android asks whether your browser may install apps. Allow it, then go back.</li>
+<li>Tap <strong>Install</strong>. Android may add that it does not know this app; that is because it does not come from Google Play.</li>
+</ol>
+</details>
+</section>
+
+<section class="card" data-for="iphone">
+<h2>iPhone or iPad</h2>
+<ol>
+<li>Open this page in <strong>Safari</strong>.</li>
+<li>Tap <strong>Share</strong> (the square with an arrow; on newer iPhones it is behind <strong>⋯</strong>).</li>
+<li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+</ol>
+</section>
+
+<section class="card" data-for="computer">
+<h2>Computer</h2>
+<p><button class="action" id="install-computer" type="button" hidden>Install Ooooffice</button></p>
+<ul>
+<li><strong>Chrome or Edge:</strong> click the install icon at the right end of the address bar.</li>
+<li><strong>Safari on a Mac:</strong> choose <strong>File</strong>, then <strong>Add to Dock</strong>.</li>
+</ul>
+</section>
+
+<p id="done" class="card" role="status" hidden><strong>Installed.</strong> Look for the green clover among your apps.</p>
+
+<h2>Updates</h2>
+<p>You do not have to look for them. When a new version is out, a message pops up in the office: tap <strong>Update now</strong>.</p>
+<p>No room for another app? <a href="./">Open the office in your browser</a>. It is the same.</p>
+</main>
+<footer><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms and community rules</a></footer>
+</body>
+</html>

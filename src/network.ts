@@ -70,6 +70,8 @@ export class OfficeConnection {
   }
   send(type: string, data: unknown = {}) { if (this.room?.connection.isOpen) this.room.send(type, data); }
   /** Leaving a connection that is already dead never gets an answer, so it is not waited for (rejoining would hang on it). */
+  /** Reloading into a newer version: go without saying goodbye, so the office keeps our place (OfficeRoom.remember). */
+  stepOut() { this.intentional = true; this.unsubscribe?.(); void this.room?.leave(false); }
   async disconnect() { this.intentional = true; this.unsubscribe?.(); const room = this.room; this.room = undefined; if (room?.connection.isOpen) await Promise.race([room.leave().catch(() => 0), new Promise(r => setTimeout(r, 2500))]); }
 }
 export {type VoiceState} from './voice-session';

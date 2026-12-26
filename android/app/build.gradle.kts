@@ -1,28 +1,31 @@
 plugins { id("com.android.application") }
 
+// Raise the number in android/version.txt with every change to the app: people with an older one are told to update.
+val number = rootProject.file("version.txt").readText().trim().toInt()
+
 android {
     namespace = "org.ooooffice.app"
     compileSdk = 36
     enableKotlin = false
+    buildFeatures { buildConfig = true }
 
     defaultConfig {
-        // The app's name on Google Play for good: it can never be changed once the app is published.
+        // The app's name for good: under another name phones see another app, and nobody's app would update.
         applicationId = "org.ooooffice.app"
         minSdk = 26
         targetSdk = 36
-        // Google Play refuses a number it has seen before; the cloud build passes its own run number.
-        versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
-        versionName = "1.0.0"
+        versionCode = number
+        versionName = "1.$number"
     }
 
-    // The upload key comes from the cloud build's secrets; without it the release bundle is simply left unsigned.
-    val keyFile = System.getenv("UPLOAD_KEY_FILE")
-    if (!keyFile.isNullOrBlank()) signingConfigs.create("upload") {
+    // The key comes from the cloud build's secrets (build-app.sh).
+    val keyFile = System.getenv("APP_KEY_FILE")
+    if (!keyFile.isNullOrBlank()) signingConfigs.create("ours") {
         storeFile = file(keyFile)
         storeType = "PKCS12"
-        storePassword = System.getenv("UPLOAD_KEY_PASSWORD")
-        keyAlias = "upload"
-        keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+        storePassword = System.getenv("ANDROID_KEY_PASSWORD")
+        keyAlias = "ooooffice"
+        keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
     }
 
     buildTypes {
@@ -30,7 +33,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("upload")
+            signingConfig = signingConfigs.findByName("ours")
         }
     }
 

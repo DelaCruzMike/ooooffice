@@ -12,3 +12,13 @@
 .person.is-hidden .person-avatar,.person.is-hidden .person-details>strong{opacity:.5}
 @media(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape){.report-panel fieldset label,.check-line,.legal-links a,.legal-links button,.person-actions button{min-height:44px;font-size:14px}.legal-links a{display:inline-flex;align-items:center}.report-line{width:40px;height:36px}}
 @media(max-height:550px) and (orientation:landscape){.report-panel fieldset{grid-template-columns:1fr 1fr;width:100%}.report-panel,.account-panel{gap:8px}.fine-print{margin-top:8px!important}}
+
+/* A newer version is ready (src/UpdateCard.tsx). */
+.update-card{position:fixed;z-index:85;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:max-content;max-width:min(620px,calc(100% - 28px));padding:14px 16px;border:1px solid #d5dcc6;border-radius:14px;background:#fffefa;box-shadow:0 12px 44px #34463138;font-size:13px;animation:update-in .3s ease-out}
+@keyframes update-in{from{opacity:0;transform:translate(-50%,-14px)}}
+.update-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#e9eedf;color:#4f6a41}
+.update-card strong{color:var(--ink);font-size:14px}.update-card p{margin:2px 0 0;line-height:1.45;color:#5f6757}
+.update-actions{display:flex;gap:8px}.update-actions .button{margin:0;width:auto;white-space:nowrap;text-decoration:none}
+@media(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape){.update-actions .button{min-height:44px;padding:0 16px;font-size:13px}}
+@media(max-width:600px){.update-card{grid-template-columns:auto minmax(0,1fr);width:calc(100% - 28px)}.update-actions{grid-column:1/-1}.update-actions .button{flex:1}}
+@media(prefers-reduced-motion:reduce){.update-card{animation:none}}

@@ -33,6 +33,8 @@ shot() { timeout 30 adb exec-out screencap -p > "shots/$1.png"; }
 sleep 5; shot 1-opening
 sleep 55; shot 2-office
 begin "looking at the result"
+timeout 20 adb forward tcp:9333 localabstract:chrome_devtools_remote > /dev/null
+echo "::notice::Address: $(curl -s -m 10 http://127.0.0.1:9333/json | jq -r '.[].url' | tr "\n" " " || echo unknown) (ends in ?app=… until the website has read it)"
 echo "::notice::Screen: $(timeout 20 adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' || echo unknown) (wide means sideways)"
 timeout 30 adb shell dumpsys activity activities | grep -E "ResumedActivity" | tee shots/activity.txt || true
 timeout 40 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && timeout 30 adb pull /sdcard/ui.xml shots/ui.xml > /dev/null || true
