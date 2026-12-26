@@ -32,6 +32,8 @@ export class OfficeVoice {
   identity = '';
   players: Player[] = [];
   volumes = new Map<string, number>();
+  /** Account ids of people this person has hidden: never heard. */
+  hidden = new Set<string>();
   elements = new Set<HTMLMediaElement>();
   desiredMicrophone = false;retryAfter=0;transitionVolume=1;
   private generation=0;
@@ -146,7 +148,7 @@ export class OfficeVoice {
       const distance = p ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
       const nearby = this.zone.includes(':proximity:') ? Math.max(0, Math.min(1, (14 - distance) / 10)) : 1;
       const allowed=resolveVoice(me,this.doors,this.roomSettings)===this.zone;
-      const volume = this.state.deafened||!allowed ? 0 : this.transitionVolume * nearby * this.audio.master * this.audio.voice * (this.volumes.get(participant.identity) ?? 1);
+      const volume = this.state.deafened||!allowed||p&&this.hidden.has(p.userId) ? 0 : this.transitionVolume * nearby * this.audio.master * this.audio.voice * (this.volumes.get(participant.identity) ?? 1);
       (participant as RemoteParticipant).setVolume(volume);
     }
   }

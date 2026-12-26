@@ -1,5 +1,6 @@
 import {entrance} from '../shared/world.js';
 import {canReceiveChat} from '../shared/chat.js';
+import {RecentChat,reportsFor,reportStore} from './reports.js';
 import {FLOOR_IDS,floorConfig,floorRooms,type FloorId,allRooms,mayEnter,resolveVoice,floorRoomAt,roomFloor} from '../shared/building.js';
 import {cleanRoomSettings} from '../shared/room-settings.js';
 import { SnapshotDiffer, SerializeCache } from '../shared/sync.js';
@@ -68,6 +69,7 @@ export class OfficeRoom extends Room {
       if (!this.permit(c.sessionId)) return;
       const player=this.engine.players.get(c.sessionId);if(player&&(type==='elevator:enter'||type==='elevator:exit')&&!this.transition(player,{...player,inElevator:type==='elevator:enter'}))return;
       const before=structuredClone(this.engine.doors);const message = this.engine.action(c.sessionId, type, d);this.coordinateDoors(before);
+      if (message) this.recentChat.add({ id: message.id, email: this.identities.get(c.sessionId)?.email || '', name: message.author, text: message.text, at: message.at });
       if (message) for (const recipient of this.clients) {
         const p = this.engine.players.get(recipient.sessionId);
         if (p && canReceiveChat(p,message)) recipient.send('chat', message);
@@ -107,7 +109,7 @@ export class OfficeRoom extends Room {
       const player=this.engine.add(c.sessionId,i.id,i.name,i.avatar,i.role,i.department);Object.assign(player,{approved:i.approved??true,floors:i.floors??['3'],managedFloors:i.managedFloors??[]});if(!loadTesting)this.engine.lobby(player);
       const last=this.lastPlaces.get(userId);this.lastPlaces.delete(userId);if(last&&Date.now()-last.at<LAST_PLACE_MS)this.engine.comeBack(player,last.place);
       this.identities.set(c.sessionId, i); this.tokens.set(c.sessionId, auth.token);
-      this.sendSnapshot(c);
+      this.sendSnapshot(c); void this.mentionReports(c, i).catch(() => {});
     } finally { release(); if (this.joining.get(userId) === current) this.joining.delete(userId); }
   }
   onDispose(){this.engine.dispose();}
@@ -160,6 +162,18 @@ export class OfficeRoom extends Room {
       if (!mayUseTasks(i) || !(i.role === 'owner' || boards.has(i.email))) continue;
       this.clients.find(c => c.sessionId === id)?.send('tasks', { text: tell.find(m => m.to === i.email)?.text || '' });
     }
+  }
+  /** The last half hour of chat, in memory only, for reports. */
+  recentChat = new RecentChat();
+  /** A line for the administrators in the office, except the one it is about. */
+  tellAdministrators(text: string, about: string) {
+    for (const [id, i] of this.identities) if (i.approved && i.role !== 'member' && i.email !== about) this.clients.find(c => c.sessionId === id)?.send('notice', text);
+  }
+  /** Reports that came in while no administrator was here. */
+  private async mentionReports(c: Client, i: Identity) {
+    if (!reportStore || !i.approved || i.role === 'member') return;
+    const open = (await reportsFor(reportStore, i)).length;
+    if (open) c.send('notice', `${open === 1 ? 'One report is' : `${open} reports are`} waiting under Settings, Office administration.`);
   }
   async removeSession(id: string, message: string) {
     this.reconnecting.get(id)?.reject(); this.reconnecting.delete(id);

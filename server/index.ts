@@ -11,6 +11,8 @@ import { authenticate, supabase, livekit, voiceToken, validateLinks, loadTesting
 import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
 import { taskBoard, taskStore, updateTasks } from './tasks.js';
+import { closeReport, fileReport, reportsFor, reportStore } from './reports.js';
+import { accountStore, deleteAccount } from './account.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
 import { requestedCompany } from '../shared/companies.js';
 const app = express(); app.disable('x-powered-by');
@@ -69,6 +71,23 @@ app.post('/api/tasks', wrap(async (req, res) => {
   office?.tasksChanged(boards, tell);
   res.json(await taskBoard(taskStore, req.identity!));
 }));
+app.post('/api/report', wrap(async (req, res) => {
+  if (!reportStore || !office) throw new Error('Reports are not set up yet.');
+  const report = await fileReport(reportStore, req.identity!, req.body || {}, office.recentChat, id => { const i = office.identities.get(id), p = office.engine.players.get(id); return i && p ? { email: i.email, name: p.name } : undefined; });
+  office.tellAdministrators(`${report.byName} reported ${report.message ? 'a message from ' : ''}${report.aboutName}. See Settings, Office administration.`, report.about);
+  res.json({ ok: true });
+}));
+// The word in the body makes sure nothing but the "delete my account" button can ever do this.
+app.post('/api/account/delete', wrap(async (req, res) => {
+  if (!accountStore) throw new Error('Account storage is not configured.');
+  if (req.body?.confirm !== 'delete my account') throw new Error('Please confirm that you want to delete your account.');
+  const me = req.identity!;
+  await deleteAccount(accountStore, me, async () => {
+    for (const p of office?.engine.players.values() || []) if (p.userId === me.id) await office.removeSession(p.id, 'Your account is being deleted.').catch(() => {});
+    office?.recentChat.forget(me.email);
+  });
+  res.json({ ok: true });
+}));
 app.use('/api/admin', (req: AuthRequest, res, next) => {
   if (req.identity!.approved===false || req.identity!.role === 'member') { res.status(403).json({ error: 'Administrator access required.' }); return; } next();
 });
@@ -96,6 +115,8 @@ app.post('/api/admin/members', wrap(async (req, res) => {
   if (cleanupFailed) throw new Error('Access is revoked. Voice disconnection is still retrying; check the participant list.');
   res.json({ ok: true });
 }));
+app.get('/api/admin/reports', wrap(async (req, res) => { res.json({ reports: reportStore ? await reportsFor(reportStore, req.identity!) : [] }); }));
+app.post('/api/admin/reports', wrap(async (req, res) => { if (!reportStore) throw new Error('Reports are not set up yet.'); await closeReport(reportStore, req.identity!, req.body?.id); res.json({ ok: true }); }));
 app.post('/api/admin/participant', wrap(async (req, res) => {
   const id = String(req.body.id || ''), target = office.engine.players.get(id);
   if (!target) throw new Error('That teammate has already left.');

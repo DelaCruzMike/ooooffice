@@ -1,0 +1,14 @@
+/* Reporting, hiding people and deleting an account. */
+.report-panel,.account-panel{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.report-panel h2,.account-panel h2{margin:0}.account-panel p,.account-panel ul{margin:0;line-height:1.55}.account-panel ul{padding-left:18px}
+.report-panel blockquote,.reports-list blockquote{margin:0;padding:8px 12px;border-left:3px solid #c9d0bd;background:#f1f2e9;border-radius:0 8px 8px 0;overflow-wrap:anywhere}
+.report-panel fieldset{border:0;margin:0;padding:0;display:grid;gap:2px}.report-panel legend{padding:0 0 4px;font-weight:600}.report-panel fieldset label,.check-line{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;min-height:32px;cursor:pointer}.report-panel input[type=radio],.check-line input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--green)}
+.report-panel>label:not(.check-line){display:grid;gap:6px;width:100%}.report-panel label small{display:inline}.report-panel textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;resize:vertical}
+.button.danger{background:#a8483c;border-color:#a8483c;color:#fff}.button.danger:disabled{opacity:.45}
+.legal-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 0}.legal-links a,.legal-links button{padding:6px 0;border:0;background:none;color:#5b6b52;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fine-print{margin:14px 0 0!important;font-size:12px;line-height:1.5;color:#6d7364}.fine-print a{color:#4f6146}
+.reports-list article{display:grid;gap:7px;padding:12px 0;border-bottom:1px solid var(--line);justify-items:start}.reports-list article p{margin:0}.reports-list header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.reports-list header span{color:#a8483c}
+.report-line{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:2px;padding:0;border:0;border-radius:8px;background:none;color:#8a8c7c;vertical-align:middle}.report-line:hover,.report-line:focus-visible{color:#a8483c;background:#a8483c14}
+.person-actions{display:flex;gap:14px}.person-actions button{padding:4px 0;border:0;background:none;color:#6d7a63;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.person.is-hidden .person-avatar,.person.is-hidden .person-details>strong{opacity:.5}
+@media(pointer:coarse),(max-width:900px){.report-panel fieldset label,.check-line,.legal-links a,.legal-links button,.person-actions button{min-height:44px;font-size:14px}.legal-links a{display:inline-flex;align-items:center}.report-line{width:40px;height:36px}}
+@media(max-height:550px) and (orientation:landscape){.report-panel fieldset{grid-template-columns:1fr 1fr;width:100%}.report-panel,.account-panel{gap:8px}.fine-print{margin-top:8px!important}}

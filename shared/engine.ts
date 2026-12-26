@@ -101,7 +101,7 @@ export class OfficeEngine {
     }
    }
   }
-  if(type==='chat'){const zone=chatZone(p).id,text=cleanChat(d.text);if(d.zone!==zone||!text||Date.now()-rate.chat<800)return null;rate.chat=Date.now();return {zone,floor:p.floor,cabin:p.inElevator,id:crypto.randomUUID(),author:p.name,text,room:p.room,scope:d.scope==='room'?'room':'office',at:Date.now()};}
+  if(type==='chat'){const zone=chatZone(p).id,text=cleanChat(d.text);if(d.zone!==zone||!text||Date.now()-rate.chat<800)return null;rate.chat=Date.now();return {zone,floor:p.floor,cabin:p.inElevator,id:crypto.randomUUID(),from:p.userId,author:p.name,text,room:p.room,scope:d.scope==='room'?'room':'office',at:Date.now()};}
   return null;
  }
  private sportsAction(p:Player,a:Activity,type:string,d:Record<string,unknown>){if(a.kind==='pool'){this.poolAction(p,a,type,d);return;}const g=this.gamesFor(a).bowling[a.id];
