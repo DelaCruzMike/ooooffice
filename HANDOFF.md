@@ -541,5 +541,6 @@ Branch `phone-2026-12-26`, not deployed. Protocol stays 14; the server changed (
 
 - New: `src/phone.css`, `src/device.ts`, `src/sharpness.ts`, `public/manifest.webmanifest`, `public/icons`, `tests/phone.test.ts`.
 - Fixed on every device: rejoining after a dead connection could hang (`OfficeConnection.disconnect`); the administration tick boxes for floor access and floor manager shared a label.
-- Validation: 187 tests, typecheck, build, `loadtest:building`. Not tried on a real phone yet.
+- Phones are landscape only (`src/TurnPhone.tsx`, `useHeldUpright`, `goSideways`).
+- Validation: 188 tests, typecheck, build, `loadtest:building`. Not tried on a real phone yet.
 - Rollback: `b9e8fa9` / protocol 14.

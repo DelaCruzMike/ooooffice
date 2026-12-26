@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (187 tests on 2026-12-26)
+    npm test                      # node:test suite (188 tests on 2026-12-26)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -59,6 +59,7 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - All touch layout lives in `src/phone.css` (after `styles.css`). Touch = `(pointer:coarse),(max-width:900px)`, the same query as `TOUCH_QUERY` in `src/device.ts`; phone upright = `max-width:600px`; phone sideways = `max-height:550px` landscape and touch. `.touch-only` / `.keys-only` swap wording. Check new screens at 375x812, 812x375, 320x568, 768x1024 and a desktop size.
 - `src/device.ts`: keyboard height, keep-screen-on while in the office, home-screen install. `src/sharpness.ts`: phones start sharp and drop resolution only when frames are slow; computers keep the old fixed rule.
 - Returning: a person whose connection dropped comes back to where they were for 10 minutes (`OfficeRoom.remember`, `OfficeEngine.comeBack`; doors and permissions are checked again). The app rejoins by itself when the phone is unlocked.
+- Phones run in landscape only (user's decision, 2026-12-26): `useHeldUpright` + `src/TurnPhone.tsx` cover the office while a phone is upright. Android is switched to full-screen landscape from a tap (`goSideways`); iPhones do not let a website do that. Tablets may be used either way up.
 - Installable: `public/manifest.webmanifest`, `public/icons`. There is deliberately no offline service worker: it could keep serving an old version after a release.
 
 ## Floor plans

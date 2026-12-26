@@ -4,6 +4,7 @@ Branch `phone-2026-12-26`, from `main` `b9e8fa9`. Not deployed. Protocol stays 1
 
 ## What changed
 
+- **Landscape only** on phones. Held upright, a phone shows only "Turn your phone sideways". On Android the button there (and "Step inside") switches to full-screen landscape; on iPhone the person turns it, with a hint about the rotation lock. The installed Android app opens in landscape. Tablets work both ways.
 - **Layout** upright and sideways: bottom toolbar (upright) or slim side strip (sideways), full-screen panels, chat above the keyboard with an unread badge, floor plan with a list of rooms to tap.
 - **Touch controls**: a thumbstick that starts where the left thumb lands, look by dragging anywhere else, Run, Jump and one action button whose icon shows what it will do. Two fingers work at once.
 - **Games**: pool table turned on upright phones; pool, bowling, darts, chess and Connect Four fit both ways up.
@@ -14,13 +15,14 @@ Branch `phone-2026-12-26`, from `main` `b9e8fa9`. Not deployed. Protocol stays 1
 
 ## Checked
 
-- 187 tests, typecheck, production build; `loadtest:building` with 50 people, 0 disconnects.
-- Browser emulation at 375x812, 812x375, 932x430, 320x568, 768x1024, 1180x820 and 1440x900. Every panel opened at phone size.
+- 188 tests, typecheck, production build; `loadtest:building` with 50 people, 0 disconnects.
+- Browser emulation at 375x812, 812x375, 932x430, 740x300 (phone browser with its address bar), 320x568, 768x1024, 1180x820 and 1440x900. Every panel opened at phone size.
 - Local live server: join, chat between two people, short drop (reconnected in place), 35 s cut-off (rejoined in the same spot on unlock, one connection), server killed and restarted (clear message, then rejoined).
 - Simulated two-finger walk and look, pool shot, dart throw.
 
 ## Not checked
 
+- The Android switch to landscape itself: a desktop browser refuses it, so only its "did not turn" message was seen.
 - A real iPhone or Android phone: on-screen keyboard, notch spacing, keep-screen-on, frame rate, heat, battery.
 - Voice on a phone, Google sign-in on a phone, and sign-in from the installed app.
 - `npm run stresstest` was not repeated for this branch.

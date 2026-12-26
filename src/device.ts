@@ -19,3 +19,14 @@ if(typeof window!=='undefined'){window.addEventListener('beforeinstallprompt',e=
 export function useInstall(){const[,refresh]=useState(0);useEffect(()=>{const f=()=>refresh(n=>n+1);listeners.add(f);return()=>{listeners.delete(f);};},[]);
  const installed=matchMedia('(display-mode:standalone)').matches||(navigator as {standalone?:boolean}).standalone===true,ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  return {state:installed?'none' as const:offered?'ready' as const:ios?'ios' as const:'none' as const,install:async()=>{const p=offered;if(!p)return;await p.prompt();await p.userChoice.catch(()=>null);offered=null;listeners.forEach(f=>f());}};}
+
+/** A phone rather than a tablet or a small window on a computer: touch, and a screen no wider than 600 on its short side. */
+export const isPhone=(touches:number,width:number,height:number)=>touches>0&&Math.min(width,height)<=600;
+const thisIsAPhone=()=>isPhone(navigator.maxTouchPoints||0,screen.width,screen.height);
+type LockableOrientation=ScreenOrientation&{lock?:(to:'landscape')=>Promise<void>};
+/** Whether the browser can turn the page itself (Android). iPhones do not let a website do it. */
+const canTurn=()=>'requestFullscreen' in document.documentElement&&typeof (screen.orientation as LockableOrientation|undefined)?.lock==='function';
+/** Full screen and landscape, where the phone allows it. Browsers only accept this straight from a tap. */
+export async function goSideways(){if(!thisIsAPhone()||!canTurn())return false;try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});await (screen.orientation as LockableOrientation).lock!('landscape');return true;}catch{return false;}}
+/** Phones run in landscape only: true while a phone is held upright. */
+export function useHeldUpright(){const query='(orientation:portrait)',now=()=>thisIsAPhone()&&matchMedia(query).matches,[upright,setUpright]=useState(now);useEffect(()=>{const media=matchMedia(query),update=()=>setUpright(now());media.addEventListener('change',update);window.addEventListener('resize',update);update();return()=>{media.removeEventListener('change',update);window.removeEventListener('resize',update);};},[]);return {upright,canTurn:canTurn()};}
