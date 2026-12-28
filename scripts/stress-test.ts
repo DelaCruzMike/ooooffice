@@ -11,6 +11,7 @@ import {Client,type Room} from 'colyseus.js';
 import {applyPatch,type Patch} from '../shared/sync.js';
 import {PROTOCOL_VERSION,ACTIVITIES,doorRects,type Snapshot,type ChatMessage} from '../shared/world.js';
 import {floorSeats,floorConfig,type FloorId} from '../shared/building.js';
+import {HOME_COMPANY} from '../shared/companies';
 
 const port=2583,key=randomBytes(24).toString('hex'),url=`http://127.0.0.1:${port}`,seconds=Number(process.env.STRESS_SECONDS||90);
 const child=spawn(process.execPath,[...(process.env.STRESS_PROFILE?['--cpu-prof','--cpu-prof-dir='+process.env.STRESS_PROFILE]:[]),'--import','tsx','server/index.ts'],{env:{...process.env,NODE_ENV:'test',ENABLE_LOAD_TEST:'true',LOAD_TEST_KEY:key,PORT:String(port),SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',LIVEKIT_URL:'',LIVEKIT_API_KEY:'',LIVEKIT_API_SECRET:''},stdio:['ignore','pipe','pipe']});
@@ -43,7 +44,7 @@ try{
  step('joining');
  const joinTimes:number[]=[];
  for(let i=0;i<N;i++){const token=key+':stress-'+i,t=performance.now();
-  const result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());
+  const result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({company:HOME_COMPANY})}).then(r=>r.json());
   const r=await new Client(url).joinById(result.roomId,{token,protocol:PROTOCOL_VERSION});joinTimes.push(performance.now()-t);rooms.push(r);
   r.onMessage('snapshot',(s:Snapshot)=>states.set(i,s));
   r.onMessage('patch',(p:Patch)=>{const s=states.get(i);if(s)states.set(i,applyPatch(s,p));const now=performance.now();if(measuring){const last=lastPatch.get(i);if(last)(gaps.get(i)??gaps.set(i,[]).get(i)!).push(now-last);bytes.set(i,(bytes.get(i)||0)+JSON.stringify(p).length);}lastPatch.set(i,now);});
@@ -54,7 +55,7 @@ try{
  }
  report.join={meanMs:Math.round(joinTimes.reduce((a,b)=>a+b,0)/N),maxMs:Math.round(Math.max(...joinTimes))};
  // A 51st person is turned away cleanly.
- try{const token=key+':stress-extra',result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());const extra=await new Client(url).joinById(result.roomId,{token,protocol:PROTOCOL_VERSION});await extra.leave();report.findings.push('A 51st person was let in (limit is 50).');}
+ try{const token=key+':stress-extra',result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({company:HOME_COMPANY})}).then(r=>r.json());const extra=await new Client(url).joinById(result.roomId,{token,protocol:PROTOCOL_VERSION});await extra.leave();report.findings.push('A 51st person was let in (limit is 50).');}
  catch(e){report.checks.push(`A 51st person is refused: "${(e as Error).message}".`);}
 
  step('placing');

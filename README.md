@@ -135,7 +135,7 @@ No server credentials belong in GitHub, the frontend, logs, screenshots, or chat
 
 Voice privacy depends on the LiveKit service acknowledging removals. The server holds a room transition at the boundary if it cannot retire old voice access, and retries cleanup on failures. Enclosed-room isolation is real service-level separation; proximity attenuation in common areas is a listening behavior, not a confidentiality boundary. The server and voice service do not constitute end-to-end encrypted meetings.
 
-The 50-person cap is enforced in one office. Free infrastructure availability, full-day costs, real-device FPS, and 50-person audio quality must be verified in the pilot. Authentication email settings, billing controls, provider quotas, and provider retention policies remain project-owner configuration.
+The 50-person cap is enforced per company office. Free infrastructure availability, full-day costs, real-device FPS, and 50-person audio quality must be verified in the pilot. Authentication email settings, billing controls, provider quotas, and provider retention policies remain project-owner configuration.
 
 ## Local visual QA routes
 

@@ -1,6 +1,6 @@
 import { changePerson, changeStructure, mayModerate, NotAllowed, opensPanel, renamed, sees, type Access, type Member, type Rename, type Structure } from '../shared/company.js';
 import type { FloorId } from '../shared/building.js';
-import { companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, rememberCompany, rowOf, supabase, testMembers, type Identity, type SavedCompany } from './services.js';
+import { HOME_COMPANY, companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, rememberCompany, rowOf, supabase, testCompanies, testMembers, type Identity, type SavedCompany } from './services.js';
 /** The people of a company and how it is organised. What is allowed is decided in shared/company.ts. */
 export interface CompanyStore {
   people(company: string): Promise<Member[]>;
@@ -12,13 +12,14 @@ export interface CompanyStore {
 }
 /** For tests and the local test server. */
 export class MemoryCompany implements CompanyStore {
-  constructor(private members = testMembers) {}
-  async people() { return [...this.members.values()]; }
-  async person(email: string) { const member = this.members.get(email); return member ? { company: 'creator-support-ph', member } : null; }
-  async savePerson(_: string, m: Member) { this.members.set(m.email, { ...m, name: this.members.get(m.email)?.name }); }
+  constructor(private members = testMembers, private companies = testCompanies) {}
+  private of(email: string) { return this.companies.get(email) ?? HOME_COMPANY; }
+  async people(company: string) { return [...this.members.values()].filter(m => this.of(m.email) === company); }
+  async person(email: string) { const member = this.members.get(email); return member ? { company: this.of(email), member } : null; }
+  async savePerson(company: string, m: Member) { this.companies.set(m.email, company); this.members.set(m.email, { ...m, name: this.members.get(m.email)?.name }); }
   async saveStructure(company: string, _: Structure, version: number, renames: Rename[]) {
     if ((await companyOf(company)).version !== version) return null;
-    for (const [email, m] of this.members) this.members.set(email, renamed(m, renames));
+    for (const [email, m] of this.members) if (this.of(email) === company) this.members.set(email, renamed(m, renames));
     return version + 1;
   }
 }
@@ -45,7 +46,7 @@ class SavedCompanies implements CompanyStore {
   }
 }
 export const companyStore: CompanyStore | null = supabase ? new SavedCompanies(supabase) : loadTesting ? new MemoryCompany() : null;
-export type CompanyView = { company: { id: string; name: string }; structure: Structure; version: number; me: Access; people: Member[] };
+export type CompanyView = { company: { id: string; name: string }; structure: Structure; version: number; me: Access; people: Member[]; /** May add companies: the owner of the app. */ runsApp: boolean };
 /** Someone's place in their company. `i.access` was worked out when they signed in, moments ago. */
 async function seat(i: Identity): Promise<{ saved: SavedCompany; me: Access }> {
   if (!i.company || !i.access || !opensPanel(i.access)) throw new NotAllowed('Administrator access required.');
@@ -54,12 +55,14 @@ async function seat(i: Identity): Promise<{ saved: SavedCompany; me: Access }> {
 /** The console: the company, and the people this administrator is responsible for. Nobody else's address leaves the server. */
 export async function companyView(store: CompanyStore, i: Identity): Promise<CompanyView> {
   const { saved, me } = await seat(i), people = await store.people(saved.id);
-  return { company: { id: saved.id, name: saved.name }, structure: saved.structure, version: saved.version, me, people: people.filter(m => sees(saved.structure, me, m)) };
+  return { company: { id: saved.id, name: saved.name }, structure: saved.structure, version: saved.version, me, runsApp: i.runsApp === true, people: people.filter(m => sees(saved.structure, me, m)) };
 }
 export async function savePerson(store: CompanyStore, i: Identity, body: Record<string, unknown>): Promise<Member> {
   const { saved, me } = await seat(i), email = String(body.email || '').trim().toLowerCase(), known = await store.person(email);
-  if (known && known.company !== saved.id) throw new NotAllowed('This address belongs to another company.');
-  const next = changePerson(saved.structure, me, known?.member ?? null, body);
+  // Somebody who only waits at another company's door may be invited; whoever is in there, or ran it, may not.
+  const elsewhere = known && known.company !== saved.id;
+  if (elsewhere && (known.member.approved || known.member.role !== 'member')) throw new NotAllowed('This address belongs to another company.');
+  const next = changePerson(saved.structure, me, elsewhere ? null : known?.member ?? null, body);
   await store.savePerson(saved.id, next); return next;
 }
 export async function saveStructure(store: CompanyStore, i: Identity, body: Record<string, unknown>): Promise<Rename[]> {

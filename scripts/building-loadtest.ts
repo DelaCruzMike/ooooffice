@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {Client,type Room} from 'colyseus.js';
 import {applyPatch,type Patch} from '../shared/sync.js';
 import {PROTOCOL_VERSION,type Snapshot} from '../shared/world.js';
+import {HOME_COMPANY} from '../shared/companies';
 const port=2581,key=randomBytes(24).toString('hex'),url=`http://127.0.0.1:${port}`,seconds=Number(process.env.LOAD_TEST_SECONDS||60);
 const child=spawn(process.execPath,['--import','tsx','server/index.ts'],{env:{...process.env,NODE_ENV:'test',ENABLE_LOAD_TEST:'true',LOAD_TEST_KEY:key,PORT:String(port),SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',LIVEKIT_URL:'',LIVEKIT_API_KEY:'',LIVEKIT_API_SECRET:''},stdio:['ignore','pipe','pipe']});
 let errors='',stopping=false,disconnects=0;child.stderr.on('data',b=>errors+=String(b).slice(0,1000));
@@ -12,7 +13,7 @@ const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms)),rooms:Room[]=[],states
 const report:any={kind:'building-local-50-client',seconds,passed:false,cloudServicesDisabled:true,checks:[],metrics:{}};
 try{
  for(let i=0;i<100;i++){try{if((await fetch(url+'/health')).ok)break;}catch{}await pause(100);}
- for(let i=0;i<50;i++){const token=key+':building-'+i;const result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());const r=await new Client(url).joinById(result.roomId,{token,protocol:PROTOCOL_VERSION});rooms.push(r);r.onMessage('snapshot',(s:Snapshot)=>states.set(i,s));r.onMessage('patch',(p:Patch)=>{const s=states.get(i);if(s)states.set(i,applyPatch(s,p));});for(const t of['heartbeat','door:requests','notice','voice:zone'])r.onMessage(t,()=>{});r.onLeave(()=>{if(!stopping)disconnects++;});r.onMessage('test:metrics',m=>report.metrics=m);r.send('sync');r.send('test:building',{floor:i<6?'G':['G','1','2','3','4'][i%5],landing:i<6});}
+ for(let i=0;i<50;i++){const token=key+':building-'+i;const result=await fetch(url+'/api/session',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({company:HOME_COMPANY})}).then(r=>r.json());const r=await new Client(url).joinById(result.roomId,{token,protocol:PROTOCOL_VERSION});rooms.push(r);r.onMessage('snapshot',(s:Snapshot)=>states.set(i,s));r.onMessage('patch',(p:Patch)=>{const s=states.get(i);if(s)states.set(i,applyPatch(s,p));});for(const t of['heartbeat','door:requests','notice','voice:zone'])r.onMessage(t,()=>{});r.onLeave(()=>{if(!stopping)disconnects++;});r.onMessage('test:metrics',m=>report.metrics=m);r.send('sync');r.send('test:building',{floor:i<6?'G':['G','1','2','3','4'][i%5],landing:i<6});}
  rooms[8].send('test:place',{slot:4});rooms[13].send('test:place',{slot:5});await pause(500);rooms.slice(0,6).forEach(r=>r.send('elevator:enter'));await pause(500);
  assert.equal(states.get(0)!.elevator.occupants.length,5);assert.equal(states.get(5)!.players.find(p=>p.id===rooms[5].sessionId)!.inElevator,false);rooms[5].send('test:building',{floor:'G'});
  rooms[0].send('elevator:select',{floor:'1'});rooms[1].send('elevator:select',{floor:'3'});rooms[0].send('elevator:close');report.checks.push('Five passengers admitted atomically; sixth rejected; conflicting floor calls queued.');

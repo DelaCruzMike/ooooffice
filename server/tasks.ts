@@ -1,9 +1,6 @@
 import { changeTask, createTask, boardsTouched, isClosed, mayAssignTasks, mayUseTasks, maySee, type NewTask, type Task, type TaskAction, type TaskBoard, type TaskMessage, type TaskPerson } from '../shared/tasks.js';
-import { COMPANIES } from '../shared/companies.js';
 import { accessOf } from '../shared/company.js';
 import { AccessDenied, companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, supabase, type Identity } from './services.js';
-/** One office, one company for now; tasks carry the company so a second one can never see them. */
-const COMPANY = COMPANIES[0].id;
 /** Closed tasks stay on the board for a day and a half, so "done today" is right wherever someone is. */
 const RECENT = 36 * 3600 * 1000;
 export type TaskLog = { taskId: number; by: string; action: string; fromStatus: string | null; toStatus: string; fromOwner: string | null; toOwner: string; notes: string };
@@ -33,26 +30,26 @@ const toRow = (t: Partial<Task>) => Object.fromEntries(Object.entries(t).map(([k
 const toTask = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(COLUMNS).map(([k, c]) => [k, row[c]])) as unknown as Task;
 class SavedTasks implements TaskStore {
   private names?: { at: number; people: TaskPerson[] };
-  constructor(private db: NonNullable<typeof supabase>) {}
+  constructor(private db: NonNullable<typeof supabase>, private company: string) {}
   async list() {
     const since = new Date(Date.now() - RECENT).toISOString();
-    const { data, error } = await this.db.from('tasks').select(FIELDS).eq('company', COMPANY).or(`status.not.in.(Verified,Cancelled),updated_at.gte.${since}`).order('id', { ascending: false }).limit(500);
+    const { data, error } = await this.db.from('tasks').select(FIELDS).eq('company', this.company).or(`status.not.in.(Verified,Cancelled),updated_at.gte.${since}`).order('id', { ascending: false }).limit(500);
     if (error) throw new Error('Tasks could not be loaded. Please try again.');
     return (data as unknown as Record<string, unknown>[]).map(toTask);
   }
   async get(id: number) {
-    const { data, error } = await this.db.from('tasks').select(FIELDS).eq('company', COMPANY).eq('id', id).maybeSingle();
+    const { data, error } = await this.db.from('tasks').select(FIELDS).eq('company', this.company).eq('id', id).maybeSingle();
     if (error) throw new Error('The task could not be loaded. Please try again.');
     return data ? toTask(data as unknown as Record<string, unknown>) : null;
   }
   async add(task: NewTask) {
-    const { data, error } = await this.db.from('tasks').insert({ ...toRow(task), company: COMPANY }).select(FIELDS).single();
+    const { data, error } = await this.db.from('tasks').insert({ ...toRow(task), company: this.company }).select(FIELDS).single();
     if (error) throw new Error('The task could not be saved. Please try again.');
     return toTask(data as unknown as Record<string, unknown>);
   }
   async save(task: Task) {
     const { id, version, ...rest } = task;
-    const { data, error } = await this.db.from('tasks').update({ ...toRow(rest), version: version + 1 }).eq('company', COMPANY).eq('id', id).eq('version', version).select(FIELDS).maybeSingle();
+    const { data, error } = await this.db.from('tasks').update({ ...toRow(rest), version: version + 1 }).eq('company', this.company).eq('id', id).eq('version', version).select(FIELDS).maybeSingle();
     if (error) throw new Error('The task could not be saved. Please try again.');
     return data ? toTask(data as unknown as Record<string, unknown>) : null;
   }
@@ -63,15 +60,19 @@ class SavedTasks implements TaskStore {
   /** Everyone whose role comes with the board, with the name they chose in the office (or their Google name). */
   async people() {
     if (this.names && Date.now() - this.names.at < 60000) return this.names.people;
-    const { data: members, error } = await this.db.from('memberships').select(MEMBER_COLUMNS).eq('approved', true).eq('company', COMPANY).order('email');
+    const { data: members, error } = await this.db.from('memberships').select(MEMBER_COLUMNS).eq('approved', true).eq('company', this.company).order('email');
     if (error) throw new Error('The team could not be loaded. Please try again.');
-    const [named, { structure }] = await Promise.all([namesByEmail(), companyOf(COMPANY)]);
+    const [named, { structure }] = await Promise.all([namesByEmail(), companyOf(this.company)]);
     const people = members.map(m => accessOf(structure, memberOf(m as unknown as Record<string, unknown>))).filter(a => a.can.includes('tasks')).map(a => ({ id: a.email, name: (named.get(a.email) || a.email.split('@')[0]).slice(0, 40), manager: a.can.includes('tasks-assign') }));
     this.names = { at: Date.now(), people }; return people;
   }
 }
-/** On the local test server there are no accounts: whoever has looked at the board counts as the team. */
-export const taskStore: TaskStore | null = supabase ? new SavedTasks(supabase) : loadTesting ? new MemoryTasks() : null;
+const boards = new Map<string, TaskStore>();
+/** A company's own board. On the local test server there are no accounts: whoever has looked at it counts as the team. */
+export function taskStoreOf(company: string): TaskStore | null {
+  if (!boards.has(company)) { const made = supabase ? new SavedTasks(supabase, company) : loadTesting ? new MemoryTasks() : null; if (!made) return null; boards.set(company, made); }
+  return boards.get(company)!;
+}
 const actorOf = (i: Identity) => ({ id: i.email, role: i.role, approved: i.approved, can: i.can });
 function allowed(i: Identity) { if (!mayUseTasks(actorOf(i))) throw new AccessDenied('The task board is for social media managers.'); }
 export async function taskBoard(store: TaskStore, i: Identity): Promise<TaskBoard> {

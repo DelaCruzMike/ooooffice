@@ -1,32 +1,24 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {createPortal} from 'react-dom';
-import {Building2,Check,Copy,LayoutDashboard,Link2,Lock,Pencil,Plus,Search,ShieldCheck,Trash2,UserPlus,Users,Wifi,X} from 'lucide-react';
+import {useEffect,useMemo,useState,type ReactNode} from 'react';
+import {Briefcase,Building2,Check,LayoutDashboard,Link2,Lock,Pencil,Plus,Search,ShieldCheck,Trash2,UserPlus,Users,Wifi,X} from 'lucide-react';
 import {BUILT_IN,departmentNamed,domain,floorsToGive,isLeader,LEADERS,leadersOf,mayChange,mayEditRole,mayModerate,OFFICE_FLOORS,PERMISSIONS,roleName,rolesOf,rolesToGive,type Access,type CustomRole,type Department,type Leader,type Member,type Permission,type Structure} from '../shared/company';
 import {floorConfig,type FloorId} from '../shared/building';
+import {HOME_COMPANY,type CompanyEntry} from '../shared/companies';
 import type {Player,WorkLink} from '../shared/world';
+import {CompaniesPage} from './CompaniesPage';
+import {Popup} from './Popup';
+import {Invitation,invitation} from './Invitation';
 import './admin.css';
 /** What the console shows; the server sends only the people this administrator is responsible for. */
-export type CompanyView={company:{id:string;name:string};structure:Structure;version:number;me:Access;people:Member[]};
-export type CompanySource={load:()=>Promise<CompanyView>;person:(d:Record<string,unknown>)=>Promise<CompanyView>;save:(d:{structure:Structure;version:number})=>Promise<CompanyView>};
+export type CompanyView={company:{id:string;name:string};structure:Structure;version:number;me:Access;people:Member[];/** The owner of the app: may add companies. */runsApp?:boolean};
+export type CompanySource={load:()=>Promise<CompanyView>;person:(d:Record<string,unknown>)=>Promise<CompanyView>;save:(d:{structure:Structure;version:number})=>Promise<CompanyView>;/** Only for the owner of the app. */companies:(d:Record<string,unknown>)=>Promise<CompanyEntry[]>};
 export type OfficeSource={moderate:(id:string,action:'mute'|'remove')=>Promise<unknown>;links:(links:WorkLink[])=>Promise<unknown>};
-type Page='overview'|'members'|'departments'|'office'|'links';
+type Page='overview'|'members'|'departments'|'office'|'links'|'companies';
 /** The window that is open on top of the console. */
 type Open={kind:'person';person:Member|null}|{kind:'role';role:CustomRole|null;department:Department}|{kind:'leader';role:Leader}|{kind:'department';department:Department|null};
-const newId=()=>crypto.randomUUID().slice(0,8),floorName=(f:FloorId)=>`${f} · ${floorConfig(f).name}`,people=(n:number)=>n===1?'1 person':`${n} people`,siteHome=()=>new URL(import.meta.env.BASE_URL,location.href).href.split(/[?#]/)[0];
+const newId=()=>crypto.randomUUID().slice(0,8),floorName=(f:FloorId)=>`${f} · ${floorConfig(f).name}`,people=(n:number)=>n===1?'1 person':`${n} people`;
 const reachOf=(s:Structure,a:Access)=>a.wide?'the whole company':domain(s,a).map(d=>d.name).join(' and ')||'no department yet';
 const isWaiting=(p:Member)=>!p.approved&&Boolean(p.requested);
 
-/** A window of its own on top of the console. Escape and Tab stay inside it. */
-function Popup({title,about,close,children}:{title:string;about?:ReactNode;close:()=>void;children:ReactNode}){
- const box=useRef<HTMLElement>(null),leave=useRef(close);leave.current=close;
- useEffect(()=>{
-  const before=document.activeElement as HTMLElement|null,items=()=>[...box.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled)')??[]].filter(e=>e.offsetParent!==null);
-  (items().find(e=>!e.classList.contains('modal-close'))??items()[0])?.focus({preventScroll:true});
-  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();leave.current();}if(e.key==='Tab'){e.stopImmediatePropagation();const a=items(),last=a[a.length-1];if(e.shiftKey&&document.activeElement===a[0]){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();a[0]?.focus();}}};
-  document.addEventListener('keydown',key,true);return()=>{document.removeEventListener('keydown',key,true);if(before?.isConnected)before.focus({preventScroll:true});};
- },[]);
- return createPortal(<div className="admin-popup-scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}><section ref={box} className="admin-popup" role="dialog" aria-modal="true" aria-label={title}><header><div><h3>{title}</h3>{about&&<p>{about}</p>}</div><button className="modal-close icon-button" aria-label="Close this window" onClick={close}><X size={18}/></button></header>{children}</section></div>,document.body);
-}
 const Problem=({text}:{text:string})=>text?<p role="alert" className="inline-error">{text}</p>:null;
 const Permissions=({can,offer,change,locked}:{can:readonly Permission[];offer:readonly Permission[];change?:(can:Permission[])=>void;/** Permissions this administrator does not have, so cannot give. */locked?:readonly Permission[]})=><div className="permission-groups">{[...new Set(PERMISSIONS.map(p=>p.group))].map(group=>{const items=PERMISSIONS.filter(p=>p.group===group&&offer.includes(p.id));return items.length>0&&<fieldset key={group} disabled={!change}><legend>{group}</legend>{items.map(p=><label key={p.id} className="permission"><input type="checkbox" checked={can.includes(p.id)} disabled={locked?.includes(p.id)} onChange={e=>change?.(e.target.checked?[...can,p.id]:can.filter(x=>x!==p.id))}/><span><b>{p.name}</b><small>{p.about}</small></span></label>)}</fieldset>;})}</div>;
 const Summary=({can}:{can:readonly Permission[]})=><ul className="permission-list">{can.length?PERMISSIONS.filter(p=>can.includes(p.id)).map(p=><li key={p.id}><Check size={13}/>{p.name}</li>):<li className="none">No extra permissions</li>}</ul>;
@@ -39,10 +31,10 @@ export function AdminConsole({source,office,players,myId,links,notice,close}:{so
  const run=async(work:()=>Promise<CompanyView|unknown>,done:string)=>{setBusy(true);setError('');try{const v=await work();if(v&&typeof v==='object'&&'structure' in v)setView(v as CompanyView);if(done)notice(done);return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}};
  const show=(o:Open|null)=>{setError('');setOpen(o);},go=(p:Page)=>{setError('');setPage(p);};
  const can=(p:Permission)=>Boolean(view?.me.can.includes(p)),waiting=view?.people.filter(isWaiting).length??0;
- const pages:[Page,string,ReactNode,boolean][]=[['overview','Overview',<LayoutDashboard size={16}/>,true],['members','Members',<Users size={16}/>,true],['departments','Departments & roles',<Building2 size={16}/>,true],['office','In the office',<Wifi size={16}/>,can('moderate')],['links','Work links',<Link2 size={16}/>,can('links')]];
+ const pages:[Page,string,ReactNode,boolean][]=[['overview','Overview',<LayoutDashboard size={16}/>,true],['members','Members',<Users size={16}/>,true],['departments','Departments & roles',<Building2 size={16}/>,true],['office','In the office',<Wifi size={16}/>,can('moderate')],['links','Work links',<Link2 size={16}/>,can('links')],['companies','Companies',<Briefcase size={16}/>,Boolean(view?.runsApp)]];
  const save=(change:(s:Structure)=>void,done:string)=>run(()=>{const structure=structuredClone(view!.structure);change(structure);return source.save({structure,version:view!.version});},done).then(ok=>{if(ok)setOpen(null);});
  return <div className="admin-console">
-  <header className="admin-bar"><span className="admin-logo"><ShieldCheck size={19}/></span><h2>Admin Console</h2>{view&&<span className="admin-company">{view.company.name}</span>}<nav aria-label="Admin console">{view&&pages.filter(p=>p[3]).map(([id,name,icon])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}>{icon}<span>{name}</span>{id==='members'&&waiting>0&&<b aria-label={`${waiting} waiting`}>{waiting}</b>}</button>)}</nav><button className="admin-close" aria-label="Close the admin console" onClick={close}><X size={20}/></button></header>
+  <header className={`admin-bar ${view?.runsApp?'six':''}`}><span className="admin-logo"><ShieldCheck size={19}/></span><h2>Admin Console</h2>{view&&<span className="admin-company">{view.company.name}</span>}<nav aria-label="Admin console">{view&&pages.filter(p=>p[3]).map(([id,name,icon])=><button key={id} aria-current={page===id?'page':undefined} onClick={e=>{go(id);e.currentTarget.scrollIntoView({block:'nearest',inline:'center'});}}>{icon}<span>{name}</span>{id==='members'&&waiting>0&&<b aria-label={`${waiting} waiting`}>{waiting}</b>}</button>)}</nav><button className="admin-close" aria-label="Close the admin console" onClick={close}><X size={20}/></button></header>
   <div className="admin-page">{!view?error?<Problem text={error}/>:<p className="muted">Loading…</p>:<>
    {!open&&<Problem text={error}/>}
    {page==='overview'&&<Overview view={view} players={players} open={show} go={go}/>}
@@ -50,6 +42,7 @@ export function AdminConsole({source,office,players,myId,links,notice,close}:{so
    {page==='departments'&&<Departments view={view} open={show}/>}
    {page==='office'&&<InTheOffice s={view.structure} me={view.me} players={players.filter(p=>p.id!==myId)} busy={busy} act={(p,action)=>void run(()=>office.moderate(p.id,action),action==='mute'?`${p.name} is muted.`:`${p.name} was removed.`)}/>}
    {page==='links'&&<Links links={links} busy={busy} save={l=>void run(()=>office.links(l),'Work links saved.')}/>}
+   {page==='companies'&&view.runsApp&&<CompaniesPage act={d=>source.companies(d)} notice={notice}/>}
    {open?.kind==='person'&&<PersonPopup view={view} person={open.person} busy={busy} error={error} close={()=>show(null)} save={(d,done)=>run(()=>source.person(d),done)}/>}
    {open?.kind==='role'&&<RolePopup view={view} role={open.role} department={open.department} busy={busy} error={error} close={()=>show(null)} save={save}/>}
    {open?.kind==='leader'&&<LeaderPopup view={view} role={open.role} busy={busy} error={error} close={()=>show(null)} save={save}/>}
@@ -98,13 +91,12 @@ function Members({view,open}:Shared){
 
 function PersonPopup({view,person,busy,error,close,save}:PopupProps&{person:Member|null;save:(d:Record<string,unknown>,done:string)=>Promise<boolean>}){
  const{structure:s,me}=view,mine=domain(s,me),start=mine.find(d=>d.name===person?.department)??mine[0];
- const[email,setEmail]=useState(person?.email??''),[department,setDepartment]=useState(start?.name??''),[role,setRole]=useState(person&&start?.name===person.department?person.role:'member'),[floors,setFloors]=useState<FloorId[]>(person&&person.department===start?.name?person.floors:start?[start.floor]:[]),[managed,setManaged]=useState<FloorId[]>(person?.managedFloors??[]),[wide,setWide]=useState(person?.wide??false),[sure,setSure]=useState(false),[invited,setInvited]=useState(''),[copied,setCopied]=useState(false);
+ const[email,setEmail]=useState(person?.email??''),[department,setDepartment]=useState(start?.name??''),[role,setRole]=useState(person&&start?.name===person.department?person.role:'member'),[floors,setFloors]=useState<FloorId[]>(person&&person.department===start?.name?person.floors:start?[start.floor]:[]),[managed,setManaged]=useState<FloorId[]>(person?.managedFloors??[]),[wide,setWide]=useState(person?.wide??false),[sure,setSure]=useState(false),[invited,setInvited]=useState('');
  const home=departmentNamed(s,department),offered=rolesToGive(s,me,department),shown=offered.some(r=>r.id===role)?offered:[{id:role,name:roleName(s,role)},...offered],leads=shown.filter(r=>isLeader(r.id)),rest=shown.filter(r=>!isLeader(r.id)),leader=isLeader(role),name=person?.name||person?.email||'';
  const powers=leader?s.leaders[role]:s.roles.find(r=>r.id===role)?.can??[],everywhere=powers.includes('every-floor'),assigns=me.can.includes('assign'),ready=!person?.approved;
  // Another department: its floor comes along, and a role of the old one goes.
  const move=(next:string)=>{const d=mine.find(x=>x.name===next)!;setDepartment(next);setFloors(f=>[...new Set([...f.filter(x=>x!==home?.floor),d.floor])]);if(!rolesToGive(s,me,next).some(r=>r.id===role))setRole('member');};
- const text=`You are invited to ${view.company.name} on Ooooffice. Open ${siteHome()}, choose “Log in to your company” and continue with Google as ${invited}.`;
- if(invited)return <Popup title={`${person?.name||invited} can come in`} about="Ooooffice does not send emails. Pass this on yourself:" close={close}><div className="admin-form"><p className="invitation">{text}</p><div className="admin-buttons"><button className="button primary" onClick={()=>void navigator.clipboard.writeText(text).then(()=>setCopied(true)).catch(()=>setCopied(false))}><Copy size={15}/>{copied?'Copied':'Copy the invitation'}</button><button className="button" onClick={close}>Done</button></div></div></Popup>;
+ if(invited)return <Popup title={`${person?.name||invited} can come in`} close={close}><Invitation text={invitation(view.company,invited)} done={close}/></Popup>;
  return <Popup title={person?ready?`Let ${name} in`:`Edit ${name}`:'Invite a teammate'} about={person?.name?person.email:undefined} close={close}><form className="admin-form" onSubmit={async e=>{e.preventDefault();const to=email.trim().toLowerCase();if(await save({email,approved:true,department,role,floors,managedFloors:managed,wide},ready?'':`${name} is up to date.`)){if(ready)setInvited(to);else close();}}}>
   {!person&&<label>Google email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="teammate@example.com"/></label>}
   <fieldset className="plain" disabled={!assigns&&!ready}><div className="form-grid"><label>Department<select value={department} onChange={e=>move(e.target.value)}>{mine.map(d=><option key={d.id}>{d.name}</option>)}</select></label>

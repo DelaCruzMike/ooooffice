@@ -1,18 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {COMPANIES,companyName,requestedCompany} from '../shared/companies';
+import {COMPANIES,companyFrom,companyName,companySlug,HOME_COMPANY,isCompanyId} from '../shared/companies';
 import {floorConfig} from '../shared/building';
 import {OfficeEngine} from '../shared/engine';
 import {DEFAULT_AVATAR} from '../shared/world';
 import {LocalPreview,PREVIEW_ID} from '../src/preview';
 import {rememberCompany,takeCompany} from '../src/company-entry';
-const second={...COMPANIES[0],id:'another'};
-test('companies: known ones are let in, made-up ones are not, and an old page is only assumed while there is one company',()=>{
- assert.equal(companyName(COMPANIES[0]),'Creator Support PH OPC');
- assert.equal(requestedCompany('creator-support-ph')?.id,'creator-support-ph');
- for(const id of ['nope','',null,7,{}])assert.equal(requestedCompany(id),undefined,String(id));
- assert.equal(requestedCompany(undefined)?.id,'creator-support-ph');assert.equal(requestedCompany(undefined,[...COMPANIES,second]),undefined,'with two companies nobody is guessed into one');
+test('companies: the first one is written down here, others come from the server by name',()=>{
+ assert.equal(companyName(COMPANIES[0]),'Creator Support PH OPC');assert.equal(HOME_COMPANY,'creator-support-ph');
+ for(const id of ['',null,undefined,7,{},'Big Agency','a/room:qa','a~b','x'.repeat(41)])assert.equal(isCompanyId(id),false,String(id));
+ for(const [name,id] of [['Sunny Side Agency, Inc.','sunny-side-agency-inc'],['  Señor’s Café ','senors-cafe'],['!!!',''],['A'.repeat(39)+' b','a'.repeat(39)]]){assert.equal(companySlug(name),id);if(id)assert.ok(isCompanyId(id),id);}
+ assert.equal(companyFrom({id:HOME_COMPANY,name:'Something else'}),COMPANIES[0]);const other=companyFrom({id:'second',name:'Second Agency'});assert.equal(companyName(other),'Second Agency');assert.equal(other.logo,undefined);
  for(const c of COMPANIES)assert.ok(existsSync('public/'+c.logo),c.logo);
 });
 test('the lift refuses visitors, by button and on foot, and takes approved people',()=>{
@@ -34,7 +33,8 @@ test('without a login you are a visitor in the lobby; the lift is what asks for 
 });
 test('the company picked before going to Google is used once on return, and forgotten after a while',()=>{
  const store=new Map<string,string>(),now=Date.now;(globalThis as {sessionStorage?:unknown}).sessionStorage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v),removeItem:(k:string)=>void store.delete(k)};
- try{assert.equal(takeCompany(),null);rememberCompany('creator-support-ph');assert.equal(takeCompany(),'creator-support-ph');assert.equal(takeCompany(),null,'only once');
-  rememberCompany('creator-support-ph');Date.now=()=>now()+11*60000;assert.equal(takeCompany(),null,'too old');
+ try{assert.equal(takeCompany(),null);rememberCompany(COMPANIES[0]);assert.equal(takeCompany(),COMPANIES[0]);assert.equal(takeCompany(),null,'only once');
+  rememberCompany({id:'second',name:['Second Agency',''],colour:'#000'});assert.equal(companyName(takeCompany()!),'Second Agency','also one that is not written down here');
+  rememberCompany(COMPANIES[0]);Date.now=()=>now()+11*60000;assert.equal(takeCompany(),null,'too old');
  }finally{Date.now=now;delete (globalThis as {sessionStorage?:unknown}).sessionStorage;}
 });

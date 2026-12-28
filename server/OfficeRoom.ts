@@ -3,16 +3,25 @@ import {canReceiveChat} from '../shared/chat.js';
 import {FLOOR_IDS,floorConfig,floorRooms,type FloorId,allRooms,mayEnter,resolveVoice,floorRoomAt,roomFloor} from '../shared/building.js';
 import {cleanRoomSettings} from '../shared/room-settings.js';
 import { SnapshotDiffer, SerializeCache } from '../shared/sync.js';
-import { Room, type Client } from '@colyseus/core';
+import { matchMaker, Room, type Client } from '@colyseus/core';
 import { OfficeEngine } from './engine.js';
 import { PLAYER_ACTIONS, type Place } from '../shared/engine.js';
-import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, AccessDenied, type Identity } from './services.js';
+import { authenticate, supabase, loadTesting, evictVoice, loadLinks, saveProfile, configKey, HOME_COMPANY, AccessDenied, type Identity } from './services.js';
 import { mayAssignTasks, mayUseTasks } from '../shared/tasks.js';
 import type { Rename } from '../shared/company.js';
 import { ROOMS, ACTIVITIES, voiceZone, cleanAvatar, PROTOCOL_VERSION, inside,doorRect,type Vec, type Player } from '../shared/world.js';
 /** How long a dropped-out person's place is remembered (see lastPlaces). */
 const LAST_PLACE_MS = 10 * 60_000;
-export let office: OfficeRoom;
+/** The offices that are open right now, by company. Each company has its own: nobody sees, hears or reaches another one's. */
+export const offices = new Map<string, OfficeRoom>();
+const opening = new Map<string, Promise<OfficeRoom>>();
+/** A company's office, opened when its first person comes in. Only the server opens offices, never a browser (guarded-server.ts). */
+export function openOffice(company: string): Promise<OfficeRoom> {
+  const open = offices.get(company); if (open) { open.expectSomebody(); return Promise.resolve(open); }
+  let wait = opening.get(company);
+  if (!wait) { wait = matchMaker.createRoom('office', { company }).then(() => { const made = offices.get(company); if (!made) throw new Error('The office is still starting. Please try again.'); return made; }).finally(() => opening.delete(company)); opening.set(company, wait); }
+  return wait;
+}
 export class OfficeRoom extends Room {
   // Authenticate at HTTP matchmaking, before reserving any of the 50 seats.
   static async onAuth(token:string,options:{token?:string;protocol?:number},context:{headers?:{origin?:string}}){
@@ -23,6 +32,9 @@ export class OfficeRoom extends Room {
   }
 
   engine = new OfficeEngine();
+  /** Whose office this is. */
+  company = HOME_COMPANY;
+  private emptySince = Date.now();
   metrics={ticks:0,totalMs:0,maxMs:0,patchBytes:0};
   identities = new Map<string, Identity>();
   tokens = new Map<string, string>();
@@ -32,7 +44,7 @@ export class OfficeRoom extends Room {
   private nextVoiceAttempt = new Map<string, number>();
   private differs=new Map<string,SnapshotDiffer>();/** The place each browser was last told it is at. */private told=new Map<string,string>();
  private reconciling=false;doorTransaction=false;
-  voiceRemoval = evictVoice;
+  voiceRemoval = (id: string, zone: string) => evictVoice(id, zone, this.company);
   identityResolver = authenticate;
   authCheck = false;
   private joining = new Map<string, Promise<void>>();
@@ -46,12 +58,15 @@ export class OfficeRoom extends Room {
     return ++rate.count <= 40;
   }
   sendSnapshot(c:Client){const s=this.engine.snapshotFor(c.sessionId),differ=new SnapshotDiffer();differ.diff(s);this.differs.set(c.sessionId,differ);const you=this.engine.own(c.sessionId);this.told.set(c.sessionId,String(you));c.send('snapshot',{...s,you});}
-  async onCreate() {
-    if(supabase){const {data,error}=await supabase.from('office_config').select('key,value').like('key','room:%');if(error)throw new Error('Room access settings could not be loaded.');if(data)this.engine.roomSettings=Object.fromEntries(data.filter(row=>allRooms().some(r=>r.id===row.key.slice(5))).map(row=>[row.key.slice(5),cleanRoomSettings(row.key.slice(5),row.value)]));}
-    if(supabase){const {data}=await supabase.from('office_config').select('value').eq('key','it:inventory').maybeSingle();this.engine.inventory=typeof data?.value==='string'?data.value:'';}office = this; this.maxClients = 50; this.autoDispose = false;
-    loadLinks().then(links => this.engine.links = links).catch(() => console.warn('Office links unavailable; admin can retry.'));
+  async onCreate(options: { company?: string } = {}) {
+    this.company = options.company ?? HOME_COMPANY;
+    const prefix = configKey(this.company, 'room:');
+    if(supabase){const {data,error}=await supabase.from('office_config').select('key,value').like('key',prefix+'%');if(error)throw new Error('Room access settings could not be loaded.');if(data)this.engine.roomSettings=Object.fromEntries(data.map(row=>[row.key.slice(prefix.length),row.value] as const).filter(([id])=>allRooms().some(r=>r.id===id)).map(([id,value])=>[id,cleanRoomSettings(id,value)]));}
+    if(supabase){const {data}=await supabase.from('office_config').select('value').eq('key',configKey(this.company,'it:inventory')).maybeSingle();this.engine.inventory=typeof data?.value==='string'?data.value:'';}offices.set(this.company, this); this.maxClients = 50; this.autoDispose = false;
+    loadLinks(this.company).then(links => this.engine.links = links).catch(() => console.warn('Office links unavailable; admin can retry.'));
     this.setSimulationInterval(dt => this.simulate(dt / 1000), 50);
     this.clock.setInterval(() => { void this.reconcileVoice();
+      if (!this.clients.length) return;
       // One snapshot per audience (everyone on a floor sees the same thing), serialised once, then diffed per person.
       const snapshot=this.engine.snapshot(),views=new Map<string,ReturnType<OfficeEngine['snapshotFor']>>(),cache=new SerializeCache();
       for(const client of this.clients){let differ=this.differs.get(client.sessionId);if(!differ){differ=new SnapshotDiffer();this.differs.set(client.sessionId,differ);}const audience=this.engine.audience(client.sessionId);let view=views.get(audience);if(!view)views.set(audience,view=this.engine.snapshotFor(client.sessionId,snapshot));const you=this.engine.own(client.sessionId),place=String(you),moved=place!==this.told.get(client.sessionId);let patch=differ.diff(view,cache);if(moved){this.told.set(client.sessionId,place);patch={...patch??{updates:[],motion:[],removed:[]},you};}if(patch){if(loadTesting)this.metrics.patchBytes+=Buffer.byteLength(JSON.stringify(patch));client.send('patch',patch);}} }, 100);
@@ -62,7 +77,7 @@ export class OfficeRoom extends Room {
     // A full snapshot is the most expensive thing to send: one every 2 seconds at most (the app asks once, on joining).
     this.onMessage('sync', c => { const now=Date.now(); if(this.permit(c.sessionId)&&now-(this.lastSync.get(c.sessionId)||0)>=2000){ this.lastSync.set(c.sessionId,now); this.sendSnapshot(c); } });
     // Re-check everyone's sign-in and access once a minute (changes made in the admin console apply at once anyway).
-    this.clock.setInterval(() => { void this.revalidate(); }, 60000);
+    this.clock.setInterval(() => { void this.revalidate(); this.closeWhenEmpty(); }, 60000);
     this.clock.setInterval(()=>{for(const c of this.clients)c.send('door:requests',this.engine.requestsFor(c.sessionId));},500);
     this.onMessage('input', (c, d) => this.permit(c.sessionId) && this.engine.input(c.sessionId, d));
     for (const type of PLAYER_ACTIONS) this.onMessage(type, (c, d) => {
@@ -105,13 +120,22 @@ export class OfficeRoom extends Room {
     try {
       for (const p of this.engine.players.values()) if (p.userId === userId) { this.remember(p.id); await this.removeSession(p.id, 'Your office was opened on another device.'); }
       const i = await this.identityResolver(auth.token);
+      if (i.company !== this.company) throw new AccessDenied('This is another company’s office.');
       const player=this.engine.add(c.sessionId,i.id,i.name,i.avatar,i.role,i.department);Object.assign(player,this.accessFields(i));if(!loadTesting)this.engine.lobby(player);
       const last=this.lastPlaces.get(userId);this.lastPlaces.delete(userId);if(last&&Date.now()-last.at<LAST_PLACE_MS)this.engine.comeBack(player,last.place);
       this.identities.set(c.sessionId, i); this.tokens.set(c.sessionId, auth.token);
       this.sendSnapshot(c);
     } finally { release(); if (this.joining.get(userId) === current) this.joining.delete(userId); }
   }
-  onDispose(){this.engine.dispose();}
+  onDispose(){if(offices.get(this.company)===this)offices.delete(this.company);this.engine.dispose();}
+  /** Somebody is on their way in: do not close just now. */
+  expectSomebody() { this.emptySince = Date.now(); }
+  /** An office nobody has been in for ten minutes closes, so it costs nothing. The first company's always stays open. */
+  closeWhenEmpty() {
+    if (this.clients.length || this.reconnecting.size) { this.emptySince = Date.now(); return; }
+    if (this.company === HOME_COMPANY || Date.now() - this.emptySince < LAST_PLACE_MS) return;
+    offices.delete(this.company); void this.disconnect();
+  }
   /**
    * Where people were when they dropped out without leaving (a phone locked or switched to another app for longer than
    * the seat is held). Joining again within ten minutes puts them back there instead of in the lobby. Memory only.
@@ -183,7 +207,7 @@ export class OfficeRoom extends Room {
     }).catch((e: Error) => { this.nextVoiceAttempt.set(p.id, Date.now() + 3000); this.clients.find(c => c.sessionId === p.id)?.send('notice', e.message); }).finally(() => this.voiceTransitions.delete(p.id));
     return false;
   }
-  simulate(dt:number){const started=performance.now();const before=structuredClone(this.engine.doors);this.engine.tick(dt,(p,next)=>this.transition(p,next));this.coordinateDoors(before);if(loadTesting){const elapsed=performance.now()-started;this.metrics.ticks++;this.metrics.totalMs+=elapsed;this.metrics.maxMs=Math.max(this.metrics.maxMs,elapsed);}}
+  simulate(dt:number){if(this.company!==HOME_COMPANY&&!this.engine.players.size)return;const started=performance.now();const before=structuredClone(this.engine.doors);this.engine.tick(dt,(p,next)=>this.transition(p,next));this.coordinateDoors(before);if(loadTesting){const elapsed=performance.now()-started;this.metrics.ticks++;this.metrics.totalMs+=elapsed;this.metrics.maxMs=Math.max(this.metrics.maxMs,elapsed);}}
   coordinateDoors(before:typeof this.engine.doors){const next=structuredClone(this.engine.doors);const changed=Object.keys(next).filter(id=>next[id].closed!==before[id].closed);if(!changed.length)return;this.engine.doors=before;if(this.doorTransaction)return;this.doorTransaction=true;for(const id of changed)this.engine.doors[id].pending=true;const floors=new Set(changed.map(roomFloor));const affected=[...this.engine.players.values()].filter(p=>floors.has(p.floor));for(const p of affected){this.voiceTransitions.add(p.id);this.clients.find(c=>c.sessionId===p.id)?.send('voice:zone','changing');}
     const affectedIds=new Set([...affected.map(p=>p.id),...[...this.voiceSessions].filter(([,zone])=>[...floors].some(f=>zone.startsWith(f+':'))).map(([id])=>id)]);void Promise.all([...affectedIds].map(id=>this.stopVoice(id))).then(()=>{for(const id of changed){if(next[id].closed&&[...this.engine.players.values()].some(p=>p.floor===roomFloor(id)&&inside(p,doorRect(id),.4)))continue;this.engine.doors[id]={...next[id],version:(before[id].version||0)+1,pending:false};}}).catch(()=>{for(const p of affected)this.clients.find(c=>c.sessionId===p.id)?.send('notice','Door audio transition could not finish. Please retry.');}).finally(()=>{for(const p of affected)this.voiceTransitions.delete(p.id);for(const id of changed)this.engine.doors[id].pending=false;this.doorTransaction=false;});
   }
@@ -192,6 +216,7 @@ export class OfficeRoom extends Room {
   /** Somebody's role, department or floors are different now: at once, wherever they are. */
   private async applyAccess(id: string, i: Identity) {
     const p = this.engine.players.get(id), known = this.identities.get(id); if (!p || !known) return;
+    if (i.company !== this.company) return this.removeSession(id, 'You are with another company now. Please come in again.');
     const { role, department, title, can, approved, floors, managedFloors, company, access } = i;
     Object.assign(known, { role, department, title, can, approved, floors, managedFloors, company, access }); Object.assign(p, this.accessFields(i));
     if (!mayEnter(p, p.floor)) { await this.stopVoice(id); this.engine.lobby(p); }

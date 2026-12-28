@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (239 tests on 2026-12-29)
+    npm test                      # node:test suite (246 tests on 2026-12-29)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -65,7 +65,14 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 ## Visitors and companies
 
 - The lobby is open to everyone without a login; a visitor is alone in their own local copy (`LocalPreview`, `approved:false`) and does not connect to the server. Going upstairs (the lift by button or on foot, or "Log in to your company") opens `src/CompanyPicker.tsx`: pick a company, then log in with Google. The pick survives the trip to Google in `src/company-entry.ts`.
-- Companies are listed in `shared/companies.ts`; `/api/session` refuses unknown ones. There is one: Creator Support PH OPC. **Do not just add a second entry**: the server has one room, one set of links and room settings and unprefixed voice channels. A second company needs all of those per company first. People, departments and roles already are (`memberships.company`, table `companies`), and `/api/session` refuses an account of another company.
+- **Every company has its own office** (groundwork of 2026-12-29, not deployed). On the server that is one `OfficeRoom` per company (`offices`, `openOffice`), opened when somebody comes in; all but the first close after ten minutes without anyone, because the free Render plan pays for every open office. A route finds its office through `officeOf(req)`, never through a global. What is stored per company goes through `configKey(company, key)`, voice channels through `voiceRoom(company, zone)`, tasks through `taskStoreOf(company)`. The first company (`HOME_COMPANY`) keeps its old names without a prefix.
+- `OfficeRoom.onJoin` refuses somebody of another company, even with a valid login and room id. `tests/more-companies.test.ts` is the list of what has to stay apart: add to it with every new thing that is stored or sent.
+- An address belongs to one company. Somebody new is put at the door of the company they pick (`enterCompany`), and may pick another one as long as nobody let them in.
+- The first company is written down in `shared/companies.ts` (logo, colours); others are in the table `companies` and reach the picker through `GET /companies`. A company starts hidden and is reached with its own link (`?company=its-id`) until "Show in the lobby" is ticked.
+- **The owner of the app** (`APP_OWNER_EMAIL` on the server; which account is still to be confirmed) gets one more page in the console, Companies (`src/CompaniesPage.tsx`, `server/companies.ts`): add a company with its first owner, invite an owner, show it in the lobby. It shows owners and a head count, never who works there. An owner of a company is not the owner of the app.
+- **Showroom**: `/?showroom` is the whole building with a made-up company, on the public site too: no login, no server, nothing kept (`SHOWROOM` in `src/App.tsx`). This is the only way sample data shows up outside development.
+- Every company gets the same building for now, including the room names and the staff characters of the first one. Still to be decided with the user (they want to go into onboarding later): own names, characters and logo per company, prices, limits.
+- Database: `supabase/migrations/20261229090000_more_companies.sql`, after `20261227090000_company_admin.sql`. **Neither is applied yet.**
 - The lift refuses anyone not approved (`Elevator.action`, `OfficeEngine.liftRefused`), also signed-in people still waiting for approval.
 
 ## Admin console
@@ -78,7 +85,7 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - Server: `server/company.ts`, `server/services.ts` (`Identity.access`, `companyOf`), routes in `server/index.ts`. A change counts at once for people already inside (`OfficeRoom.refreshAccess`). Two administrators changing the structure at once: the second is asked to look again (`version`). A new name for a department or role goes along to its people and rooms (`save_company`, `OfficeRoom.renameRooms`).
 - A room is kept for a department by its name, or for one role as "department · role" (`roleInDepartment`, `roomOpenTo`); they still need access to the floor.
 - Database: `supabase/migrations/20261227090000_company_admin.sql`. **Not applied yet**; it has to go in before the server that uses it.
-- Preview: any `preview-…` link opens it with a made-up company (`src/preview-company.ts`); `&preview-role=owner|head|floor|smm|member` shows it as that person. On the local test server, test names starting `om-` `head-` `floor-` `smm-` get those roles and `new-` is still waiting to be let in.
+- Preview: any `preview-…` link opens it with a made-up company (`src/preview-company.ts`); `&preview-role=owner|head|floor|smm|member` shows it as that person. On the local test server, test names starting `om-` `head-` `floor-` `smm-` get those roles and `new-` is still waiting to be let in. `app-` is the owner of the app, and `two-` in front (`two-om-boss`) puts them in a second, made-up company.
 
 ## Settings
 

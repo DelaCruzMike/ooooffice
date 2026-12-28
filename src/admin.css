@@ -42,11 +42,14 @@
 .permission-list{display:flex;flex-wrap:wrap;gap:6px 15px;margin:0;padding:0;list-style:none;font-size:12.5px;color:#4b5f42}.permission-list li{display:flex;align-items:center;gap:6px}.permission-list svg{color:#6b8a55}.permission-list .none{color:#7d8875}.admin-form>.permission-list{margin-top:16px;font-size:13.5px}
 .admin-popup .floor-choice,.permission-groups fieldset{border:1px solid #dfe4d6;border-radius:10px;padding:4px 14px 10px;margin-top:14px}.floor-choice{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.floor-choice small{grid-column:1/-1;font-size:12px;color:#77846f}
 .admin-popup .floor-choice label{display:flex;align-items:center;gap:10px;min-height:38px;margin:0}.floor-choice .far{opacity:.5}.admin-popup input[type=checkbox]{width:19px;height:19px;margin:0;flex-shrink:0;accent-color:#5f7f49}
-.permission-groups{display:grid;gap:0}.admin-popup .permission{display:flex;align-items:flex-start;gap:11px;margin:0;padding:8px 0}.permission b{display:block;font-size:13px;font-weight:600;color:#3a4a3b}.permission small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:#75816c}
+.permission-groups{display:grid;gap:0}.company-owners{margin:6px 0 10px;font-size:13px;overflow-wrap:anywhere}.admin-card .admin-buttons{margin-top:12px}.admin-card input[type=checkbox]{width:19px;height:19px;margin:0;flex-shrink:0;accent-color:#5f7f49}.admin-invite .admin-act{flex-wrap:wrap}
+.admin-card .permission,.admin-popup .permission{display:flex;align-items:flex-start;gap:11px;margin:0;padding:8px 0}.permission b{display:block;font-size:13px;font-weight:600;color:#3a4a3b}.permission small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:#75816c}
 .admin-popup .wide-switch{margin-top:14px;padding:12px 14px;border:1px solid #dccd95;border-radius:10px;background:#fdf7e2}
 .admin-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}.admin-buttons small{flex-basis:100%;font-size:12.5px;color:#75816c}.admin-sure{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .invitation{margin:14px 0 0;padding:14px 16px;border:1px dashed #b9c6a8;border-radius:10px;background:#f4f7ee;font-size:14px;line-height:1.55;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+@media(max-width:1380px){.admin-bar.six nav button{padding:0 11px}.admin-bar.six nav button svg{display:none}}
 @media(max-width:1180px){.admin-company{display:none}}
+@media(max-width:900px){.admin-bar.six h2{display:none}.admin-bar.six nav button{padding:0 7px;font-size:13px}}
 @media(max-width:1000px){.admin-bar nav button svg{display:none}.admin-bar nav button{padding:0 10px}}
 @media(max-width:760px){.wide-only{display:none}.admin-columns{grid-template-columns:1fr}.admin-columns.departments{columns:1}.admin-table td,.admin-table th{padding-left:10px;padding-right:10px}.admin-bar h2{display:none}.admin-bar{gap:8px;padding-left:12px}}
 @media(max-width:520px){.admin-popup .form-grid,.floor-choice{grid-template-columns:1fr}.admin-title{flex-wrap:wrap}}

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { loadTesting, supabase, type Identity } from './services.js';
 export interface AccountStore {
-  /** Approved owners of the office, by email. */
-  owners(): Promise<string[]>;
+  /** Approved owners of a company, by email. */
+  owners(company: string): Promise<string[]>;
   /** Removes the membership and puts an alias in place of the person everywhere else. */
   forget(email: string, alias: string): Promise<void>;
   /** Removes the sign-in; the profile (name and look) goes with it. */
@@ -10,8 +10,8 @@ export interface AccountStore {
 }
 class SavedAccounts implements AccountStore {
   constructor(private db: NonNullable<typeof supabase>) {}
-  async owners() {
-    const { data, error } = await this.db.from('memberships').select('email').eq('role', 'owner').eq('approved', true);
+  async owners(company: string) {
+    const { data, error } = await this.db.from('memberships').select('email').eq('company', company).eq('role', 'owner').eq('approved', true);
     if (error) throw new Error('Your account could not be checked just now. Please try again.');
     return data.map(m => m.email as string);
   }
@@ -30,7 +30,7 @@ export const accountStore: AccountStore | null = supabase ? new SavedAccounts(su
  * back while it is being removed. Every step can be repeated, so trying again after a failure finishes the job.
  */
 export async function deleteAccount(store: AccountStore, i: Identity, leave: () => Promise<unknown>) {
-  if (i.role === 'owner' && !(await store.owners()).some(email => email !== i.email)) throw new Error('You are the only owner of this office, so your colleagues would be locked out. Please write to support@ooooffice.org first.');
+  if (i.role === 'owner' && !(await store.owners(i.company ?? '')).some(email => email !== i.email)) throw new Error('You are the only owner of this office, so your colleagues would be locked out. Please write to support@ooooffice.org first.');
   await leave();
   await store.forget(i.email, `former-${randomUUID()}`);
   await store.removeLogin(i.id);

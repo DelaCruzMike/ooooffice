@@ -1,4 +1,5 @@
 import {publicServices} from './service-config';
+import { COMPANIES, companyFrom, isCompanyId, type Company } from '../shared/companies';
 import { applyPatch, type Patch } from '../shared/sync';
 import type { Own } from '../shared/movement';
 import { emptySnapshot, PROTOCOL_VERSION } from '../shared/world';
@@ -12,6 +13,14 @@ export const auth = configured ? createClient(supabaseUrl,supabaseKey) : null;
 export const serverUrl = String(import.meta.env.VITE_SERVER_URL||publicServices.serverUrl).replace(/\/$/,'');
 /** Start waking the office server (a free instance sleeps when idle) as soon as the page opens, before anyone presses Join. */
 export function warmUp(){if(!configured)return;void fetch(`${serverUrl}/health`,{signal:AbortSignal.timeout(90000)}).catch(()=>{});}
+/** The companies with an office here. The ones written into the website are always there, also while the server is still waking up. */
+export async function loadCompanies(also?: string): Promise<Company[]> {
+  if (!serverUrl) return [...COMPANIES];
+  try {
+    const r = await fetch(`${serverUrl}/companies${also ? `?also=${encodeURIComponent(also)}` : ''}`, { signal: AbortSignal.timeout(90000) }), list = r.ok ? (await r.json()).companies : [];
+    return [...COMPANIES, ...(Array.isArray(list) ? list : []).filter(c => isCompanyId(c?.id) && typeof c.name === 'string' && !COMPANIES.some(k => k.id === c.id)).map(companyFrom)];
+  } catch { return [...COMPANIES]; }
+}
 export async function api(path: string, body?: unknown) {
   const session = (await auth?.auth.getSession())?.data.session;
   if (!session) throw new Error('Please sign in before entering the team office.');

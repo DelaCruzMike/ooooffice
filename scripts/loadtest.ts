@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { Client, type Room } from 'colyseus.js';
 import { canStand, PROTOCOL_VERSION, type Snapshot } from '../shared/world.js';
+import {HOME_COMPANY} from '../shared/companies';
 const seconds=Number(process.env.LOAD_TEST_SECONDS||3600);
 if(!Number.isFinite(seconds)||seconds<10||seconds>7200)throw new Error('Choose LOAD_TEST_SECONDS between 10 and 7200. Default is a 60-minute soak.');
 const port=Number(process.env.LOAD_TEST_PORT||2579), url=`http://127.0.0.1:${port}`, key=randomBytes(24).toString('hex');
@@ -13,11 +14,11 @@ const rooms:Room[]=[],latest=new Map<number,Snapshot>(),patches=new Map<number,n
 let inputTick=0;const runStarted=Date.now();
 const report:{kind:string;connections:number;durationSeconds:number;passed:boolean;snapshots:number;checks:string[];error?:string}={kind:'local-multiplayer-soak',connections:50,durationSeconds:seconds,passed:false,snapshots:0,checks:[]};
 const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms));
-async function request(token:string){const r=await fetch(`${url}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw new Error(`Matchmaking returned ${r.status}`);return r.json();}
+async function request(token:string){const r=await fetch(`${url}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({company:HOME_COMPANY})});if(!r.ok)throw new Error(`Matchmaking returned ${r.status}`);return r.json();}
 async function connect(i:number){const token=`${key}:pilot-${i}`,{roomId}=await request(token);const room=await new Client(url).joinById(roomId,{token,protocol:PROTOCOL_VERSION});room.onMessage('snapshot',(s:Snapshot)=>{latest.set(i,s);patches.set(i,(patches.get(i)||0)+1);lastAt.set(i,Date.now());});room.onMessage('patch',(p:Patch)=>{const s=latest.get(i);if(s){latest.set(i,applyPatch(s,p));patches.set(i,(patches.get(i)||0)+1);lastAt.set(i,Date.now());}});room.onMessage('heartbeat',()=>lastAt.set(i,Date.now()));room.send('sync');room.onMessage('door:requests',()=>{});room.onMessage('notice',()=>{});room.onMessage('removed',()=>{});room.onLeave(()=>{if(!stopping)failure=`Client ${i} unexpectedly disconnected`;});room.onError((code,msg)=>{failure=`Client ${i}: ${code} ${msg}`;});rooms.push(room);if(rooms.length%10===0)console.log(`${rooms.length}/50 clients joined.`);return room;}
 try{
   let ready=false;for(let i=0;i<100;i++){if(failure)throw new Error(failure);try{const h=await fetch(`${url}/health`);if(h.ok){ready=true;break;}}catch{}await pause(100);}if(!ready)throw new Error('Test server did not become ready.');
-  const denied=await fetch(`${url}/api/session`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(denied.status!==401)throw new Error('Unauthenticated matchmaking was not rejected.');report.checks.push('Unauthenticated matchmaking rejected.');
+  const denied=await fetch(`${url}/api/session`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:HOME_COMPANY})});if(denied.status!==401)throw new Error('Unauthenticated matchmaking was not rejected.');report.checks.push('Unauthenticated matchmaking rejected.');
   const initial=await request(`${key}:admission-probe`);
   for(const method of['create','joinOrCreate','join']){const r=await fetch(`${url}/matchmake/${method}/office`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:`${key}:admission-probe`,protocol:PROTOCOL_VERSION})});if(r.status!==403)throw new Error('An extra-office matchmaking route was exposed.');}
   const anonymous=await fetch(`${url}/matchmake/joinById/${initial.roomId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:PROTOCOL_VERSION})}).then(r=>r.json());if(anonymous.sessionId||!anonymous.error)throw new Error('Anonymous client obtained a seat reservation.');report.checks.push('Anonymous direct seat reservations rejected before consuming capacity.');

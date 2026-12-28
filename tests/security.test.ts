@@ -25,7 +25,7 @@ test('access removal clears the live player immediately, even if voice cleanup i
   let finish!:(v:boolean)=>void;room.voiceRemoval=()=>new Promise(r=>finish=r);const removing=room.removeSession('a','Removed');assert.equal(room.engine.players.has('a'),false);finish(true);await removing;
 });
 test('simultaneous device joins for one account serialize and leave exactly one active character',async()=>{
-  const room=new OfficeRoom();const identity={id:'same-user',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',avatar:DEFAULT_AVATAR};
+  const room=new OfficeRoom();const identity={id:'same-user',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',company:'creator-support-ph',avatar:DEFAULT_AVATAR};
   room.identityResolver=async()=>identity;
   const fake=(id:string)=>({sessionId:id,send:()=>{},leave:()=>{}}) as unknown as Client;
   await Promise.all([room.onJoin(fake('a'),{}, {identity,token:'a'}),room.onJoin(fake('b'),{}, {identity,token:'b'})]);
@@ -50,7 +50,7 @@ test('door privacy waits for stationary outside listeners and fails closed on cl
 test('full snapshot resets delta baseline so earlier floor occupants are removed',()=>{const r=new OfficeRoom(),p=r.engine.add('a','a','A',DEFAULT_AVATAR,'member','Team');r.engine.add('b','b','B',DEFAULT_AVATAR,'member','Team');let snapshot!:Snapshot;const c={sessionId:'a',send:(_t:string,s:Snapshot)=>snapshot=s} as unknown as Client;r.sendSnapshot(c);assert.equal(snapshot.players.length,2);r.engine.lobby(p);r.sendSnapshot(c);assert.equal(snapshot.players.length,1);assert.equal(snapshot.players[0].floor,'G');});
 test('re-checking sign-ins: a refused token removes the person, a passing Supabase outage does not',async()=>{
   const {AccessDenied}=await import('../server/services.js');
-  const room=new OfficeRoom();const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',avatar:DEFAULT_AVATAR,approved:true,floors:['3' as const]};
+  const room=new OfficeRoom();const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',company:'creator-support-ph',avatar:DEFAULT_AVATAR,approved:true,floors:['3' as const]};
   const fake=(id:string)=>({sessionId:id,send:()=>{},leave:()=>{}}) as unknown as Client;room.identityResolver=async()=>identity;await room.onJoin(fake('a'),{},{identity,token:'t'});assert.equal(room.engine.players.size,1);
   room.identityResolver=async()=>{throw new Error('Sign-in could not be checked just now.');};await room.revalidate();assert.equal(room.engine.players.size,1,'outage: still here');
   room.identityResolver=async()=>{throw new AccessDenied('Please sign in again.');};await room.revalidate();assert.equal(room.engine.players.size,0,'refused: removed');
@@ -71,7 +71,7 @@ test('website security policy: only its own scripts, and only the services it us
 });
 test('someone who dropped out returns to where they were; someone who left, or lost access, starts in the lobby',async()=>{
   const room=new OfficeRoom();room.reconnectSeconds=0;
-  const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',avatar:DEFAULT_AVATAR,approved:true,floors:['1' as const,'3' as const]};
+  const identity={id:'u',email:'member@example.invalid',role:'member' as const,name:'Member',department:'Team',company:'creator-support-ph',avatar:DEFAULT_AVATAR,approved:true,floors:['1' as const,'3' as const]};
   const fake=(id:string)=>({sessionId:id,send:()=>{},leave:()=>{}}) as unknown as Client;let floors:('1'|'3')[]=['1','3'];room.identityResolver=async()=>({...identity,floors});
   const join=async(id:string)=>{await room.onJoin(fake(id),{},{identity,token:'t'});return room.engine.players.get(id)!;};
   const commons=ROOMS.find(r=>r.id==='csr')!,spot={x:commons.x,z:commons.z};
