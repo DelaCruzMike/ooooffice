@@ -27,7 +27,7 @@ export type Structure={departments:Department[];roles:CustomRole[];leaders:Recor
 const SOCIAL='social-media';
 export const leadersOf=(d:Department)=>LEADERS.filter(l=>l!=='smm'||d.id===SOCIAL);
 export const rolesOf=(s:Structure,d:Department)=>s.roles.filter(r=>r.department===d.id);
-const role=(department:string,id:string,name:string):CustomRole=>({id,name,department,can:[]});
+const role=(department:string,id:string,name:string,can:Permission[]=[]):CustomRole=>({id,name,department,can});
 /** What a company starts with: the building as it stands. */
 export const newStructure=():Structure=>({
  departments:[
@@ -38,19 +38,19 @@ export const newStructure=():Structure=>({
  ],
  roles:[
   role(SOCIAL,'csm','Creator Support Member (CSM)'),role(SOCIAL,'editor','Editor'),role(SOCIAL,'sm-qa','Quality Assurance (QA)'),role(SOCIAL,'poster','Poster'),role(SOCIAL,'rnd','Research & Development (R&D)'),
-  role('it','it-help-desk','IT Help Desk'),role('it','engineering','Engineering & Development'),
+  role('sales','sales-qa','Sales QA'),role('sales','sales-rep','Sales Representative'),role('sales','sales-trainee','Sales Trainee'),
+  role('hr','operations-manager','Operations Manager',['tasks-assign']),role('hr','operations-assistant','Operations / HR Assistant'),role('hr','executive-assistant','Executive Assistant'),role('hr','human-resources','Human Resources'),role('hr','admin-hr','Admin / HR'),role('hr','finance-admin','Finance & Admin'),role('hr','bookkeeping','Bookkeeping'),role('hr','security','Security'),role('hr','maintenance','Maintenance'),role('hr','custodian','Custodian'),role('hr','roving-custodian','Roving Custodian'),
+  role('it','it-help-desk','IT Help Desk'),role('it','systems-admin-assistant','Systems Admin Assistant / QA Tester'),role('it','engineering','Engineering & Development'),role('it','lead-engineer','Lead Software Engineer',['tasks-assign']),role('it','software-engineer','Software Engineer'),
  ],
  leaders:{
-  head:['approve','assign','moderate','structure','roles','rooms'],
-  'floor-manager':['approve','assign','moderate','structure','roles','rooms'],
-  smm:['approve','assign','moderate','structure','roles','links','every-floor','rooms','tasks'],
+  head:['approve','assign','moderate','structure','roles','rooms','tasks-assign'],
+  'floor-manager':['approve','assign','moderate','structure','roles','rooms','tasks-assign'],
+  smm:['approve','assign','moderate','structure','roles','links','every-floor','rooms','tasks-assign'],
  },
 });
 const text=(v:unknown,max=48)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,max):'';
 const list=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
 const cleanCan=(v:unknown,open=false)=>ALL.filter(p=>Array.isArray(v)&&v.includes(p)&&(!open||OPEN_PERMISSIONS.includes(p)));
-/** Handing out tasks makes no sense without the board, and so on: ticking one brings what it needs. */
-const complete=(can:Permission[])=>can.includes('tasks-assign')&&!can.includes('tasks')?ALL.filter(p=>p==='tasks'||can.includes(p)):can;
 const builtIn=Object.entries(BUILT_IN).map(([id,b])=>({id,name:b.name}));
 /** Whatever arrives, from a browser or the database, comes out of here well-formed or not at all. */
 export function cleanStructure(value:unknown):Structure{
@@ -65,10 +65,10 @@ export function cleanStructure(value:unknown):Structure{
  const departments=list(v.departments).map(d=>({id:String(d.id),name:text(d.name),floor:OFFICE_FLOORS.find(f=>f===d.floor)??OFFICE_FLOORS[0]}));
  ids(departments);names('departments',departments,30);if(!departments.length)throw new Error('A company needs at least one department.');
  // Roles go with their department.
- const roles=list(v.roles).map(r=>({id:String(r.id),name:text(r.name),department:String(r.department),can:complete(cleanCan(r.can,true))})).filter(r=>departments.some(d=>d.id===r.department));
+ const roles=list(v.roles).map(r=>({id:String(r.id),name:text(r.name),department:String(r.department),can:cleanCan(r.can,true)})).filter(r=>departments.some(d=>d.id===r.department));
  ids([...builtIn,...roles]);for(const d of departments)names('roles',[...builtIn,...roles.filter(r=>r.department===d.id)],builtIn.length+40,` in ${d.name}`);
  const l=(v.leaders&&typeof v.leaders==='object'?v.leaders:{}) as Record<string,unknown>;
- return {departments,roles,leaders:Object.fromEntries(LEADERS.map(k=>[k,Array.isArray(l[k])?complete(cleanCan(l[k])):base.leaders[k]])) as Structure['leaders']};
+ return {departments,roles,leaders:Object.fromEntries(LEADERS.map(k=>[k,Array.isArray(l[k])?cleanCan(l[k]):base.leaders[k]])) as Structure['leaders']};
 }
 
 /** One person in a company, as stored. `role` is a built-in role or the id of one of their department's. */

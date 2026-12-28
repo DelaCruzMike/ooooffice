@@ -1,24 +1,45 @@
-import {changeTask,createTask,isClosed,maySee,type NewTask,type Task,type TaskAction,type TaskBoard,type TaskPerson} from '../shared/tasks';
-/** Made-up people and tasks for the local preview, with the real rules. Nothing leaves the page. */
-const PEOPLE:TaskPerson[]=[{id:'om',name:'You (manager)',manager:true},{id:'ana',name:'Ana',manager:false},{id:'ben',name:'Ben',manager:false},{id:'cara',name:'Cara',manager:false}];
+import {newStructure} from '../shared/company';
+import {shiftAt,shiftOn,dayOf,weekday,type Routine,type ShiftName} from '../shared/shifts';
+import {LEADS,type Task,type TaskPerson} from '../shared/tasks';
+import {MemoryTasks,taskBoard,taskDesk,taskEvents,taskHistory,updateDesk,updateTasks,type Asking} from '../shared/task-board';
+/** Made-up people, shifts and tasks for the local preview, with the real rules. Nothing leaves the page. */
+const SOCIAL='social-media',person=(id:string,name:string,department:string,role:string,title:string,level:number):TaskPerson=>({id,name,department,role,title,level});
+const smm=(id:string,name:string)=>person(id,name,SOCIAL,'smm','Social Media Manager',2),team=(id:string,name:string,role:string,title:string)=>person(id,name,SOCIAL,role,title,0);
+const PEOPLE:TaskPerson[]=[person('om','You',SOCIAL,'head','Department Head',LEADS),smm('ana','Ana'),smm('ben','Ben'),smm('cara','Cara'),smm('dan','Dan'),team('elle','Elle','editor','Editor'),team('finn','Finn','editor','Editor'),team('gus','Gus','sm-qa','Quality Assurance (QA)'),team('hana','Hana','poster','Poster'),team('iggy','Iggy','poster','Poster'),
+ // Another department: nobody of social media can give them anything.
+ person('ivy','Ivy','it','head','Department Head',LEADS),person('jon','Jon','it','it-help-desk','IT Help Desk',0)];
+const ROUTINES:Record<ShiftName,[number,string,string,Task['priority']][]>={
+ Morning:[[570,'Read the notes of the night shift','What was handed over, what is still open.','High'],[630,'Go through today’s posting calendar','Every account has its posts and captions ready.','Normal'],[780,'Answer comments on the main pages','','Normal'],[960,'Check the drafts for tomorrow','Send back what is missing with a short note.','Normal'],[1110,'Look at the numbers of yesterday’s posts','','Low'],[1230,'Write the notes for the next shift','Done, open, and anything unusual.','High']],
+ Night:[[1290,'Read the notes of the morning shift','What was handed over, what is still open.','High'],[1350,'Check that the evening posts went out','','High'],[90,'Answer comments on the main pages','','Normal'],[240,'Prepare the captions for tomorrow','','Normal'],[420,'Back up the finished videos','','Low'],[510,'Write the notes for the next shift','Done, open, and anything unusual.','High']],
+};
 const hours=(n:number)=>new Date(Date.now()+n*3600000).toISOString();
+export type PreviewWho='om'|'ana'|'elle';
 export class PreviewTasks{
- private tasks:Task[]=[];private next=10001;
- constructor(private me:'om'|'ana'='om'){
-  const add=(owner:string,title:string,details:string,priority:Task['priority'],due:number|null,change:Partial<Task>={})=>{const {task}=createTask({id:'om',role:'owner'},{title,details,priority,owner,deadline:due===null?null:hours(due)},PEOPLE);this.save({...task,...change});};
-  add('ana','Clear the old phone before it is given out','Sign out every account, check that no personal number is still used for recovery, then hand it over at the admin office.','High',-3,{status:'In Progress'});
-  add('ana','Post the holiday schedule in the announcements channel','Working hours stay the same. Remind everyone to double-check the timing of scheduled posts.','Normal',5);
-  add('ben','Update the account status tracker','The remote tool keeps freezing, so take the information from the CRM.','High',8,{status:'Blocked',note:'The remote tool freezes when I open the third account. IT is looking into it.'});
-  add('ben','Finish the video captions','','Normal',10,{status:'For Handoff',nextOwner:'ana',handoffReason:'Continue Next Shift',handoffNotes:'Videos 1 and 4 are done. 2, 3 and 5 still need captions, then send them to QA.'});
-  add('cara','Check next week’s schedule for gaps','Flag any account with less than five days planned.','Urgent',2);
-  add('cara','Collect the equipment checklist','','Low',null,{status:'Done',completedBy:'cara',completedAt:hours(-1),proof:'https://example.com/checklist'});
+ private store=new MemoryTasks(PEOPLE,newStructure().departments.map(({id,name})=>({id,name})));private ready:Promise<void>;
+ constructor(private me:PreviewWho='om'){this.ready=this.fill();}
+ private as(id:string):Asking{const p=PEOPLE.find(p=>p.id===id)!;return {me:{...p,assign:p.level>0},people:PEOPLE};}
+ private async fill(){
+  const now=shiftAt(Date.now()),store=this.store,today=weekday(now.date),day=now.name[0],night=day==='M'?'N':'M',off=[(today+3)%7,(today+4)%7],week=(letter:string,mine:boolean)=>[...'0123456'].map((_,i)=>off.includes(i)!==mine?letter:'-').join('');
+  // Whenever you look, it is Ana's shift.
+  for(const [id,w] of [['ana',week(day,true)],['ben',week(night,true)],['cara',week(day,false)],['dan',week(night,false)]] as const)await store.saveWeek(SOCIAL,id,w);
+  for(const shift of ['Morning','Night'] as const)for(const [i,[due,title,details,priority]] of ROUTINES[shift].entries())await store.saveRoutine(SOCIAL,{code:`DAILY-${shift[0]}-${String(i+1).padStart(3,'0')}`,title,details,priority,due,shift,frequency:'Daily',day:null,active:true,notes:''} satisfies Routine);
+  await store.saveRoutine(SOCIAL,{code:'MONTHLY-M-001',title:'Collect the monthly numbers',details:'',priority:'Normal',due:840,shift:'Morning',frequency:'Monthly',day:28,active:true,notes:''});
+  const ahead=shiftOn(dayOf(Date.now()+3*86400000),day==='M'?'Morning':'Night');await store.addCover(SOCIAL,{date:ahead.date,shift:ahead.name,original:'cara',covering:'ana',reason:'Family visit',active:true});
+  const add=async(owner:string,title:string,details:string,priority:Task['priority'],due:number|null,change:Partial<Task>={},by='om')=>{const {tasks:[t]}=await updateTasks(store,this.as(by),{action:'create',title,details,priority,owner,deadline:due===null?null:hours(due)});if(Object.keys(change).length)await store.save({...t,...change});return t.id;};
+  await add('ana','Clear the old phone before it is given out','Sign out every account, check that no personal number is still used for recovery, then hand it over at the admin office.','High',-3,{status:'In Progress'});
+  await add('ana','Post the holiday schedule in the announcements channel','Working hours stay the same. Remind everyone to double-check the timing of scheduled posts.','Normal',5);
+  await add('ben','Update the account status tracker','The remote tool keeps freezing, so take the information from the CRM.','High',8,{status:'Blocked',note:'The remote tool freezes when I open the third account. IT is looking into it.'});
+  await add('ben','Finish the video captions','','Normal',10,{status:'For Handoff',nextOwner:'ana',handoffReason:'Continue Next Shift',handoffNotes:'Videos 1 and 4 are done. 2, 3 and 5 still need captions, then send them to QA.'});
+  await add('cara','Check next week’s schedule for gaps','Flag any account with less than five days planned.','Urgent',2);
+  await add('cara','Collect the equipment checklist','','Low',null,{status:'Done',completedBy:'cara',completedAt:hours(-1),proof:'https://example.com/checklist'});
+  await add('elle','Cut the three clips for Friday','Vertical, under a minute, captions burned in.','High',20,{},'ana');
+  await taskBoard(store,this.as('ana'));const mine=(await store.list()).filter(t=>t.recurring&&t.owner==='ana');for(const t of mine.slice(0,2))await updateTasks(store,this.as('ana'),{action:'done',id:t.id});
+  const old=await add('dan','Rename the folders of last month','','Low',null);await updateTasks(store,this.as('dan'),{action:'done',id:old});await updateTasks(store,this.as('om'),{action:'verify',id:old});
  }
- private save(t:NewTask&Partial<Task>){this.tasks.push({...t,id:t.id??this.next++,version:1});}
- private get actor(){return {id:this.me,role:this.me==='om'?'owner' as const:'administrator' as const};}
- board():TaskBoard{return {me:this.me,manager:this.me==='om',people:PEOPLE,tasks:this.tasks.filter(t=>maySee(t,this.actor)&&(!isClosed(t)||t.updatedAt>hours(-36)))};}
- act(d:Record<string,unknown>){
-  if(d.action==='create')this.save(createTask(this.actor,d,PEOPLE).task);
-  else{const i=this.tasks.findIndex(t=>t.id===d.id);if(i<0)throw new Error('That task is no longer there.');this.tasks[i]=changeTask(this.tasks[i],this.actor,d.action as TaskAction,d,PEOPLE).task;}
-  return this.board();
- }
+ private async run<T>(f:(store:MemoryTasks,who:Asking)=>Promise<T>):Promise<T>{await this.ready;return structuredClone(await f(this.store,this.as(this.me)));}
+ load=()=>this.run((s,w)=>taskBoard(s,w));
+ act=(d:Record<string,unknown>)=>this.run(async(s,w)=>{await updateTasks(s,w,d);return taskBoard(s,w);});
+ desk=(d:Record<string,unknown>)=>this.run(async(s,w)=>{if(d.action!==undefined)await updateDesk(s,w,d);return taskDesk(s,w,{department:d.department});});
+ history=(d:Record<string,unknown>)=>this.run((s,w)=>taskHistory(s,w,d));
+ events=(id:number)=>this.run((s,w)=>taskEvents(s,w,id));
 }

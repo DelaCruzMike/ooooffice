@@ -10,11 +10,10 @@ export const PERMISSIONS=[
  {id:'links',group:'Company',name:'Edit work links',about:'The links on the desks.',leaders:true},
  {id:'every-floor',group:'Office',name:'Enter every floor and room',about:'Also rooms that are kept for one department.',leaders:false},
  {id:'rooms',group:'Office',name:'Manage rooms on their floors',about:'Name, who may enter, voice, doors.',leaders:false},
- {id:'tasks',group:'Work',name:'Use the task dashboard',about:'See and do their own tasks, and hand them over.',leaders:false},
- {id:'tasks-assign',group:'Work',name:'Hand out and check tasks',about:'Create tasks for others, check them and close them.',leaders:false},
+ {id:'tasks-assign',group:'Work',name:'Hand out and check tasks',about:'For the people below them in their own department. Never upwards, never in another department.',leaders:false},
 ] as const;
 export type Permission=typeof PERMISSIONS[number]['id'];
 export const ALL:readonly Permission[]=PERMISSIONS.map(p=>p.id);
 export const OPEN_PERMISSIONS:readonly Permission[]=PERMISSIONS.filter(p=>!p.leaders).map(p=>p.id);
 /** May they? People from before permissions existed (tests, the local preview) go by their level. */
-export const may=(p:{role:Role;can?:Permission[];approved?:boolean},permission:Permission)=>p.approved!==false&&(p.can?p.can.includes(permission):p.role==='owner'||p.role==='administrator'&&permission!=='tasks-assign');
+export const may=(p:{role:Role;can?:Permission[];approved?:boolean},permission:Permission)=>p.approved!==false&&(p.can?p.can.includes(permission):p.role!=='member');

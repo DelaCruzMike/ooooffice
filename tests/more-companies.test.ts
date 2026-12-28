@@ -64,6 +64,12 @@ test('every route works on the office of whoever is asking, and the new database
  assert.ok(index.indexOf("'/api/admin/companies'")>index.indexOf("app.use('/api/admin'"));
  const sql=readFileSync('supabase/migrations/20261229090000_more_companies.sql','utf8');for(const f of ['add_company_owner(text, text)','add_company(text, text, text)','save_company(text, jsonb, integer, jsonb)'])assert.ok(sql.includes(`revoke all on function public.${f} from public, anon, authenticated;`),f);assert.doesNotMatch(sql,/@/,'no addresses in a public repository');assert.doesNotMatch(sql,/security definer/);
 });
+test('tasks, shifts and recurring tasks of a company never leave it',()=>{
+ const code=readFileSync('server/tasks.ts','utf8'),asks=[...code.matchAll(/\.from\((?:'(\w+)'|table)\)[^;]*;/g)];assert.ok(asks.length>12);
+ // The history of one task is asked for by its number, after the task itself was found in this company.
+ for(const [ask,table] of asks)if(table!=='task_log')assert.ok(ask.includes('company: this.company')||ask.includes("eq('company', this.company)"),ask);
+ assert.ok(code.includes("eq('tasks.company', this.company)"));assert.match(readFileSync('shared/task-board.ts','utf8'),/if \(!task \|\| !maySee\(task, me, people\)\) throw[^;]*;\n  const events = await store\.events/);
+});
 test('the preview of the page about companies works, and the showroom has none and shows no real company',async()=>{
  const {PreviewCompany}=await import('../src/preview-company');
  const mine=new PreviewCompany(),view=await mine.load();assert.equal(view.runsApp,true);assert.equal((await mine.companies({action:'add',name:'Sunny Side Agency',owner:'tia@example.com'})).at(-1)!.id,'sunny-side-agency');assert.equal((await new PreviewCompany('head').load()).runsApp,false);
