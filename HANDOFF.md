@@ -607,3 +607,12 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - Not checked: installing on a real phone, Google sign-in inside the installed app, whether mail to support@ooooffice.org arrives (Cloudflare's mail records are live).
 - Every push to `main` makes a new build, so everybody in the office gets the update message, also for notes only. Keep notes on a branch until the next real release (this entry too).
 - Roll back to `3f31c20` (protocol 15), website and server together; the new table and function can stay.
+
+## 2026-12-29 — RELEASED: admin console, game-like settings, more companies
+
+- Live: `main` `994b76b`, protocol 17. Everything that was waiting went out together: smooth stopping, lift panel and jumping while moving on phones; admin console with pop-ups, four departments and roles per department, no reports; settings like a game's; an own office per company, the page Companies and the showroom.
+- Order: migrations `company_admin` and `more_companies` (tried first with made-up people in a transaction that failed on purpose, so nothing was kept), `APP_OWNER_EMAIL` on Render (two accounts), push to `main`, Render `dep-dcpem9btqb8s73ak0o10`, Pages run 52404904712.
+- Checked live, without a login: `/health` 17 with accounts and voice ready, `/companies`, every closed route answers 401 and opening an office from a browser 403, lobby and company picker, showroom with its console, app page and `ooooffice.apk`, no console or server errors. The people in the database kept their access: administrators became social media managers for the whole company, Posters a role in Social Media / Marketing.
+- Tests: 246; stress test with 50 people passed (longest gap 145 ms and 174 ms in two runs).
+- Not checked: anything behind a real Google login (admin console, page Companies, saving links and room settings), voice between two people, real phones, a real second company.
+- Roll back to `dd3b172` (protocol 16), website and server together; the new table, columns and functions can stay, the older server ignores them.
