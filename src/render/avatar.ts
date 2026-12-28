@@ -24,7 +24,7 @@ export class AvatarRig {
  root:TransformNode;torso:TransformNode;head:TransformNode;leftArm:TransformNode;rightArm:TransformNode;leftElbow:TransformNode;rightElbow:TransformNode;leftLeg:TransformNode;rightLeg:TransformNode;leftKnee:TransformNode;rightKnee:TransformNode;heart:TransformNode;headset:TransformNode;shadow:Mesh;label:Mesh;body:Mesh;private skeleton:Skeleton;private faded=false;appearance:string;
  constructor(public art:OfficeArt,p:Player,myId:string){
  const c=p.avatar.cosmetics||{},a={...p.avatar,style:c.hairstyle&&c.hairstyle!=='legacy'?'crop':p.avatar.style,top:c.topStyle&&c.topStyle!=='legacy'?'tshirt':p.avatar.top},scene=art.scene;this.appearance=appearanceOf(p);
- this.root=new TransformNode(`person-${p.id}`,scene);this.root.position.set(p.x,p.y,p.z);this.root.rotation.y=p.rotation;
+ this.root=new TransformNode(`person-${p.id}`,scene);this.root.position.set(p.x,p.y,p.z);this.height=p.y;this.root.rotation.y=p.rotation;
  this.root.scaling.set(c.build==='slim'?.9:c.build==='broad'?1.1:1,c.height==='short'?.95:c.height==='tall'?1.05:1,1);
  const nodes:TransformNode[]=[];for(const j of JOINTS){const n=new TransformNode(j.name,scene);n.parent=j.parent<0?this.root:nodes[j.parent];n.position.set(...j.at);nodes.push(n);}
  [this.torso,,this.head,this.leftArm,this.rightArm,this.leftElbow,this.rightElbow,this.leftLeg,this.rightLeg,this.leftKnee,this.rightKnee]=nodes;
@@ -159,10 +159,11 @@ export class AvatarRig {
  // Other people and staff arrive ten times a second: glide over the whole gap instead of hopping. You are exactly where your own prediction puts you, like the camera.
  const follow=p.id===myId?1:Math.min(1,dt*8);this.root.position.x+=(p.x-this.root.position.x)*follow;this.root.position.z+=(p.z-this.root.position.z)*follow;
  const angle=Math.atan2(Math.sin(p.rotation-this.root.rotation.y),Math.cos(p.rotation-this.root.rotation.y));this.root.rotation.y+=angle*Math.min(1,dt*16);
- this.root.position.y=p.y;
+ // Stairs: other people glide from step to step. Your own height is already smooth (prediction.ts); jumps are followed exactly.
+ const rise=p.y-this.height;this.height=p.id===myId||!p.grounded||p.seat||p.bed||Math.abs(rise)>.45?p.y:this.height+rise*Math.min(1,dt*12);this.root.position.y=this.height;
  // Far away, joints move every third frame, by the time that has passed since; the height keeps following in between.
  this.waited+=dt;if(distance>18&&frame%3){this.root.position.y+=this.bob;return;}const since=Math.min(.1,this.waited);this.waited=0;this.root.rotation.x=0;this.root.rotation.z=0;
- this.pose(p,t);this.alive(p,t+this.offset,since);this.smooth(since);this.bob=this.root.position.y-p.y;
+ this.pose(p,t);this.alive(p,t+this.offset,since);this.smooth(since);this.bob=this.root.position.y-this.height;
  }
  /** Where every joint should be for what this person is doing. */
  private pose(p:Player,t:number){
@@ -181,7 +182,7 @@ export class AvatarRig {
  if(p.emote==='kiss'){this.rightArm.rotation.x=e<.9?-1.15:-.7;this.rightElbow.rotation.x=e<.9?-1.25:-.15;this.heart.setEnabled(e>.7&&e<2.35);this.heart.position.set(.1,1.7+(e-.7)*.12,.4+Math.max(0,e-.7)*.65);this.heart.scaling.setAll(.6+Math.min(1,e)*.6);}
  if(['groove','shuffle','disco'].includes(p.emote)){const disco=p.emote==='disco',shuffle=p.emote==='shuffle',beat=Math.sin(e*(shuffle?10:6));this.root.position.y=p.y+Math.abs(beat)*.07;this.root.rotation.z=beat*.07;this.leftArm.rotation.z=.55+beat*.3;this.rightArm.rotation.z=disco?2.3:-.55-beat*.3;this.leftElbow.rotation.x=-1;this.rightElbow.rotation.x=disco?-.2:-1;this.leftLeg.rotation.x=beat*(shuffle?.5:.15);this.rightLeg.rotation.x=-beat*(shuffle?.5:.15);this.root.rotation.y+=disco?Math.sin(e*3)*.2:0;}
  }
- private offset=Math.random()*6;private phase=0;private speed=0;private waited=0;private bob=0;private last=new Vector3();private shown=new Map<TransformNode,Vector3>();
+ private offset=Math.random()*6;private phase=0;private speed=0;private waited=0;private bob=0;private height=0;private last=new Vector3();private shown=new Map<TransformNode,Vector3>();
  /** The walk, breathing and small shifts of weight on top of the plain poses. */
  private alive(p:Player,t:number,dt:number){
   const at=this.root.position,step=Math.hypot(at.x-this.last.x,at.z-this.last.z)/Math.max(dt,.001);this.last.copyFrom(at);this.speed+=(Math.min(step,9)-this.speed)*Math.min(1,dt*8);
@@ -192,7 +193,8 @@ export class AvatarRig {
   if(p.moving){// Knees lift as the leg swings through, the shoulders turn against the hips, and running leans in.
    const fast=Math.min(1,Math.max(0,(this.speed-3)/5)),reach=.44+fast*.3;this.phase+=dt*(8.6+fast*3.4);const s=Math.sin(this.phase),q=Math.cos(this.phase);
    for(const [hip,knee,a,b] of [[this.leftLeg,this.leftKnee,s,q],[this.rightLeg,this.rightKnee,-s,-q]] as const){const swing=Math.max(0,b);hip.rotation.set(-a*reach-.05-swing*.16,0,0);knee.rotation.set(.1+Math.pow(swing,1.4)*(.75+fast*.6)+Math.max(0,-a)*.1,0,0);}
-   at.y+=Math.cos(this.phase*2)*.016-.012;this.torso.rotation.set(.02+fast*.12,s*.1,-q*.018);this.head.rotation.x-=fast*.1;this.head.rotation.y-=s*.06;
+   // The body stays at one height: the camera does too, so even a small bounce looks like shaking.
+   this.torso.rotation.set(.02+fast*.12,s*.1,-q*.018);this.head.rotation.x-=fast*.1;this.head.rotation.y-=s*.06;
    const arm=.4+fast*.4,bend=.24+fast*.95;if(p.emote!=='clap'){this.leftArm.rotation.set(s*arm,0,.06);this.leftElbow.rotation.set(-bend-Math.max(0,-s)*.28,0,0);}if(!p.emote){this.rightArm.rotation.set(-s*arm,0,-.06);this.rightElbow.rotation.set(-bend-Math.max(0,s)*.28,0,0);}
    return;}
   const sway=Math.sin(t*.45);this.torso.rotation.z=sway*.012;this.torso.rotation.y=Math.sin(t*.31)*.025;this.head.rotation.y+=Math.sin(t*.23)*.06;

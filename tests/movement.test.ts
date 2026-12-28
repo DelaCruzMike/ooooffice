@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {OfficeEngine} from '../shared/engine';
-import {DEFAULT_AVATAR,SPRINT_SPEED,entrance,type MoveInput,type Player} from '../shared/world';
-import {allRooms,floorCanStand,floorConfig,floorRoomAt,type FloorId} from '../shared/building';
+import {DEFAULT_AVATAR,SPRINT_SPEED,entrance,makePlayer,type MoveInput,type Player} from '../shared/world';
+import {auditoriumSpec} from '../shared/department-interiors';
+import {allRooms,floorAuditorium,floorCanStand,floorConfig,floorGroundHeight,floorRoomAt,type FloorId} from '../shared/building';
+import {Mesh,NullEngine,Scene,StandardMaterial} from '@babylonjs/core';
+import {AvatarRig} from '../src/render/avatar';
 import {SnapshotDiffer,applyPatch} from '../shared/sync';
 import {StepQueue,validStep} from '../shared/movement';
 import {Prediction} from '../src/prediction';
@@ -18,6 +21,8 @@ function link(fps:number,floor:FloorId,at:{x:number;z:number},seed=7){const rnd=
   return v;}};}
 /** Somewhere on this floor with nothing within two and a half metres. */
 function openFloor(floor:FloorId){const b=floorConfig(floor).bounds;for(let x=b.x-b.w/2;x<b.x+b.w/2;x++)for(let z=b.z-b.d/2;z<b.z+b.d/2;z++){let ok=Boolean(floorRoomAt({x,z},floor));for(let r=0;r<=2.7&&ok;r+=.3)for(let a=0;a<6.3&&ok;a+=.25)ok=floorCanStand({x:x+Math.cos(a)*r,z:z+Math.sin(a)*r},floor);if(ok)return {x,z};}throw new Error('no open floor');}
+/** The foot of the seat rows on a floor, just beside an aisle, and the way up: there the ground goes up in steps. */
+function stairs(floor:FloorId){const r=floorAuditorium(floor)!,a=auditoriumSpec(r);for(const aisle of a.aisles)for(const side of[1,-1])for(let off=a.aisleWidth/2+.05;off<a.aisleWidth/2+.6;off+=.05){const x=r.x+aisle+side*off,z=r.z+a.firstRow-a.pitch/2-.6;let ok=true;for(let d=0;d<=6&&ok;d+=.05)ok=floorCanStand({x,z:z+d},floor);if(ok)return {from:{x,z},way:{x:0,z:1} as MoveInput};}throw new Error('no steps');}
 const RUN=(t:number):MoveInput=>({x:Math.sin(t/250),z:Math.cos(t/250),sprint:true}),STILL:MoveInput={x:0,z:0};
 
 test('stopping after a run: you stay exactly where you stopped, on slow and fast phones and computers',()=>{
@@ -63,4 +68,22 @@ test('the lift: closed doors stop you on both sides, open doors let you walk in 
  l.e.elevator.state.floor='4';l.e.elevator.open();while(l.t<3700)l.frame(STILL);while(l.t<4300)v=l.frame({x:-1,z:0});assert.equal(l.s.inElevator,true);while(l.t<4900)v=l.frame(STILL);assert.equal(v.inElevator,true);
  const at=v.x;while(l.t<5300)v=l.frame({x:1,z:0});assert.ok(v.x>at+.2,'walking about in the lift');
  while(l.t<7200&&l.s.inElevator)v=l.frame({x:0,z:1});assert.equal(l.s.inElevator,false,'walked out');while(l.t<8000)v=l.frame(STILL);assert.equal(v.inElevator,false);assert.ok(Math.hypot(v.x-l.s.x,v.z-l.s.z)<.01);
+});
+
+test('walking on level floor never moves you up or down, and stairs are climbed smoothly',()=>{
+ const o=openFloor('4'),l=link(60,'4',{x:o.x-2.1,z:o.z}),y=l.s.y;for(const sprint of[false,true])for(const until=l.t+1200;l.t<until;)assert.equal(l.frame({...RUN(l.t),sprint}).y,y);
+ // Straight up the auditorium steps: the ground jumps, the picture does not.
+ const step=stairs('4'),s=link(60,'4',step.from);let before=s.frame(STILL).y,most=0,ground=0,last=floorGroundHeight(s.s,'4');
+ while(s.t<2500){const v=s.frame(step.way),g=floorGroundHeight(v,'4');most=Math.max(most,Math.abs(v.y-before));ground=Math.max(ground,Math.abs(g-last));before=v.y;last=g;}
+ assert.ok(ground>=.14,`these are real steps: ${ground.toFixed(2)} m`);assert.ok(before>.5,`climbed to ${before.toFixed(2)} m`);assert.ok(most<ground*.45,`${most.toFixed(3)} m in one picture`);
+});
+
+test('the body stays at one height while the legs walk or run',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),material=()=>new StandardMaterial('m',scene),art={scene,peopleMaterial:material,shadowMaterial:material,fallMaterial:material,text:()=>new Mesh('text',scene)};
+ const p={...makePlayer('a','Ann'),moving:true},rig=new AvatarRig(art as never,p,'a');let swing=0;
+ for(const speed of[2.4,6])for(let i=0;i<240;i++){p.z+=speed/60;rig.update(p,i/60,1/60,'a',p,i);assert.equal(rig.root.position.y,0);swing=Math.max(swing,Math.abs(rig.leftLeg.rotation.x));}
+ assert.ok(swing>.3,'the legs do move');
+ // Somebody else on the stairs: their height arrives in steps too.
+ const other={...makePlayer('b','Ben'),x:p.x+1,z:p.z,moving:true},there=new AvatarRig(art as never,other,'a');let last=0;for(let i=0;i<180;i++){if(i%30===0&&i<120)other.y+=.25;there.update(other,i/60,1/60,'a',p,i);assert.ok(there.root.position.y-last<.06);last=there.root.position.y;}assert.ok(last>.95);
+ engine.dispose();
 });

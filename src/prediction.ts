@@ -13,15 +13,15 @@ export class Prediction{
  private p:Player|null=null;private around:Surroundings={locks:{},doors:{},roomSettings:{}};
  private held:Step=[...STANDING];private open=0;private quiet=true;
  private n=0;private waiting:Taken[]=[];private last:Taken|null=null;private out:Step[]=[];private sentAt=0;
- private glide={x:0,y:0,z:0};
- reset(){this.p=null;this.waiting=[];this.last=null;this.out=[];this.glide={x:0,y:0,z:0};this.held=[...STANDING];this.open=0;this.quiet=true;}
+ private glide={x:0,y:0,z:0};/** The height you were last drawn walking on, for a smooth way up and down stairs. */private ground:number|null=null;
+ reset(){this.p=null;this.ground=null;this.waiting=[];this.last=null;this.out=[];this.glide={x:0,y:0,z:0};this.held=[...STANDING];this.open=0;this.quiet=true;}
  /** News from the server. `fresh`: a complete picture (just joined or reconnected), so nothing older counts any more. */
  update(s:Snapshot,id:string,own?:Own,fresh=false){
   const now=s.players.find(p=>p.id===id);if(!now){this.reset();return;}this.around={locks:s.locks,doors:s.doors,roomSettings:s.roomSettings};
   const old=this.p,moved=!old||old.floor!==now.floor||old.inElevator!==now.inElevator||old.seat!==now.seat||old.bed!==now.bed;
   if(fresh){this.waiting=[];this.last=null;this.out=[];}
   if(old&&!moved){const{x,z,y,vy,rotation,grounded,moving,room}=old;this.p={...now,x,z,y,vy,rotation,grounded,moving,room};}
-  else{this.p={...now};this.held=[...STANDING];this.open=0;this.quiet=true;this.glide={x:0,y:0,z:0};if(own)this.place(own);}
+  else{this.p={...now};this.held=[...STANDING];this.open=0;this.quiet=true;this.glide={x:0,y:0,z:0};this.ground=null;if(own)this.place(own);}
   if(!own)return;
   while(this.waiting.length&&this.waiting[0].n<=own[0])this.last=this.waiting.shift()!;
   if(moved||fresh){this.again();return;}
@@ -30,7 +30,7 @@ export class Prediction{
   if(here&&Math.abs(here.x-own[1]/1000)<CLOSE&&Math.abs(here.z-own[2]/1000)<CLOSE&&Math.abs(here.y-own[3]/1000)<CLOSE*2)return;
   const before=this.shown();this.place(own);this.again();const after=this.shown();
   this.glide={x:this.glide.x+before.x-after.x,y:this.glide.y+before.y-after.y,z:this.glide.z+before.z-after.z};
-  if(Math.hypot(this.glide.x,this.glide.z)>3)this.glide={x:0,y:0,z:0};
+  if(Math.hypot(this.glide.x,this.glide.z)>3)this.glide={x:0,y:0,z:0};this.ground=null;
  }
  private place(own:Own){Object.assign(this.p!,{x:own[1]/1000,z:own[2]/1000,y:own[3]/1000,vy:own[4]/1000,grounded:own[5]===1});this.last={n:own[0],step:STANDING,x:own[1]/1000,z:own[2]/1000,y:own[3]/1000};}
  /** Walks the steps the server has not answered yet once more. */
@@ -54,7 +54,8 @@ export class Prediction{
    if(this.open>=STEP||other){this.finish();if(!(this.quiet&&still))this.quiet=false;this.held=next;}
   }
   const fade=Math.exp(-dt*11);for(const k of['x','y','z'] as const)this.glide[k]=Math.abs(this.glide[k])<.002?0:this.glide[k]*fade;
-  const v=this.shown();if(this.quiet&&next[3]!==null)v.rotation=next[3]/1000;return {...v,x:v.x+this.glide.x,y:Math.max(v.y+this.glide.y,v.y-.5),z:v.z+this.glide.z};}
+  const v=this.shown(),rise=v.grounded&&this.ground!==null?v.y-this.ground:0;if(Math.abs(rise)<.45)this.glide.y-=rise;this.ground=v.grounded?v.y:null;
+  if(this.quiet&&next[3]!==null)v.rotation=next[3]/1000;return {...v,x:v.x+this.glide.x,y:Math.max(v.y+this.glide.y,v.y-.5),z:v.z+this.glide.z};}
  /** The steps to send now, if any: about twenty times a second, and at once when you stop. */
  take(now:number):Steps|null{if(!this.out.length||now-this.sentAt<45&&!this.quiet)return null;this.sentAt=now;const s=this.out;this.out=[];return {n:this.n-s.length+1,s};}
 }
