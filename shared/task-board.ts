@@ -22,6 +22,8 @@ export interface TaskStore {
   /** Saves only if nobody changed the task in between; otherwise null. */
   save(task: Task): Promise<Task | null>;
   log(entries: TaskLog[]): Promise<void>;
+  /** Tasks with a number and a past of their own (shared/task-import.ts). Those that are here already are left alone; says how many are new. */
+  bring(tasks: Task[], events: (TaskLog & { at: string })[]): Promise<number>;
   people(): Promise<TaskPerson[]>;
   departments(): Promise<{ id: string; name: string }[]>;
   plan(department: string): Promise<Plan>;
@@ -47,6 +49,10 @@ export class MemoryTasks implements TaskStore {
   async addOnce(tasks: NewTask[]) { const made = []; for (const t of tasks) if (![...this.tasks.values()].some(x => x.recurring === t.recurring && x.department === t.department)) made.push(await this.add(t)); return made; }
   async save(task: Task) { if (this.tasks.get(task.id)?.version !== task.version) return null; const t = { ...task, version: task.version + 1 }; this.tasks.set(t.id, t); return { ...t }; }
   async log(entries: TaskLog[]) { this.entries.push(...entries.map(e => ({ ...e, at: new Date().toISOString() }))); }
+  async bring(tasks: Task[], events: (TaskLog & { at: string })[]) {
+    const have = new Set([...this.tasks.values()].filter(t => t.recurring).map(t => t.department + t.recurring)), fresh = tasks.filter(t => !this.tasks.has(t.id) && !(t.recurring && have.has(t.department + t.recurring))), ids = new Set(fresh.map(t => t.id));
+    for (const t of fresh) this.tasks.set(t.id, { ...t }); this.entries.push(...events.filter(e => ids.has(e.taskId))); return fresh.length;
+  }
   async people() { return this.known; }
   async departments() { return this.parts; }
   async plan(department: string) { return this.plans.get(department) ?? { department, ...NOBODY }; }
@@ -58,7 +64,7 @@ export class MemoryTasks implements TaskStore {
   async endCover(department: string, id: number) { this.change(department, p => ({ covers: p.covers.map(c => c.id === id ? { ...c, active: false } : c) })); }
   async history(q: HistoryQuery) {
     const has = (t: Task, id: string) => t.owner === id || t.completedBy === id, words = q.text.toLowerCase();
-    const found = [...this.tasks.values()].filter(t => isClosed(t) && (!q.department || t.department === q.department) && (!q.mine || has(t, q.mine) || t.createdBy === q.mine) && (!q.person || has(t, q.person)) && t.title.toLowerCase().includes(words)).sort((a, b) => Date.parse(b.completedAt || b.updatedAt) - Date.parse(a.completedAt || a.updatedAt) || b.id - a.id);
+    const found = [...this.tasks.values()].filter(t => isClosed(t) && (!q.department || t.department === q.department) && (!q.mine || has(t, q.mine) || t.createdBy === q.mine) && (!q.person || has(t, q.person)) && t.title.toLowerCase().includes(words)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id - a.id);
     return { tasks: found.slice(q.page * PAGE, (q.page + 1) * PAGE).map(t => ({ ...t })), more: found.length > (q.page + 1) * PAGE };
   }
   async events(taskId: number) { return this.entries.filter(e => e.taskId === taskId).map(({ taskId: _, ...e }) => e); }
@@ -109,7 +115,7 @@ export async function updateTasks(store: TaskStore, { me, people }: Asking, body
   await noted(store, [entry(saved, me.id, action, before)]);
   return { tasks: [saved], boards: boardsTouched(saved, before), tell };
 }
-async function deskOf(store: TaskStore, me: TaskPerson, wanted: unknown) {
+export async function deskOf(store: TaskStore, me: TaskPerson, wanted: unknown) {
   const all = await store.departments(), mine = all.filter(d => inScope(me, d.id)), department = mine.find(d => d.id === wanted)?.id ?? mine[0]?.id ?? '';
   if (wanted !== undefined && wanted !== '' && wanted !== department) throw new NotAllowed('You can only see the shifts of your own department.');
   return { department, departments: mine, plan: await store.plan(department) };

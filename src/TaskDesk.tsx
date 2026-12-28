@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useState,type FormEvent,type ReactNode} from 'react';
-import {ClipboardList,Pencil,Plus,Search,X} from 'lucide-react';
-import {isIncoming,isOpen,isOverdue,LEADS,PRIORITIES,sortTasks,taskCounts,type Task,type TaskBoard,type TaskDesk as Desk,type TaskHistory} from '../shared/tasks';
+import {ClipboardList,FileInput,Pencil,Plus,Search,X} from 'lucide-react';
+import {isClosed,isIncoming,isOpen,isOverdue,LEADS,PRIORITIES,sortTasks,taskCounts,type Task,type TaskBoard,type TaskDesk as Desk,type TaskHistory} from '../shared/tasks';
 import {clock,dayOf,onShift,sameShift,shiftAfter,shiftAt,shiftOn,weekday,type Cover,type Routine,type ShiftName} from '../shared/shifts';
 import {dueText,namer,TaskCard,timeText,type TaskSource} from './TaskPanel';
 import {Popup} from './Popup';
+import {partsOf,readTaskFile,type TaskFile} from '../shared/task-import';
 type Page='overview'|'shifts'|'routines'|'history';
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],LETTER:Record<string,string>={M:'Morning','N':'Night','-':'Off'};
 const dateText=(date:string)=>new Date(date).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
@@ -18,7 +19,7 @@ export function TaskDesk({source,changed,notice,close}:{source:TaskSource;change
  const pages:[Page,string][]=[...board&&board.me.assign?[['overview','Overview']] as [Page,string][]:[],...desk?[['shifts','Shifts'],['routines','Recurring tasks']] as [Page,string][]:[],['history','History']],page=chosen??pages[0][0],shared={error,busy,change};
  return <div className="admin-console task-desk">
   <header className="admin-bar"><span className="admin-logo"><ClipboardList size={19}/></span><h2>Tasks</h2>{desk&&desk.departments.length>1?<select aria-label="Department" value={desk.department} onChange={e=>{source.desk({department:e.target.value}).then(setDesk,x=>setError((x as Error).message));}}>{desk.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>:desk&&<span className="admin-company">{desk.departments[0]?.name}</span>}<nav aria-label="Tasks">{board&&pages.map(([id,name])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>{setPage(id);setError('');}}>{name}</button>)}</nav><button className="admin-close" aria-label="Close" onClick={close}><X size={20}/></button></header>
-  <div className="admin-page">{!board?error?<Problem text={error}/>:<p className="muted">Loading…</p>:page==='overview'?<Overview board={board} desk={desk} {...{busy,act,source}}/>:page==='shifts'&&desk?<Shifts desk={desk} {...shared}/>:page==='routines'&&desk?<Routines desk={desk} {...shared}/>:<History board={board} {...{busy,act,source}}/>}{page==='overview'||page==='history'?<Problem text={board?error:''}/>:null}</div>
+  <div className="admin-page">{!board?error?<Problem text={error}/>:<p className="muted">Loading…</p>:page==='overview'?<Overview board={board} desk={desk} {...{busy,act,source}}/>:page==='shifts'&&desk?<Shifts desk={desk} {...shared}/>:page==='routines'&&desk?<Routines desk={desk} {...shared}/>:<History board={board} {...{busy,act,source}} brought={()=>{notice('The tasks are in the office.');void load();}}/>}{page==='overview'||page==='history'?<Problem text={board?error:''}/>:null}</div>
  </div>;
 }
 type Shared={error:string;busy:boolean;change:(d:Record<string,unknown>,said:string)=>Promise<boolean>};
@@ -78,13 +79,29 @@ function RoutineForm({routine:r,error,busy,save,remove,close}:{routine:Routine|n
   <div className="admin-buttons"><button className="button primary" disabled={busy}>Save</button>{r&&(sure?<span className="admin-sure">Remove it for good? <button type="button" className="button small danger" disabled={busy} onClick={()=>void remove(r.code)}>Remove</button><button type="button" className="button small" onClick={()=>setSure(false)}>Keep</button></span>:<button type="button" className="button" onClick={()=>setSure(true)}>Remove…</button>)}</div></form></Popup>;
 }
 /** Finished and cancelled tasks, newest first. */
-function History({board,busy,act,source}:{board:TaskBoard}&Acts){
+function History({board,busy,act,source,brought}:{board:TaskBoard;brought:()=>void}&Acts){
+ const[bringing,setBringing]=useState(false);
  const[found,setFound]=useState<TaskHistory|null>(null),[text,setText]=useState(''),[person,setPerson]=useState(''),[error,setError]=useState(''),[shown,setShown]=useState(0),[page,setPage]=useState(0),[again,setAgain]=useState(0),all=board.me.assign&&board.me.level>=LEADS;
  useEffect(()=>{let stale=false;const t=setTimeout(()=>source.history({text,person,page}).then(h=>{if(!stale){setFound(before=>page&&before?{...h,tasks:[...before.tasks.filter(b=>!h.tasks.some(t=>t.id===b.id)),...h.tasks],people:[...before.people,...h.people]}:h);setError('');}},e=>{if(!stale)setError((e as Error).message);}),text?250:0);return()=>{stale=true;clearTimeout(t);};},[source,text,person,page,again]);
  const people=[...board.people,...found?.people??[]],name=namer(people),pick=[...new Map((board.people.filter(p=>p.level<board.me.level||p.id===board.me.id)).map(p=>[p.id,p])).values()];
- return <><Title name="History" about={all?'Every finished and cancelled task of the department. Something was marked done but is not? Open it and return it.':'The tasks you finished or handed out.'}/>
+ return <><Title name="History" about={all?'Every finished and cancelled task of the department. Something was marked done but is not? Open it and return it.':'The tasks you finished or handed out.'}>{board.me.role==='owner'&&<button className="button" onClick={()=>setBringing(true)}><FileInput size={16}/>Bring in tasks</button>}</Title>
   <div className="admin-tools"><label className="admin-search"><Search size={15}/><input type="search" aria-label="Find a task" placeholder="Find a task by its name" value={text} onChange={e=>{setText(e.target.value);setPage(0);}}/></label>{all&&<select aria-label="Whose tasks" value={person} onChange={e=>{setPerson(e.target.value);setPage(0);}}><option value="">Everyone</option>{pick.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}</div><Problem text={error}/>
   {found&&<ul className="task-list history">{found.tasks.map(t=><TaskCard key={t.id} {...{t,name,busy,source}} board={{...board,people}} act={async(d,said)=>{const ok=await act(d,said);if(ok){setPage(0);setAgain(again+1);}return ok;}} shown={shown===t.id} show={()=>setShown(shown===t.id?0:t.id)}/>)}</ul>}
   {found&&!found.tasks.length&&<p className="muted">Nothing found.</p>}{found?.more&&<button className="button" onClick={()=>setPage(page+1)}>Show more</button>}{!found&&!error&&<p className="muted">Loading…</p>}
+  {bringing&&<BringTasks source={source} close={()=>setBringing(false)} done={()=>{setPage(0);setAgain(again+1);brought();}}/>}
  </>;
+}
+/** Everything a team had in a sheet or another program, from one file. */
+function BringTasks({source,close,done}:{source:TaskSource;close:()=>void;done:()=>void}){
+ const[file,setFile]=useState<TaskFile|null>(null),[error,setError]=useState(''),[sent,setSent]=useState<number|null>(null),[result,setResult]=useState<{added:number;known:number}|null>(null);
+ const open=file?file.tasks.filter(t=>!isClosed(t)).length:0,count=(n:number,one:string,more=`${one}s`)=>`${n.toLocaleString()} ${n===1?one:more}`;
+ async function choose(f?:File){setResult(null);setError('');try{setFile(f?readTaskFile(await f.text()):null);}catch(e){setFile(null);setError((e as Error).message);}}
+ async function send(){if(!file||sent!==null)return;const parts=partsOf(file),sum={added:0,known:0};setError('');try{for(const [i,part] of parts.entries()){setSent(i/parts.length);const r=await source.bring(part);sum.added+=r.added;sum.known+=r.known;}setResult(sum);done();}catch(e){setError(`${(e as Error).message}${sum.added?` ${count(sum.added,'task')} came in already; you can safely try again with the same file.`:''}`);}finally{setSent(null);}}
+ return <Popup title="Bring in tasks" about="Tasks, shifts and recurring tasks your team had somewhere else. Nobody gets a message about them." close={()=>{if(sent===null)close();}}><div className="admin-form">
+  {!result&&<label>The file<input type="file" accept=".json,application/json" disabled={sent!==null} onChange={e=>void choose(e.target.files?.[0])}/></label>}
+  {file&&!result&&<dl className="task-file">{([[`Open tasks`,open],['Finished tasks',file.tasks.length-open],['Recurring tasks',file.routines.length],['People with shifts',file.rota.length],['Shift covers',file.covers.length]] as [string,number][]).map(([label,n])=><div key={label}><dt>{label}</dt><dd>{n.toLocaleString()}</dd></div>)}</dl>}
+  {file&&!result&&<p className="muted">For {file.people.map(p=>p.name).join(', ')}. What is already in the office stays as it is.</p>}
+  {result&&<p>{count(result.added,'task')} came in{result.known?`; ${count(result.known,'was','were')} here already`:''}.</p>}
+  {sent!==null&&<progress aria-label="Progress" value={sent}/>}<Problem text={error}/>
+  <div className="admin-buttons">{result?<button className="button primary" onClick={close}>Done</button>:<><button className="button primary" disabled={!file||sent!==null} onClick={()=>void send()}>{sent===null?'Bring them in':'One moment…'}</button><button className="button" disabled={sent!==null} onClick={close}>Cancel</button></>}</div></div></Popup>;
 }

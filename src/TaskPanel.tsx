@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Check,ChevronDown,ChevronRight,CircleAlert,ClipboardList,ExternalLink,LoaderCircle,PanelsTopLeft,Plus,RotateCw} from 'lucide-react';
+import type {Brought} from '../shared/task-import';
 import {byTime,HANDOFF_REASONS,PRIORITIES,isClosed,isDoneToday,isDueToday,isIncoming,isOpen,isOverdue,isThisShift,isToCheck,LEADS,manages,mayGive,mayUntick,sortTasks,taskCode,taskCounts,teamsBelow,type Task,type TaskBoard,type TaskDesk,type TaskEvent,type TaskHistory,type TaskPerson} from '../shared/tasks';
 import {sameShift,shiftAt} from '../shared/shifts';
 /** Where the board comes from: the office server, or made-up tasks in the local preview. */
-export type TaskSource={load:()=>Promise<TaskBoard>;act:(d:Record<string,unknown>)=>Promise<TaskBoard>;desk:(d:Record<string,unknown>)=>Promise<TaskDesk>;history:(d:Record<string,unknown>)=>Promise<TaskHistory>;events:(id:number)=>Promise<{events:TaskEvent[];people:TaskPerson[]}>};
+export type TaskSource={load:()=>Promise<TaskBoard>;act:(d:Record<string,unknown>)=>Promise<TaskBoard>;desk:(d:Record<string,unknown>)=>Promise<TaskDesk>;history:(d:Record<string,unknown>)=>Promise<TaskHistory>;events:(id:number)=>Promise<{events:TaskEvent[];people:TaskPerson[]}>;/** One part of a file with tasks from elsewhere (shared/task-import.ts). */bring:(part:Record<string,unknown>)=>Promise<Brought>};
 export type TaskAct=(d:Record<string,unknown>,said?:string)=>Promise<boolean>;
 type Filter='open'|'today'|'overdue'|'blocked'|'handoff'|'verify'|'done';
 const FILTERS:Record<Filter,{label:string;of:(t:Task)=>boolean}>={open:{label:'Open',of:isOpen},today:{label:'Due today',of:t=>isDueToday(t)},overdue:{label:'Overdue',of:t=>isOverdue(t)},blocked:{label:'Blocked',of:t=>t.status==='Blocked'},handoff:{label:'Handoff',of:t=>t.status==='For Handoff'},verify:{label:'To check',of:isToCheck},done:{label:'Done today',of:t=>isDoneToday(t)}};

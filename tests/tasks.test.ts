@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {changeTask,coverTask,createTask,handoverTo,isClosed,isOverdue,manages,mayGive,maySee,mayUntick,sortTasks,SYSTEM,taskCounts,taskPerson,teamsBelow,type Task,type TaskAction,type TaskActor,type TaskPerson} from '../shared/tasks';
 import {MemoryTasks,taskBoard,taskDesk,taskEvents,taskHistory,updateDesk,updateTasks,type Asking} from '../shared/task-board';
+import {bringTasks,partsOf,readTaskFile} from '../shared/task-import';
+import {occurrence,shiftAt} from '../shared/shifts';
 import {asking,nameFrom} from '../server/tasks';
 import {officeAccess,rememberCompany,type Identity} from '../server/services';
 import {accessOf,newStructure} from '../shared/company';
@@ -168,4 +170,21 @@ test('the preview runs on the same rules',async()=>{
  const o=await new PreviewTasks('om').load(),a=new PreviewTasks('ana'),b=await a.load(),e=await new PreviewTasks('elle').load();assert.ok(o.tasks.length>b.tasks.length&&b.tasks.length>e.tasks.length);assert.ok(b.me.assign&&!e.me.assign);assert.ok(!o.people.some(x=>x.department==='it'));
  await assert.rejects(a.act({action:'create',title:'x',owner:'ben'}),/below you/);assert.equal(b.tasks.filter(t=>t.recurring).length>=6,true);
  const incoming=b.tasks.find(t=>t.nextOwner==='ana')!;assert.equal((await a.act({action:'accept',id:incoming.id})).tasks.find(t=>t.id===incoming.id)!.owner,'ana');assert.equal((await a.desk({})).routines.length,13);assert.equal((await a.history({})).tasks.length,2);
+});
+test('an owner can bring in what the team had before: once, with its past, and only for people who are here',async()=>{
+ const T='2026-12-01T02:00:00.000Z',event=(action:string,by:string,toStatus:string)=>({at:T,by,action,fromStatus:null,toStatus,fromOwner:null,toOwner:'ana',notes:''});
+ const old=(id:number,d:Record<string,unknown>={})=>({id,title:`Old ${id}`,details:'',priority:'High',status:'Done',recurring:null,createdBy:'om',primaryOwner:'ana',owner:'ana',nextOwner:null,deadline:T,proof:'',note:'',handoffReason:'',handoffNotes:'',createdAt:T,updatedAt:T,updatedBy:'ana',lastAction:'done',completedBy:'ana',completedAt:T,verifiedBy:null,verifiedAt:null,events:[event('create','om','New'),event('done','ana','Done')],...d});
+ const now=shiftAt(Date.now()),letter=now.name[0],due=now.name==='Morning'?600:1290,code=`DAILY-${letter}-001`,r={code,title:'Round',details:'',frequency:'Daily',shift:now.name,priority:'High',due,day:null,active:true,notes:''};
+ const file={format:'ooooffice-tasks',department:SOCIAL,people:[{id:'zoe',name:'Zoe',role:'smm'}],tasks:[old(7),old(8,{status:'Verified',verifiedBy:'om',verifiedAt:T}),old(9,{status:'In Progress',recurring:occurrence(r as never,now),createdBy:SYSTEM,completedBy:null,completedAt:null,events:[event('create',SYSTEM,'New')]}),...Array.from({length:230},(_,i)=>old(100+i,{recurring:`DAILY-M-001-${20260101+i}`}))],routines:[r],rota:[{person:'ana',week:letter.repeat(7)},{person:'ben',week:'-------'}],covers:[{date:'2026-12-02',shift:'Morning',original:'ana',covering:'ben',reason:'Sick',active:true}]};
+ const store=new MemoryTasks(people,[{id:SOCIAL,name:'Social'},{id:'it',name:'IT'}]),parts=partsOf(readTaskFile(JSON.stringify(file)));assert.equal(parts.length,4);assert.ok(partsOf({...readTaskFile(JSON.stringify(file)),tasks:Array.from({length:90},(_,i)=>old(i+1,{details:'é'.repeat(4000)})) as never}).every(x=>Buffer.byteLength(JSON.stringify(x))<190000),'never more than the server takes');
+ for(const id of ['ana','ed','ivy'])await assert.rejects(bringTasks(store,who(id),parts[0]),/Only an owner/);
+ const send=async()=>{let added=0,known=0;for(const part of parts){const b=await bringTasks(store,who('om'),part);added+=b.added;known+=b.known;assert.equal(b.boards.size>0,part===parts.at(-1));}return [added,known];};
+ assert.deepEqual(await send(),[233,0]);assert.deepEqual(await send(),[0,233],'the same file again changes nothing');
+ const plan=await store.plan(SOCIAL);assert.deepEqual([plan.routines.length,plan.rota.length,plan.covers.length],[1,1,1]);
+ // The running shift: the task that was started in the sheet is the one on the board, not a second one.
+ const board=await taskBoard(store,who('ana'));assert.deepEqual(board.tasks.filter(t=>t.recurring).map(t=>[t.id,t.status]),[[9,'In Progress']]);assert.deepEqual((await taskBoard(store,who('om'))).tasks.map(t=>t.id).sort(),[7,9],'finished but never checked: still to check');
+ assert.deepEqual((await taskEvents(store,who('om'),7)).events.map(e=>[e.action,e.at]),[['create',T],['done',T]]);assert.equal((await taskHistory(store,who('om'),{})).more,true);
+ assert.equal((await updateTasks(store,who('om'),{action:'create',title:'New',owner:'ana'})).tasks[0].id,10001);
+ for(const [part,why] of [[{tasks:[old(1,{owner:'zoe'})]},/Zoe is not in your company yet/],[{tasks:[old(10001)]},/cannot be read/],[{tasks:[old(1,{status:'Whatever'})]},/cannot be read/],[{tasks:[old(1,{completedAt:'soon'})]},/date/],[{tasks:'x'},/cannot be read/],[{tasks:Array(101).fill(old(1))},/cannot be read/],[{rota:[{person:'ivy',week:'MMMMMMM'}]},/not in this department/],[{routines:[{...r,code:'x y'}]},/recurring task/]] as const)await assert.rejects(bringTasks(store,who('om'),{department:SOCIAL,people:file.people,...part}),why);
+ const odd=await bringTasks(store,who('om'),{department:SOCIAL,tasks:[old(1,{proof:'javascript:alert(1)'})]});assert.equal(odd.added,1);assert.equal(store.tasks.get(1)!.proof,'');for(const text of ['','{}','{"format":"other"}'])assert.throws(()=>readTaskFile(text),/not a file with tasks/);
 });

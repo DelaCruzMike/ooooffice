@@ -8,6 +8,7 @@ const FIELDS = Object.values(COLUMNS).join(',');
 type Row = Record<string, unknown>;
 const toRow = (t: Partial<Task>) => Object.fromEntries(Object.entries(t).map(([k, v]) => [COLUMNS[k as keyof Task], v]));
 const toTask = (row: Row) => Object.fromEntries(Object.entries(COLUMNS).map(([k, c]) => [k, row[c]])) as unknown as Task;
+const toLog = (e: TaskLog) => ({ task_id: e.taskId, by_person: e.by, action: e.action, from_status: e.fromStatus, to_status: e.toStatus, from_owner: e.fromOwner, to_owner: e.toOwner, notes: e.notes });
 const tasksOf = (rows: unknown) => (rows as Row[] | null ?? []).map(toTask);
 /** A value inside one of Supabase's written filters. */
 const quoted = (v: string) => `"${v.replace(/[\\"]/g, c => '\\' + c)}"`;
@@ -45,8 +46,22 @@ class SavedTasks implements TaskStore {
     return data ? toTask(data as unknown as Row) : null;
   }
   async log(entries: TaskLog[]) {
-    const { error } = await this.db.from('task_log').insert(entries.map(e => ({ task_id: e.taskId, by_person: e.by, action: e.action, from_status: e.fromStatus, to_status: e.toStatus, from_owner: e.fromOwner, to_owner: e.toOwner, notes: e.notes })));
+    const { error } = await this.db.from('task_log').insert(entries.map(toLog));
     if (error) throw new Error('log');
+  }
+  async bring(tasks: Task[], events: (TaskLog & { at: string })[]) {
+    if (!tasks.length) return 0;
+    const failed = () => new Error('The tasks could not be brought in. Please try again.'), codes = tasks.flatMap(t => t.recurring ?? []);
+    const { data: made, error: unknown } = await this.db.from('tasks').select('recurring').eq('company', this.company).eq('department', tasks[0].department).in('recurring', codes);
+    if (unknown) throw failed();
+    const have = new Set(made.map(t => t.recurring)), rows = tasks.filter(t => !t.recurring || !have.has(t.recurring)); if (!rows.length) return 0;
+    const { data, error } = await this.db.from('tasks').upsert(rows.map(t => ({ ...toRow(t), company: this.company })), { onConflict: 'id', ignoreDuplicates: true }).select('id');
+    if (error) throw failed();
+    const ids = data.map(t => Number(t.id)), theirs = events.filter(e => ids.includes(e.taskId)); if (!theirs.length) return ids.length;
+    // Without their past they would never get it: then they are taken out again, for the next try.
+    const { error: lost } = await this.db.from('task_log').insert(theirs.map(e => ({ ...toLog(e), at: e.at })));
+    if (lost) { await this.db.from('tasks').delete().eq('company', this.company).in('id', ids); throw failed(); }
+    return ids.length;
   }
   /** Everyone who is let in, with the name they chose in the office (or their Google name). */
   async people() {
@@ -83,7 +98,7 @@ class SavedTasks implements TaskStore {
     if (q.mine) ask = ask.or(`owner.eq.${mine},completed_by.eq.${mine},created_by.eq.${mine}`);
     if (q.person) ask = ask.or(`owner.eq.${person},completed_by.eq.${person}`);
     if (q.text) ask = ask.ilike('title', `%${q.text.replace(/[\\%_]/g, c => '\\' + c)}%`);
-    const { data, error } = await ask.order('completed_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).range(q.page * PAGE, (q.page + 1) * PAGE);
+    const { data, error } = await ask.order('updated_at', { ascending: false }).order('id', { ascending: false }).range(q.page * PAGE, (q.page + 1) * PAGE);
     if (error) throw new Error('The history could not be loaded. Please try again.');
     const tasks = tasksOf(data); return { tasks: tasks.slice(0, PAGE), more: tasks.length > PAGE };
   }

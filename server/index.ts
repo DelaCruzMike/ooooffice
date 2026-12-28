@@ -13,15 +13,16 @@ import { authenticate, companyOf, supabase, livekit, voiceToken, validateLinks, 
 import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
 import { asking, taskStoreOf } from './tasks.js';
+import { bringTasks } from '../shared/task-import.js';
 import { taskBoard, taskDesk, taskEvents, taskHistory, updateDesk, updateTasks } from '../shared/task-board.js';
 import { accountStore, deleteAccount } from './account.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
 const app = express(); app.disable('x-powered-by');
 const origins = (process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,http://localhost:5173').split(',').map(s => s.trim());
 app.use(cors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['Authorization', 'Content-Type'] }));
-// A whole company (departments, roles) is the only thing that can be larger than a few lines.
+// Only a whole company (departments, roles) and tasks from elsewhere can be larger than a few lines.
 const small = express.json({ limit: '16kb' }), large = express.json({ limit: '200kb' });
-app.use((req, res, next) => (req.path === '/api/admin/company' ? large : small)(req, res, next));
+app.use((req, res, next) => (['/api/admin/company', '/api/tasks/import'].includes(req.path) ? large : small)(req, res, next));
 // Too many calls from one address: wait a moment (protects the server and the sign-in service).
 // Generous, because a whole team may share one office network and address.
 app.use('/api', (req, res, next) => { if (loadTesting || allow('api:' + clientAddress(req.headers, req.socket.remoteAddress), 300)) next(); else res.status(429).json({ error: 'Too many requests. Please wait a moment.' }); });
@@ -93,6 +94,8 @@ app.post('/api/tasks/desk', wrap(async (req, res) => {
   if (req.body?.action !== undefined) { const { boards, tell } = await updateDesk(taskStore(req), who, req.body); officeOf(req)?.tasksChanged(boards, tell); }
   res.json(await taskDesk(taskStore(req), who, { department: req.body?.department }));
 }));
+// An owner brings in the tasks their team had somewhere else, one part of the file at a time.
+app.post('/api/tasks/import', wrap(async (req, res) => { const { boards, ...brought } = await bringTasks(taskStore(req), await whoAsks(req), req.body || {}); if (boards.size) officeOf(req)?.tasksChanged(boards, []); res.json(brought); }));
 app.post('/api/tasks/history', wrap(async (req, res) => { res.json(await taskHistory(taskStore(req), await whoAsks(req), req.body || {})); }));
 app.post('/api/tasks/events', wrap(async (req, res) => { res.json(await taskEvents(taskStore(req), await whoAsks(req), req.body?.id)); }));
 // The word in the body makes sure nothing but the "delete my account" button can ever do this.

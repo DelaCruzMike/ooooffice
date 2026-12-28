@@ -10,7 +10,7 @@ Ooooffice is a browser-based, multiplayer 3D virtual office for one team (up to 
 
 ## Commands
 
-    npm test                      # node:test suite (246 tests on 2026-12-29)
+    npm test                      # node:test suite (262 tests on 2026-12-29)
     npm run typecheck
     npm run build -- --base=./          # relative paths: works on ooooffice.org and github.io
     npm run dev -- --port 5177    # local preview
@@ -79,7 +79,7 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 ## Admin console
 
 - `src/AdminConsole.tsx` + `admin.css` (toolbar shield, or Settings > Office): an app of its own over about 90% of the screen, with pages Overview, Members, Departments & roles, In the office, Work links. **Every edit is a separate window on top (`Popup`), never a form in the page** (user's decision, 2026-12-29). No reports. Only owners, department heads, floor managers and social media managers can open it; each sees only the people and pages they are responsible for.
-- Four departments, each with its own roles (user's list, 2026-12-29); there are no teams, somebody's job is their role. Sales / Chatting and Admin / HR have no roles of their own yet, on purpose (user, 2026-12-29): their heads add them in the console. Department heads, floor managers and SMMs add and change the roles of their own departments; departments themselves need company-wide access.
+- Four departments, each with its own roles (user's list, 2026-12-29); there are no teams, somebody's job is their role. The roles of Sales / Chatting, Admin / HR and IT come from the company's own employee list (2026-12-29) and are only a starting point: heads change them in the console. Department heads, floor managers and SMMs add and change the roles of their own departments; departments themselves need company-wide access.
 - All rules are in `shared/company.ts` and `shared/permissions.ts`, used by the server, the console and the preview alike. `domain` is what somebody is responsible for: a head or SMM their department, a floor manager the departments on `managedFloors`, anyone with `wide` the whole company. Nobody can change their own access, give more than they have, or touch another leader; only an owner can do that and decide what the leading roles may do. Roles made by an administrator never open the console (permissions marked `leaders` cannot be ticked for them).
 - Check a permission with `may(player,'…')`, never with `role`. `role` (`owner`, `administrator`, `member`) is only kept so the older server and database stay readable (`rowOf`, `memberOf`).
 - "Invite" only gives a Google address access; nothing is emailed. The console offers a text to pass on.
@@ -94,12 +94,15 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 
 ## Task dashboard
 
-- `src/TaskPanel.tsx` (drop-down under the room name, above the map) for whoever has the permission `tasks` (use it) or `tasks-assign` (hand out and check, the operations manager's part). At the start that is SMMs and owners; an owner can change it in the admin console under Departments & roles. Everyone else, and visitors, never see it; the server refuses them too.
-- All rules are in `shared/tasks.ts` (who may do what, statuses, handoff, counts) and follow the team's own task sheet. The OM hands out, edits, verifies, sends back and cancels; the current owner starts, blocks, hands off, adds proof and finishes. A handed-off task stays with its owner until the other person accepts. Unlike the sheet, a finished task no longer counts as open or overdue while it waits for the check.
-- Storage: `server/tasks.ts` and `supabase/migrations/20261226190000_task_board.sql` (tables `tasks`, `task_log`). Applied to the live database on 2026-12-26. Changes reach open boards through the `tasks` message; two people changing one task at once: the second is asked to look again (`version`).
-- The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports.
-- Preview: any `preview-…` link shows the OM's board with made-up tasks; add `&preview-role=smm` for an SMM's. On the local test server, test names starting `om-` / `smm-` get those roles.
-- Not built yet: recurring tasks per shift, shift cover, the schedule, SMMs handing tasks to other teams.
+- `src/TaskPanel.tsx` is the drop-down under the room name; `src/TaskDesk.tsx` the window behind it (Overview, Shifts, Recurring tasks, History). It follows the social media team's own task sheet and its script. Everyone let in has a board; the bar stays away while there is nothing on it for them.
+- **Tasks only go down, inside one's own department (user's decision, 2026-12-29).** `taskLevel` in `shared/tasks.ts`: owner 4, head 3, floor manager and SMM 2, a role with `tasks-assign` 1, everyone else 0. Never up, never to an equal, never to another department; passing on your own task is a handoff. An owner whose department does not exist covers all of them, so give owners a real one.
+- Shifts are Manila time, 9 to 9; a night shift counts for the day it starts on (`shared/shifts.ts`). Recurring tasks appear when whoever has the shift opens the office, dealt out in turn when two work it, each occurrence once (`recurring`, unique in the database). Done closes them without a check; a one-off task waits for somebody above. A finished task that was not finished can be returned under History and stays on record (`flag`).
+- Covering a shift moves its open tasks and waiting handoffs along; planning covers, changing the week and the recurring tasks is for whoever runs the department.
+- All changes go through `shared/task-board.ts`, on the database (`server/tasks.ts`) or on memory (tests, local test server, preview), so the rules are the same everywhere. Two people changing one task at once: the second is asked to look again (`version`).
+- **Bring in tasks** (`shared/task-import.ts`, History, owners only): one file with old tasks, their past, shifts and recurring tasks. Numbers up to 10000 are for those, new tasks start at 10001. The same file can be sent again; what is there stays. The local preview takes a real file too and shows it without sending anything.
+- Database: `20261226190000_task_board.sql` (live) and `20261229200000_task_sheet.sql` (**not applied yet**; goes before the server of protocol 18).
+- The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports. The converted file and the converter are on the user's computer, next to this folder, in `Task import`.
+- Preview: any `preview-…` link shows the board of whoever runs the department; `&preview-role=smm` and `&preview-role=member` the others.
 
 ## The app, without a store
 

@@ -13,7 +13,7 @@ do $$ begin
     alter table public.tasks add constraint tasks_once unique (company, department, recurring);
   end if;
 end $$;
-create index if not exists tasks_history on public.tasks (company, department, completed_at desc);
+create index if not exists tasks_history on public.tasks (company, department, updated_at desc);
 create index if not exists task_log_flags on public.task_log (at desc) where action = 'flag';
 
 -- Tasks that come back every shift.

@@ -75,3 +75,4 @@
 }
 @media(max-height:550px) and (orientation:landscape){.task-panel:not(.open) .task-heading{min-height:36px}.immersive-office .task-panel~.mini-map{top:calc(var(--under-top) + 42px)}}
 @media(prefers-reduced-motion:reduce){.task-chevron{transition:none}}
+.task-file{margin:0;border:1px solid #dfe4d6;border-radius:10px}.task-file div{display:flex;justify-content:space-between;padding:9px 14px}.task-file div+div{border-top:1px solid #eceee5}.task-file dt{color:#5d6b58}.task-file dd{margin:0;font-weight:650;color:#25332a}.admin-form progress{width:100%;height:8px;accent-color:#64794f}

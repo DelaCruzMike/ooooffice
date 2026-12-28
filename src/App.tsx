@@ -68,7 +68,7 @@ function closestInteraction(s:Snapshot,id:string){const p=s.players.find(p=>p.id
 /** Development only (?test-token=…): the local test server has no accounts to sign in with. */
 const testApi=async(path:string,token:string,body?:unknown)=>{const r=await fetch(`${serverUrl}/api${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}),data=await r.json();if(!r.ok)throw new Error(data.error);return data;};
 const officeApi=(path:string,body?:unknown)=>{const token=testToken();return token?testApi(path,token,body):api(path,body);};
-const liveTasks:TaskSource={load:()=>officeApi('/tasks'),act:d=>officeApi('/tasks',d),desk:d=>officeApi('/tasks/desk',d),history:d=>officeApi('/tasks/history',d),events:id=>officeApi('/tasks/events',{id})};
+const liveTasks:TaskSource={load:()=>officeApi('/tasks'),act:d=>officeApi('/tasks',d),desk:d=>officeApi('/tasks/desk',d),history:d=>officeApi('/tasks/history',d),events:id=>officeApi('/tasks/events',{id}),bring:part=>officeApi('/tasks/import',part)};
 const liveCompany:CompanySource={load:()=>officeApi('/admin/company'),person:d=>officeApi('/admin/people',d),save:d=>officeApi('/admin/company',d),companies:async d=>(await officeApi('/admin/companies',d)).companies};
 const liveOffice:OfficeSource={moderate:(id,action)=>officeApi('/admin/participant',{id,action}),links:links=>officeApi('/admin/links',{links})};
 /** The local preview has a made-up company; ?preview-role=owner, head, floor, smm or member shows it as that person. On the public site only the showroom has one. */
@@ -81,7 +81,7 @@ const previewOffice:OfficeSource=SAMPLES?{moderate:nothingSent,links:nothingSent
 /** The local preview shows the department head's board; ?preview-role=smm shows a social media manager's, ?preview-role=member an editor's. */
 let sampleTasks:PreviewTasks|undefined;
 const samples=()=>{const role=new URLSearchParams(location.search).get('preview-role');return sampleTasks??=new PreviewTasks(role==='smm'?'ana':role==='member'?'elle':'om');};
-const previewTasks:TaskSource|null=SAMPLES?{load:()=>samples().load(),act:d=>samples().act(d),desk:d=>samples().desk(d),history:d=>samples().history(d),events:id=>samples().events(id)}:null;
+const previewTasks:TaskSource|null=SAMPLES?{load:()=>samples().load(),act:d=>samples().act(d),desk:d=>samples().desk(d),history:d=>samples().history(d),events:id=>samples().events(id),bring:part=>samples().bring(part)}:null;
 /** Development only: an identity for a local test server. */
 const testToken=()=>import.meta.env.DEV&&location.hostname==='127.0.0.1'?new URLSearchParams(location.search).get('test-token'):null;
 /** The site's home address wherever it is served (ooooffice.org/ or a sub-path): where Google sign-in returns to. */

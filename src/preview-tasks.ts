@@ -1,11 +1,12 @@
 import {newStructure} from '../shared/company';
 import {shiftAt,shiftOn,dayOf,weekday,type Routine,type ShiftName} from '../shared/shifts';
 import {LEADS,type Task,type TaskPerson} from '../shared/tasks';
+import {bringTasks} from '../shared/task-import';
 import {MemoryTasks,taskBoard,taskDesk,taskEvents,taskHistory,updateDesk,updateTasks,type Asking} from '../shared/task-board';
 /** Made-up people, shifts and tasks for the local preview, with the real rules. Nothing leaves the page. */
 const SOCIAL='social-media',person=(id:string,name:string,department:string,role:string,title:string,level:number):TaskPerson=>({id,name,department,role,title,level});
 const smm=(id:string,name:string)=>person(id,name,SOCIAL,'smm','Social Media Manager',2),team=(id:string,name:string,role:string,title:string)=>person(id,name,SOCIAL,role,title,0);
-const PEOPLE:TaskPerson[]=[person('om','You',SOCIAL,'head','Department Head',LEADS),smm('ana','Ana'),smm('ben','Ben'),smm('cara','Cara'),smm('dan','Dan'),team('elle','Elle','editor','Editor'),team('finn','Finn','editor','Editor'),team('gus','Gus','sm-qa','Quality Assurance (QA)'),team('hana','Hana','poster','Poster'),team('iggy','Iggy','poster','Poster'),
+const PEOPLE:TaskPerson[]=[person('om','You',SOCIAL,'owner','Owner',4),smm('ana','Ana'),smm('ben','Ben'),smm('cara','Cara'),smm('dan','Dan'),team('elle','Elle','editor','Editor'),team('finn','Finn','editor','Editor'),team('gus','Gus','sm-qa','Quality Assurance (QA)'),team('hana','Hana','poster','Poster'),team('iggy','Iggy','poster','Poster'),
  // Another department: nobody of social media can give them anything.
  person('ivy','Ivy','it','head','Department Head',LEADS),person('jon','Jon','it','it-help-desk','IT Help Desk',0)];
 const ROUTINES:Record<ShiftName,[number,string,string,Task['priority']][]>={
@@ -14,10 +15,11 @@ const ROUTINES:Record<ShiftName,[number,string,string,Task['priority']][]>={
 };
 const hours=(n:number)=>new Date(Date.now()+n*3600000).toISOString();
 export type PreviewWho='om'|'ana'|'elle';
+const TITLES:Record<string,[string,number]>={owner:['Owner',4],smm:['Social Media Manager',2]};
 export class PreviewTasks{
  private store=new MemoryTasks(PEOPLE,newStructure().departments.map(({id,name})=>({id,name})));private ready:Promise<void>;
- constructor(private me:PreviewWho='om'){this.ready=this.fill();}
- private as(id:string):Asking{const p=PEOPLE.find(p=>p.id===id)!;return {me:{...p,assign:p.level>0},people:PEOPLE};}
+ constructor(private me:string='om'){this.ready=this.fill();}
+ private as(id:string):Asking{const people=this.store.known,p=people.find(p=>p.id===id)!;return {me:{...p,assign:p.level>0},people};}
  private async fill(){
   const now=shiftAt(Date.now()),store=this.store,today=weekday(now.date),day=now.name[0],night=day==='M'?'N':'M',off=[(today+3)%7,(today+4)%7],week=(letter:string,mine:boolean)=>[...'0123456'].map((_,i)=>off.includes(i)!==mine?letter:'-').join('');
   // Whenever you look, it is Ana's shift.
@@ -42,4 +44,10 @@ export class PreviewTasks{
  desk=(d:Record<string,unknown>)=>this.run(async(s,w)=>{if(d.action!==undefined)await updateDesk(s,w,d);return taskDesk(s,w,{department:d.department});});
  history=(d:Record<string,unknown>)=>this.run((s,w)=>taskHistory(s,w,d));
  events=(id:number)=>this.run((s,w)=>taskEvents(s,w,id));
+ /** A real file can be looked at here before it goes into the office: its people take the place of the made-up ones. */
+ async bring(part:Record<string,unknown>){
+  await this.ready;const theirs=part.people as {id:string;name:string;role:string}[],owner=theirs.find(p=>p.role==='owner');
+  if(owner&&!this.store.known.some(p=>p.id===owner.id)){this.store=new MemoryTasks(theirs.map(p=>person(p.id,p.name,String(part.department),p.role,...TITLES[p.role]??['Member',0])),this.store.parts);this.me=owner.id;}
+  return this.run(async(s,w)=>{const {boards:_,...brought}=await bringTasks(s,w,part);return brought;});
+ }
 }
