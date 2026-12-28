@@ -13,10 +13,10 @@ test('staff identities stay unique through schedules and NPCs respect restricted
 test('staff badges identify the current floor and distinguish every staff role',()=>{
  const e=new OfficeEngine();
  const guard=e.npcs.states.find(n=>n.name==='Jay-R')!;
- assert.equal(npcDepartment(guard),'Security · IT Department');
+ assert.equal(npcDepartment(guard),'Security · IT / Engineering');
  guard.floor='3';assert.equal(npcDepartment(guard),'Security · Social Media / Marketing');
- assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Joms')!),'Custodian · Administration & HR');assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Daisy')!),'HR Manager · Administration & HR');
- assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Ate Minda')!),'Custodian · IT Department');
+ assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Joms')!),'Custodian · Admin / HR');assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Daisy')!),'HR Manager · Admin / HR');
+ assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Ate Minda')!),'Custodian · IT / Engineering');
  assert.equal(npcDepartment(e.npcs.states.find(n=>n.profile==='receptionist')!),'Reception · Lobby');
  assert.equal(npcDepartment(e.npcs.states.find(n=>n.profile==='ambient')!),'Visitor · Lobby');
 });

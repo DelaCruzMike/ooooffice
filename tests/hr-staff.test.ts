@@ -25,8 +25,8 @@ test('Administration & HR has its people: HR manager, two VPs, three HR staff an
  const e=new OfficeEngine(),seats=floorSeats('2');
  for(const name of OFFICE){const n=e.npcs.states.find(n=>n.name===name);assert.ok(n,name);assert.equal(n.profile,'office');assert.ok(seats.some(s=>s.id===STAFF[name].desk),`${name} desk`);}
  assert.equal(new Set(OFFICE.map(n=>STAFF[n].desk)).size,OFFICE.length);
- assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Ding Dong')!),'Vice President · Administration & HR');
- assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Cheska')!),'Recruitment · Administration & HR');
+ assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Ding Dong')!),'Vice President · Admin / HR');
+ assert.equal(npcDepartment(e.npcs.states.find(n=>n.name==='Cheska')!),'Recruitment · Admin / HR');
  for(const name of ['Chester','Jay-R','Raymond'])assert.equal(STAFF[name].base,'hr-security');for(const name of ['Ate Neko','Ate Minda','Joms','Lai'])assert.equal(STAFF[name].base,'hr-custodians');
 });
 

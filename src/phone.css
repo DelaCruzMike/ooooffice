@@ -6,7 +6,7 @@
 
 /* ---------- Any touch screen ---------- */
 @media(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape){
- .floor-grant label{min-height:44px}.floor-grant input{width:20px;height:20px}
+ 
  .inventory-form{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.inventory-form label{flex:1 1 100%;display:grid;gap:6px}.inventory-form input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
  /* No C key on a touch screen: the view menu is always there. */
  .immersive-office .world-top-actions select.view-chip{display:block;min-height:40px}
@@ -84,9 +84,9 @@
  .modal-close.icon-button{position:fixed;top:calc(10px + var(--safe-top));right:calc(10px + var(--safe-right));z-index:5;background:#f4f5ecf2;box-shadow:0 2px 8px #2d40251f}
  .modal h2{padding-right:44px}
  .swatches{gap:7px}.swatches button,.swatches input{width:32px;height:32px}.color-field>label,.modal .muted{font-size:13px}
- .help-list p{font-size:14px;line-height:1.5}.toggle-row strong{font-size:14px}.toggle-row small{font-size:12px}
+ .help-list p{font-size:14px;line-height:1.5}
  .modal input[type=range]{height:32px}
- .settings-group{grid-template-columns:1fr;gap:14px}.settings-group label{font-size:13.5px}.settings-group label.toggle-row{flex-direction:row;padding:6px 0;border:0}.settings-group .toggle-row input,.toggle-row input{width:24px;height:24px}.settings-group select{padding:10px;border:1px solid #d4dac9;border-radius:9px;background:#fff;color:#40553a;width:100%}.settings-group h3{margin:6px 0 0}.settings-group .game-actions{display:flex;gap:8px}.settings-group .game-actions button{flex:1}
+ 
  .color-field>label{width:62px;flex-shrink:0}
 }
 

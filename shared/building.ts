@@ -47,10 +47,10 @@ export const IT_GLASS_OFFICES=['it-manager','it-lead','it-engineering','it-emplo
 
 export const FLOORS:FloorConfig[]=[
  {id:'G',number:0,name:'Lobby',department:'Building',spawn:LOBBY_LAYOUT.spawn,landing:LOBBY_LAYOUT.landing,bounds:LOBBY_LAYOUT.bounds,prepared:true},
- {id:'1',number:1,name:'IT Department',department:'IT',spawn:{x:IT_LANDING.x+2.75,z:0},landing:IT_LANDING,bounds:boundsOf(IT_AREAS),prepared:true,areas:IT_AREAS,liftWall:{x:IT_HALL.x-IT_HALL.w/2,z:IT_HALL.z,w:.4,d:IT_HALL.d}},
- {id:'2',number:2,name:'Administration & HR',department:'Administration & HR',spawn:{x:hallLanding(HR_HALL).x+2.75,z:HR_HALL.z},landing:hallLanding(HR_HALL),bounds:boundsOf(HR_AREAS),prepared:true,areas:HR_AREAS,liftWall:liftWallOf(HR_HALL)},
+ {id:'1',number:1,name:'IT / Engineering',department:'IT',spawn:{x:IT_LANDING.x+2.75,z:0},landing:IT_LANDING,bounds:boundsOf(IT_AREAS),prepared:true,areas:IT_AREAS,liftWall:{x:IT_HALL.x-IT_HALL.w/2,z:IT_HALL.z,w:.4,d:IT_HALL.d}},
+ {id:'2',number:2,name:'Admin / HR',department:'Admin / HR',spawn:{x:hallLanding(HR_HALL).x+2.75,z:HR_HALL.z},landing:hallLanding(HR_HALL),bounds:boundsOf(HR_AREAS),prepared:true,areas:HR_AREAS,liftWall:liftWallOf(HR_HALL)},
  {id:'3',number:3,name:'Social Media / Marketing',department:'Social Media / Marketing',spawn:{x:SM_LANDING.x+2.75,z:SM_LANDING.z},landing:SM_LANDING,bounds:boundsOf(SM_AREAS),prepared:true,areas:SM_AREAS,liftWall:{x:SM_HALL.x-SM_HALL.w/2,z:SM_HALL.z,w:.4,d:SM_HALL.d}},
- {id:'4',number:4,name:'Chatting / Sales',department:'Chatting / Sales',spawn:{x:hallLanding(SALES_HALL).x+2.75,z:SALES_HALL.z},landing:hallLanding(SALES_HALL),bounds:boundsOf(SALES_AREAS),prepared:true,areas:SALES_AREAS,liftWall:liftWallOf(SALES_HALL)},
+ {id:'4',number:4,name:'Sales / Chatting',department:'Sales / Chatting',spawn:{x:hallLanding(SALES_HALL).x+2.75,z:SALES_HALL.z},landing:hallLanding(SALES_HALL),bounds:boundsOf(SALES_AREAS),prepared:true,areas:SALES_AREAS,liftWall:liftWallOf(SALES_HALL)},
 ];
 export const floorConfig=(id:FloorId)=>FLOORS.find(f=>f.id===id)!;
 export const floorAreas=(id:FloorId):Rect[]=>floorConfig(id).areas??[floorConfig(id).bounds];

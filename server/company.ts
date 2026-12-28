@@ -1,4 +1,4 @@
-import { changePerson, changeStructure, mayModerate, NotAllowed, opensPanel, readsReports, renamed, sees, type Access, type Member, type Rename, type Structure } from '../shared/company.js';
+import { changePerson, changeStructure, mayModerate, NotAllowed, opensPanel, renamed, sees, type Access, type Member, type Rename, type Structure } from '../shared/company.js';
 import type { FloorId } from '../shared/building.js';
 import { companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, rememberCompany, rowOf, supabase, testMembers, type Identity, type SavedCompany } from './services.js';
 /** The people of a company and how it is organised. What is allowed is decided in shared/company.ts. */
@@ -51,7 +51,7 @@ async function seat(i: Identity): Promise<{ saved: SavedCompany; me: Access }> {
   if (!i.company || !i.access || !opensPanel(i.access)) throw new NotAllowed('Administrator access required.');
   return { saved: await companyOf(i.company), me: i.access };
 }
-/** The panel: the company, and the people this administrator is responsible for. Nobody else's address leaves the server. */
+/** The console: the company, and the people this administrator is responsible for. Nobody else's address leaves the server. */
 export async function companyView(store: CompanyStore, i: Identity): Promise<CompanyView> {
   const { saved, me } = await seat(i), people = await store.people(saved.id);
   return { company: { id: saved.id, name: saved.name }, structure: saved.structure, version: saved.version, me, people: people.filter(m => sees(saved.structure, me, m)) };
@@ -62,23 +62,16 @@ export async function savePerson(store: CompanyStore, i: Identity, body: Record<
   const next = changePerson(saved.structure, me, known?.member ?? null, body);
   await store.savePerson(saved.id, next); return next;
 }
-export async function saveStructure(store: CompanyStore, i: Identity, body: Record<string, unknown>): Promise<void> {
+export async function saveStructure(store: CompanyStore, i: Identity, body: Record<string, unknown>): Promise<Rename[]> {
   const { saved, me } = await seat(i);
   if (body.version !== saved.version) throw new Error('Someone just changed the company. Have another look and try again.');
   const { structure, renames } = changeStructure(saved.structure, me, body.structure, await store.people(saved.id));
   const version = await store.saveStructure(saved.id, structure, saved.version, renames);
   if (version === null) throw new Error('Someone just changed the company. Have another look and try again.');
-  rememberCompany({ ...saved, structure, version });
+  rememberCompany({ ...saved, structure, version }); return renames;
 }
 /** May this administrator mute or remove that person, who is in the office on this floor? */
 export async function canModerate(i: Identity, target: Identity, floor: FloorId) {
   const { saved, me } = await seat(i);
   return target.company === saved.id && mayModerate(saved.structure, me, { email: target.email, role: target.access?.role ?? 'member', department: target.department, floor });
 }
-/** Who reads a report about somebody: those responsible for them. Whoever it is about never does. */
-export async function mayReadReport(i: Identity, about: string, department: string | undefined) {
-  if (!i.company || !i.access || i.email === about) return false;
-  return readsReports((await companyOf(i.company)).structure, i.access, department);
-}
-/** The departments of a company's people, by address. */
-export async function departmentsOf(store: CompanyStore | null, company: string) { return new Map((store ? await store.people(company) : []).map(m => [m.email, m.department])); }

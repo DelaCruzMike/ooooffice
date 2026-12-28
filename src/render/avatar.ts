@@ -15,7 +15,7 @@ const JOINTS:Joint[]=[{name:'torso',parent:-1,at:[0,0,0]},{name:'hips',parent:-1
 const TORSO=0,HIPS=1,HEAD=2,ARMS=[3,4],ELBOWS=[5,6],LEGS=[7,8],KNEES=[9,10];
 const even=(list:[number,number][]):Ring[]=>list.map(([y,r])=>[y,r,r]);
 /** What a character is built from: when this text changes, it is built again. */
-export const appearanceOf=(p:Player)=>JSON.stringify([p.avatar,p.name,p.department,p.role,p.approved]);
+export const appearanceOf=(p:Player)=>JSON.stringify([p.avatar,p.name,p.department,p.title||p.role,p.approved]);
 /**
  * A person: the office's blocky figure with soft corners. One continuous mesh on a small skeleton, so nothing comes
  * apart at the shoulders, elbows and knees; creases and undersides are shaded in the colours themselves.
@@ -35,7 +35,7 @@ export class AvatarRig {
  for(const s of sides){const line:[number,number,number][]=[0,.2,.4,.6,.8,1].map(t=>{const x=out(s)*(.012+.088*t),y=cardY+.1+(1.452-cardY-.1)*t;return [x,y,Math.max(chest(x,y)+.008,t<.4?cardZ-.004:0)];});line.push([out(s)*.098,1.462,.0]);b.cord(line,.0115,'#7952b3',TORSO,{flat:.35});}
  b.block(0,cardY,cardZ,.165,.215,.014,p.approved?'#f3efe1':'#d7d3c9',TORSO).block(0,cardY+.112,cardZ,.03,.03,.016,'#aab2b4',TORSO);
  const built=b.person(`${p.id} body`,scene,this.root,nodes);this.body=built.mesh;this.skeleton=built.skeleton;this.body.material=art.peopleMaterial();
- art.text(`${p.name}\n${p.approved?p.department:'Visitor'}\n${p.approved?p.role:'Awaiting approval'}`,0,cardY,cardZ+.0085,.15,.17,'#35443e','',Math.PI,this.torso);
+ art.text(`${p.name}\n${p.approved?p.department:'Visitor'}\n${p.approved?p.title||p.role:'Awaiting approval'}`,0,cardY,cardZ+.0085,.15,.17,'#35443e','',Math.PI,this.torso);
  if(c.topStyle==='jersey')art.text('07',0,1.27,chest(.05,1.27)+.012,.17,.15,'#fff9e7','',Math.PI,this.torso);
  // Switched on and off, so separate from the body.
  this.headset=new TransformNode('call-center headset',scene);this.headset.parent=this.head;const set=new SoftBody(),arc:[number,number,number][]=[];for(let i=0;i<=12;i++){const q=i/12*Math.PI;arc.push([Math.cos(q)*.205,.01+Math.sin(q)*.262,-.01]);}

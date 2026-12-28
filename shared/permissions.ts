@@ -1,13 +1,12 @@
 import type {Role} from './world.js';
 /** What people may do in a company. Who gets what is decided by their role: see company.ts. */
-/** `leaders`: only useful in the administration panel, so only the roles that open it can have it. */
+/** `leaders`: only useful in the admin console, so only the roles that open it can have it. */
 export const PERMISSIONS=[
  {id:'approve',group:'People',name:'Let people in',about:'Approve someone who is waiting, or take their access away.',leaders:true},
- {id:'assign',group:'People',name:'Set roles, teams and floors',about:'For the people they are responsible for.',leaders:true},
+ {id:'assign',group:'People',name:'Set roles and floor access',about:'For the people they are responsible for.',leaders:true},
  {id:'moderate',group:'People',name:'Mute or remove people',about:'For the people in the office right now.',leaders:true},
- {id:'reports',group:'People',name:'Read reports',about:'What colleagues have reported.',leaders:true},
- {id:'structure',group:'Company',name:'Edit teams',about:'In their own department. With company-wide access: departments too.',leaders:true},
- {id:'roles',group:'Company',name:'Create roles',about:'Never with more than they may do themselves.',leaders:true},
+ {id:'structure',group:'Company',name:'Edit departments',about:'Names and floors. Only works together with company-wide access.',leaders:true},
+ {id:'roles',group:'Company',name:'Add and edit roles',about:'In their own department, never with more than they may do themselves.',leaders:true},
  {id:'links',group:'Company',name:'Edit work links',about:'The links on the desks.',leaders:true},
  {id:'every-floor',group:'Office',name:'Enter every floor and room',about:'Also rooms that are kept for one department.',leaders:false},
  {id:'rooms',group:'Office',name:'Manage rooms on their floors',about:'Name, who may enter, voice, doors.',leaders:false},

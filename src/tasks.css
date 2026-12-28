@@ -42,9 +42,6 @@
 .task-error{margin:10px 0 0;padding:9px 10px;border-radius:8px;background:#fbe8e2;color:#8c3524;font-size:12px}.task-error button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:inherit;font-weight:600;text-decoration:underline}
 .world-container:has(>.welcome-card) .task-panel{display:none}
 /* The controls, now in Settings. */
-.controls-legend ul{grid-column:1/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;font-size:12px;color:#55664c}
-.controls-legend li{display:flex;align-items:center;gap:10px}.controls-legend kbd{min-width:58px;padding:4px 6px;font-size:10.5px;text-align:center;color:#5a6d4c}
-.controls-legend .help-list{grid-column:1/-1;margin:2px 0}
 @media(pointer:coarse),(max-width:900px),(max-height:550px) and (orientation:landscape){
  .task-heading{min-height:42px}.task-chips button{min-height:36px;padding:5px 12px}.task-actions .button{min-height:40px}.task-tools .button{min-height:42px}
  .task-tick{position:relative;width:26px;height:26px}.task-tick:after{content:'';position:absolute;inset:-9px}

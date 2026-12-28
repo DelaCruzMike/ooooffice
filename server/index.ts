@@ -13,14 +13,13 @@ import { authenticate, companyOf, supabase, livekit, voiceToken, validateLinks, 
 import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
 import { taskBoard, taskStore, updateTasks } from './tasks.js';
-import { closeReport, fileReport, reportsFor, reportStore } from './reports.js';
 import { accountStore, deleteAccount } from './account.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
 import { companyName, requestedCompany } from '../shared/companies.js';
 const app = express(); app.disable('x-powered-by');
 const origins = (process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,http://localhost:5173').split(',').map(s => s.trim());
 app.use(cors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['Authorization', 'Content-Type'] }));
-// A whole company (departments, teams, roles) is the only thing that can be larger than a few lines.
+// A whole company (departments, roles) is the only thing that can be larger than a few lines.
 const small = express.json({ limit: '16kb' }), large = express.json({ limit: '200kb' });
 app.use((req, res, next) => (req.path === '/api/admin/company' ? large : small)(req, res, next));
 // Too many calls from one address: wait a moment (protects the server and the sign-in service).
@@ -77,12 +76,6 @@ app.post('/api/tasks', wrap(async (req, res) => {
   office?.tasksChanged(boards, tell);
   res.json(await taskBoard(taskStore, req.identity!));
 }));
-app.post('/api/report', wrap(async (req, res) => {
-  if (!reportStore || !office) throw new Error('Reports are not set up yet.');
-  const report = await fileReport(reportStore, req.identity!, req.body || {}, office.recentChat, id => { const i = office.identities.get(id), p = office.engine.players.get(id); return i && p ? { email: i.email, name: p.name } : undefined; });
-  void office.tellAdministrators(`${report.byName} reported ${report.message ? 'a message from ' : ''}${report.aboutName}. See Settings, Company administration.`, report.about).catch(() => {});
-  res.json({ ok: true });
-}));
 // The word in the body makes sure nothing but the "delete my account" button can ever do this.
 app.post('/api/account/delete', wrap(async (req, res) => {
   if (!accountStore) throw new Error('Account storage is not configured.');
@@ -90,19 +83,18 @@ app.post('/api/account/delete', wrap(async (req, res) => {
   const me = req.identity!;
   await deleteAccount(accountStore, me, async () => {
     for (const p of office?.engine.players.values() || []) if (p.userId === me.id) await office.removeSession(p.id, 'Your account is being deleted.').catch(() => {});
-    office?.recentChat.forget(me.email);
   });
   res.json({ ok: true });
 }));
-/** The departments and teams of your company, by name, and what you are in it. */
-app.get('/api/company', wrap(async (req, res) => { const i = req.identity!; if (!i.approved || !i.company) throw new AccessDenied('Your company has not let you in yet.'); const c = await companyOf(i.company); res.json({ name: c.name, departments: outlineOf(c.structure), me: { title: i.title, department: i.department, team: i.team } }); }));
-// The administration panel. shared/company.ts decides who may do what; every route below checks its own permission.
+/** The departments of your company and their roles, by name, and what you are in it. */
+app.get('/api/company', wrap(async (req, res) => { const i = req.identity!; if (!i.approved || !i.company) throw new AccessDenied('Your company has not let you in yet.'); const c = await companyOf(i.company); res.json({ name: c.name, departments: outlineOf(c.structure), me: { title: i.title, department: i.department } }); }));
+// The admin console. shared/company.ts decides who may do what; every route below checks its own permission.
 app.use('/api/admin', (req: AuthRequest, res, next) => { if (req.identity!.access && opensPanel(req.identity!.access)) next(); else res.status(403).json({ error: 'Administrator access required.' }); });
 const needs = (req: AuthRequest, permission: Permission) => { if (!may(req.identity!, permission)) throw new NotAllowed('Your role does not include this.'); };
 const company = () => { if (!companyStore) throw new Error('Account storage is not configured.'); return companyStore; };
 app.get('/api/admin/company', wrap(async (req, res) => { res.json(await companyView(company(), req.identity!)); }));
 app.post('/api/admin/company', wrap(async (req, res) => {
-  await saveStructure(company(), req.identity!, req.body || {});
+  office.renameRooms(await saveStructure(company(), req.identity!, req.body || {}));
   await office.refreshAccess(i => i.company === req.identity!.company);
   res.json(await companyView(company(), req.identity!));
 }));
@@ -111,8 +103,6 @@ app.post('/api/admin/people', wrap(async (req, res) => {
   await office.refreshAccess(i => i.email === email);
   res.json(await companyView(company(), req.identity!));
 }));
-app.get('/api/admin/reports', wrap(async (req, res) => { res.json({ reports: reportStore ? await reportsFor(reportStore, req.identity!) : [] }); }));
-app.post('/api/admin/reports', wrap(async (req, res) => { if (!reportStore) throw new Error('Reports are not set up yet.'); await closeReport(reportStore, req.identity!, req.body?.id); res.json({ ok: true }); }));
 app.post('/api/admin/participant', wrap(async (req, res) => {
   const id = String(req.body.id || ''), target = office.engine.players.get(id);
   if (!target) throw new Error('That teammate has already left.');

@@ -12,7 +12,7 @@ test('reception describes the actual directory without advertising unfinished of
  for(const name of ['HR','Floor 2','Sales','fourth floor'])assert.doesNotMatch(receptionAnswer(`Where is ${name}?`,preview).text,/Under preparation/);
  assert.equal(receptionAnswer('Where is the fourth floor?',preview).topic,'departments');
  assert.doesNotMatch(receptionAnswer('What is on floor two?',preview).text,/Social Media/);
- assert.match(receptionAnswer('Where are IT and social media?',preview).text,/Floor 1.*IT Department[\s\S]*Floor 3.*Social Media/);
+ assert.match(receptionAnswer('Where are IT and social media?',preview).text,/Floor 1.*IT \/ Engineering[\s\S]*Floor 3.*Social Media/);
 });
 test('reception distinguishes current location, named floors and unknown questions',()=>{
  assert.match(receptionWelcome(preview),/ground floor.*Lobby/);
