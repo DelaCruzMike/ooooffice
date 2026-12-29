@@ -616,3 +616,13 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - Tests: 246; stress test with 50 people passed (longest gap 145 ms and 174 ms in two runs).
 - Not checked: anything behind a real Google login (admin console, page Companies, saving links and room settings), voice between two people, real phones, a real second company.
 - Roll back to `dd3b172` (protocol 16), website and server together; the new table, columns and functions can stay, the older server ignores them.
+
+## 2026-12-29 — RELEASED: tasks as in the team's own sheet, walking without the shake
+
+- Live: `main` `e80aca6`, protocol 18. Tasks go down the pyramid inside one's own department only; shifts, recurring tasks, covers, handoffs, history, returning a finished task; "Bring in tasks" (one file, owners only); roles of Sales / Chatting, Admin / HR and IT; no more up-and-down shake while walking, running and on stairs.
+- Order: migration `task_sheet` (then tried with made-up people in a transaction that failed on purpose, so nothing was kept; new tasks therefore start a little after 10001), push to `main`, Render `dep-dcpltt6i0phs738017p0`, Pages run 52471717310. The database connector asks the user to confirm a migration and gives up after ten minutes: nothing has happened then, send it again.
+- Accounts, at the user's request: the owners now belong to Social Media / Marketing (before: a department that does not exist), and the IT manager is head of IT / Engineering.
+- Checked live, without a login: `/health` 18 with accounts and voice ready, all task routes answer 401, showroom with its task dashboard, app page and `ooooffice.apk`, no console or server errors.
+- Tests: 262.
+- Not checked yet: the real file on the live database (the user brings it in themselves), anything behind a real Google login, voice between two people, real phones.
+- Roll back to `994b76b` (protocol 17), website and server together; the new columns and tables can stay, the older server ignores them.
