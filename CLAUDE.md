@@ -100,7 +100,7 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 - Covering a shift moves its open tasks and waiting handoffs along; planning covers, changing the week and the recurring tasks is for whoever runs the department.
 - All changes go through `shared/task-board.ts`, on the database (`server/tasks.ts`) or on memory (tests, local test server, preview), so the rules are the same everywhere. Two people changing one task at once: the second is asked to look again (`version`).
 - **Bring in tasks** (`shared/task-import.ts`, History, owners only): one file with old tasks, their past, shifts and recurring tasks. Numbers up to 10000 are for those, new tasks start at 10001. The same file can be sent again; what is there stays. The local preview takes a real file too and shows it without sending anything.
-- Database: `20261226190000_task_board.sql` (live) and `20261229200000_task_sheet.sql` (**not applied yet**; goes before the server of protocol 18).
+- Database: `20261226190000_task_board.sql` and `20261229200000_task_sheet.sql`, both applied to live Supabase (the second on 2026-12-29, with protocol 18).
 - The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports. The converted file and the converter are on the user's computer, next to this folder, in `Task import`.
 - Preview: any `preview-…` link shows the board of whoever runs the department; `&preview-role=smm` and `&preview-role=member` the others.
 
