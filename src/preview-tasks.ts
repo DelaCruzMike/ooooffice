@@ -1,7 +1,8 @@
 import {newStructure} from '../shared/company';
-import {shiftAt,shiftOn,dayOf,weekday,type Routine,type ShiftName} from '../shared/shifts';
+import {shiftAt,shiftOn,dayAfter,dayOf,weekday,type NewSchedule,type Routine,type ShiftName} from '../shared/shifts';
 import {LEADS,type Task,type TaskPerson} from '../shared/tasks';
 import {bringTasks} from '../shared/task-import';
+import {scheduleView,updateSchedule,type Attendance} from '../shared/schedule-board';
 import {MemoryTasks,taskBoard,taskDesk,taskEvents,taskHistory,updateDesk,updateTasks,type Asking} from '../shared/task-board';
 /** Made-up people, shifts and tasks for the local preview, with the real rules. Nothing leaves the page. */
 const SOCIAL='social-media',person=(id:string,name:string,department:string,role:string,title:string,level:number):TaskPerson=>({id,name,department,role,title,level});
@@ -21,11 +22,15 @@ export class PreviewTasks{
  constructor(private me:string='om'){this.ready=this.fill();}
  private as(id:string):Asking{const people=this.store.known,p=people.find(p=>p.id===id)!;return {me:{...p,assign:p.level>0},people};}
  private async fill(){
-  const now=shiftAt(Date.now()),store=this.store,today=weekday(now.date),day=now.name[0],night=day==='M'?'N':'M',off=[(today+3)%7,(today+4)%7],week=(letter:string,mine:boolean)=>[...'0123456'].map((_,i)=>off.includes(i)!==mine?letter:'-').join('');
+  const now=shiftAt(Date.now()),store=this.store,today=weekday(now.date),day:'M'|'N'=now.name==='Morning'?'M':'N',night=day==='M'?'N':'M',off=[(today+3)%7,(today+4)%7],week=(mine:boolean)=>[...'0123456'].map((_,i)=>off.includes(i)!==mine?'1':'0').join('');
+  const whole={M:[540,1260],N:[1260,540]} as const,plan=(person:string,[start,end]:readonly [number,number],days:string,more:Partial<NewSchedule>={})=>store.saveSchedule({person,from:dayAfter(now.date,-40),until:null,start,end,days,temporary:false,paused:false,...more});
   // Whenever you look, it is Ana's shift.
-  for(const [id,w] of [['ana',week(day,true)],['ben',week(night,true)],['cara',week(day,false)],['dan',week(night,false)]] as const)await store.saveWeek(SOCIAL,id,w);
-  for(const shift of ['Morning','Night'] as const)for(const [i,[due,title,details,priority]] of ROUTINES[shift].entries())await store.saveRoutine(SOCIAL,{code:`DAILY-${shift[0]}-${String(i+1).padStart(3,'0')}`,title,details,priority,due,shift,frequency:'Daily',day:null,active:true,notes:''} satisfies Routine);
-  await store.saveRoutine(SOCIAL,{code:'MONTHLY-M-001',title:'Collect the monthly numbers',details:'',priority:'Normal',due:840,shift:'Morning',frequency:'Monthly',day:28,active:true,notes:''});
+  for(const [id,l,mine] of [['ana',day,true],['ben',night,true],['cara',day,false],['dan',night,false]] as const)await plan(id,whole[l],week(mine));
+  // The team keeps office hours; one of them is somewhere else for two weeks.
+  await plan('elle',[540,1080],'0111110');await plan('finn',[780,1320],'0111110');await plan('gus',whole[day],'1111111');await plan('hana',whole[night],'1111111');await plan('iggy',[0,0],'0000000');
+  await plan('finn',[540,1080],'1111100',{from:dayAfter(now.date,6),until:dayAfter(now.date,19),temporary:true});await plan('jon',[480,1020],'0111110');await plan('dan',whole[day],'0100000',{from:dayAfter(now.date,20),paused:true,until:dayAfter(now.date,60)});
+  for(const shift of ['Morning','Night'] as const)for(const [i,[due,title,details,priority]] of ROUTINES[shift].entries())await store.saveRoutine(SOCIAL,{code:`DAILY-${shift[0]}-${String(i+1).padStart(3,'0')}`,title,details,priority,due,shift,frequency:'Daily',day:null,active:true,notes:'',role:'smm',startsOn:null} satisfies Routine);
+  await store.saveRoutine(SOCIAL,{code:'MONTHLY-M-001',title:'Collect the monthly numbers',details:'',priority:'Normal',due:840,shift:'Morning',frequency:'Monthly',day:28,active:true,notes:'',role:'smm',startsOn:null});
   const ahead=shiftOn(dayOf(Date.now()+3*86400000),day==='M'?'Morning':'Night');await store.addCover(SOCIAL,{date:ahead.date,shift:ahead.name,original:'cara',covering:'ana',reason:'Family visit',active:true});
   const add=async(owner:string,title:string,details:string,priority:Task['priority'],due:number|null,change:Partial<Task>={},by='om')=>{const {tasks:[t]}=await updateTasks(store,this.as(by),{action:'create',title,details,priority,owner,deadline:due===null?null:hours(due)});if(Object.keys(change).length)await store.save({...t,...change});return t.id;};
   await add('ana','Clear the old phone before it is given out','Sign out every account, check that no personal number is still used for recovery, then hand it over at the admin office.','High',-3,{status:'In Progress'});
@@ -42,6 +47,7 @@ export class PreviewTasks{
  load=()=>this.run((s,w)=>taskBoard(s,w));
  act=(d:Record<string,unknown>)=>this.run(async(s,w)=>{await updateTasks(s,w,d);return taskBoard(s,w);});
  desk=(d:Record<string,unknown>)=>this.run(async(s,w)=>{if(d.action!==undefined)await updateDesk(s,w,d);return taskDesk(s,w,{department:d.department});});
+ schedule=(d:Record<string,unknown>)=>this.run(async(s,w)=>{if(d.action!==undefined)await updateSchedule(s,w,d);return scheduleView(s,w,new Map<string,Attendance>([[this.me,'available'],['ana','available'],['elle','busy'],['iggy','away'],['ben','available']]));});
  history=(d:Record<string,unknown>)=>this.run((s,w)=>taskHistory(s,w,d));
  events=(id:number)=>this.run((s,w)=>taskEvents(s,w,id));
  /** A real file can be looked at here before it goes into the office: its people take the place of the made-up ones. */

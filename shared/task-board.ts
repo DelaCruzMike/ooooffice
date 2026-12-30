@@ -1,5 +1,5 @@
-import { boardsTouched, changeTask, chiefs, coverable, coverTask, createTask, handoverTo, isClosed, inScope, leads, LEADS, mayGive, maySee, PRIORITIES, routineTasks, seesShifts, SYSTEM, TASK_ACTIONS, teamsBelow, type Flag, type NewTask, type Task, type TaskAction, type TaskActor, type TaskBoard, type TaskDesk, type TaskEvent, type TaskHistory, type TaskMessage, type TaskPerson } from './tasks.js';
-import { minutesOf, newCode, nextUp, onShift, sameShift, SHIFT_NAMES, shiftAt, shiftOn, validDate, validWeek, type Cover, type Plan, type Routine, type ShiftName } from './shifts.js';
+import { boardsTouched, changeTask, chiefs, coverable, coverTask, createTask, dealShift, handoverTo, isClosed, isThisShift, inScope, leads, LEADS, mayGive, maySee, PRIORITIES, routineTasks, seesShifts, SYSTEM, TASK_ACTIONS, teamsBelow, type Flag, type NewTask, type Task, type TaskAction, type TaskActor, type TaskBoard, type TaskDesk, type TaskEvent, type TaskHistory, type TaskMessage, type TaskPerson } from './tasks.js';
+import { minutesOf, newCode, nextUp, onShift, sameShift, SHIFT_NAMES, shiftAt, shiftOn, validDate, type Cover, type NewSchedule, type Plan, type Routine, type Schedule, type ShiftName } from './shifts.js';
 import { NotAllowed } from './company.js';
 /**
  * Everything that can be asked of the task board, on top of wherever the tasks are kept: the database for the office
@@ -8,7 +8,7 @@ import { NotAllowed } from './company.js';
 /** Who is asking, and everyone in their company. */
 export type Asking = { me: TaskActor; people: TaskPerson[] };
 /** Closed tasks stay on the board for a day and a half, so "done today" is right wherever someone is. */
-export const RECENT = 36 * 3600 * 1000, PAGE = 40; const NOBODY: Omit<Plan, 'department'> = { rota: [], routines: [], covers: [] };
+export const RECENT = 36 * 3600 * 1000, PAGE = 40; const NOBODY: Omit<Plan, 'department'> = { schedules: [], routines: [], covers: [] };
 export type TaskLog = { taskId: number; by: string; action: string; fromStatus: string | null; toStatus: string; fromOwner: string | null; toOwner: string; notes: string };
 /** `mine`: only what this person had, finished or handed out. */
 export type HistoryQuery = { department: string; mine: string; person: string; text: string; page: number };
@@ -29,19 +29,21 @@ export interface TaskStore {
   plan(department: string): Promise<Plan>;
   saveRoutine(department: string, r: Routine): Promise<void>;
   removeRoutine(department: string, code: string): Promise<void>;
-  /** Somebody's week; without a shift in it they leave the rota. */
-  saveWeek(department: string, person: string, week: string): Promise<void>;
+  /** Of everyone in the company, the oldest first. */
+  schedules(): Promise<Schedule[]>;
+  /** Without a number it is a new one. */
+  saveSchedule(s: NewSchedule & { id?: number }, by: string): Promise<void>;
+  removeSchedule(id: number): Promise<void>;
   addCover(department: string, c: Omit<Cover, 'id'>, by: string): Promise<void>;
   endCover(department: string, id: number): Promise<void>;
   history(q: HistoryQuery): Promise<{ tasks: Task[]; more: boolean }>;
   events(taskId: number): Promise<TaskEvent[]>;
   flags(department: string): Promise<Flag[]>;
 }
-export const WORKLESS = '-------';
 const recentOrOpen = (t: Task) => !isClosed(t) || Date.now() - Date.parse(t.updatedAt) < RECENT;
 /** For tests and the local test server: nothing is kept. */
 export class MemoryTasks implements TaskStore {
-  tasks = new Map<number, Task>(); entries: (TaskLog & { at: string })[] = []; plans = new Map<string, Plan>(); private next = 10001; private covers = 1;
+  tasks = new Map<number, Task>(); entries: (TaskLog & { at: string })[] = []; plans = new Map<string, Omit<Plan, 'schedules'>>(); all: Schedule[] = []; private next = 10001; private covers = 1; private nextSchedule = 1;
   constructor(public known: TaskPerson[] = [], public parts: { id: string; name: string }[] = []) {}
   async list() { return [...this.tasks.values()].filter(recentOrOpen).map(t => ({ ...t })); }
   async get(id: number) { const t = this.tasks.get(id); return t ? { ...t } : null; }
@@ -55,11 +57,13 @@ export class MemoryTasks implements TaskStore {
   }
   async people() { return this.known; }
   async departments() { return this.parts; }
-  async plan(department: string) { return this.plans.get(department) ?? { department, ...NOBODY }; }
-  private change(department: string, f: (p: Plan) => Partial<Plan>) { const p = this.plans.get(department) ?? { department, ...NOBODY }; this.plans.set(department, { ...p, ...f(p) }); }
+  async plan(department: string): Promise<Plan> { return { ...this.plans.get(department) ?? { department, ...NOBODY }, schedules: this.all.filter(s => this.known.some(p => p.id === s.person && p.department === department)) }; }
+  private change(department: string, f: (p: Omit<Plan, 'schedules'>) => Partial<Plan>) { const p = this.plans.get(department) ?? { department, ...NOBODY }; this.plans.set(department, { ...p, ...f(p) }); }
   async saveRoutine(department: string, r: Routine) { this.change(department, p => ({ routines: [...p.routines.filter(x => x.code !== r.code), r] })); }
   async removeRoutine(department: string, code: string) { this.change(department, p => ({ routines: p.routines.filter(x => x.code !== code) })); }
-  async saveWeek(department: string, person: string, week: string) { this.change(department, p => ({ rota: week === WORKLESS ? p.rota.filter(r => r.person !== person) : p.rota.some(r => r.person === person) ? p.rota.map(r => r.person === person ? { person, week } : r) : [...p.rota, { person, week }] })); }
+  async schedules() { return this.all; }
+  async saveSchedule({ id, ...s }: NewSchedule & { id?: number }) { this.all = id === undefined ? [...this.all, { ...s, id: this.nextSchedule++ }] : this.all.map(x => x.id === id ? { ...s, id } : x); }
+  async removeSchedule(id: number) { this.all = this.all.filter(s => s.id !== id); }
   async addCover(department: string, c: Omit<Cover, 'id'>) { this.change(department, p => ({ covers: [...p.covers, { ...c, id: this.covers++ }] })); }
   async endCover(department: string, id: number) { this.change(department, p => ({ covers: p.covers.map(c => c.id === id ? { ...c, active: false } : c) })); }
   async history(q: HistoryQuery) {
@@ -75,22 +79,22 @@ const entry = (t: Task, by: string, action: string, before: Task | null, notes =
 const noted = (store: TaskStore, entries: TaskLog[]) => entries.length ? store.log(entries).catch(() => console.error('Task history could not be written.')) : undefined;
 const onTasks = (tasks: Task[]) => tasks.flatMap(t => [t.owner, t.nextOwner, t.createdBy, t.primaryOwner, t.completedBy, t.verifiedBy]);
 const only = (people: TaskPerson[], ids: Iterable<string | null>, also: (p: TaskPerson) => boolean = () => false) => { const s = new Set(ids); return people.filter(p => s.has(p.id) || also(p)); };
-/** Whose tasks of this shift were made already, so that not every look at the board asks for them again. */
+/** The shifts whose tasks were made already, so that not every look at the board asks for them again. */
 const dealt = new WeakMap<TaskStore, Set<string>>();
-/** The recurring tasks of a shift are there as soon as whoever works it comes in: their own share, each only once. */
-async function dealRoutines(store: TaskStore, me: TaskPerson, plan: Plan, now: number) {
-  const s = shiftAt(now), on = onShift(plan, s); if (!on.includes(me.id)) return [];
-  const done = dealt.get(store) ?? new Set<string>(), key = JSON.stringify([plan.department, s.start, me.id, on, plan.routines.map(r => [r.code, r.active])]);
+/** The recurring tasks of a shift are handed out, each only once, as soon as anybody looks who works it or runs people there: also to those who are not in yet. */
+async function dealRoutines(store: TaskStore, { me, people }: Asking, plan: Plan, now: number) {
+  const s = shiftAt(now), on = onShift(plan, s); if (!on.length || !on.includes(me.id) && !seesShifts(me, plan)) return [];
+  const done = dealt.get(store) ?? new Set<string>(), key = JSON.stringify([plan.department, s.start, on, plan.schedules, plan.routines.map(r => [r.code, r.active, r.role, r.startsOn])]);
   if (done.has(key)) return []; if (done.size > 300) done.clear();
-  const made = await store.addOnce(routineTasks(plan, s, on, now).filter(t => t.owner === me.id));
+  const made = await store.addOnce(routineTasks(plan, s, people, now));
   done.add(key); dealt.set(store, done);
   await noted(store, made.map(t => entry(t, SYSTEM, 'create', null))); return made;
 }
 /** `made` hears about new recurring tasks, for the boards of the others. */
 export async function taskBoard(store: TaskStore, { me, people }: Asking, made: (tasks: Task[]) => void = () => {}, now = Date.now()): Promise<TaskBoard> {
   const plan = me.department ? await store.plan(me.department) : { department: '', ...NOBODY };
-  const fresh = await dealRoutines(store, me, plan, now); if (fresh.length) made(fresh);
-  const tasks = (await store.list()).filter(t => maySee(t, me, people)), handTo = handoverTo(me, people, plan, now), cover = coverable(me, plan, now);
+  const fresh = await dealRoutines(store, { me, people }, plan, now); if (fresh.length) made(fresh);
+  const tasks = (await store.list()).filter(t => maySee(t, me, people)), handTo = handoverTo(me, people, plan, now), cover = coverable(me, plan, people, now);
   const s = shiftAt(now), next = nextUp(plan, now), shift = seesShifts(me, plan) ? { now: s, on: onShift(plan, s), next } : null;
   return { me, tasks, handTo, cover, shift, departments: (await store.departments()).filter(d => inScope(me, d.id)), people: only(people, [me.id, ...handTo, ...cover, ...onTasks(tasks), ...shift ? [...shift.on, ...next?.people ?? []] : []], p => mayGive(me, p)) };
 }
@@ -125,7 +129,7 @@ export async function taskDesk(store: TaskStore, { me, people }: Asking, body: R
   const { department, departments, plan } = await deskOf(store, me, body.department), lead = leads(me, department) && me.assign;
   if (!lead && !seesShifts(me, plan)) throw new NotAllowed('Your role does not include this.');
   const flags = lead ? await store.flags(department) : [];
-  return { department, departments, lead, rota: plan.rota, covers: [...plan.covers].reverse(), routines: plan.routines, flags, people: only(people, [me.id, ...plan.rota.map(r => r.person), ...plan.covers.flatMap(c => [c.original, c.covering]), ...flags.flatMap(f => [f.to, f.by])], p => lead && p.department === department) };
+  return { department, departments, lead, schedules: plan.schedules, covers: [...plan.covers].reverse(), routines: plan.routines, flags, people: only(people, [me.id, ...plan.schedules.map(s => s.person), ...plan.covers.flatMap(c => [c.original, c.covering]), ...flags.flatMap(f => [f.to, f.by])], p => lead && p.department === department) };
 }
 const words = (v: unknown, limit: number) => typeof v === 'string' ? v.trim().slice(0, limit) : '';
 /** One change to the shifts or the recurring tasks. */
@@ -133,13 +137,14 @@ export async function updateDesk(store: TaskStore, { me, people }: Asking, body:
   const { department, plan } = await deskOf(store, me, body.department), lead = leads(me, department) && me.assign, name = (id: string) => people.find(p => p.id === id)?.name || 'A teammate';
   const nothing = { boards: new Set<string>(), tell: [] }, bosses = chiefs(people, department);
   if (body.action === 'cover') {
-    // Whoever is on the rota can jump in for the current shift; planning ahead is for whoever runs the department.
+    // Whoever has a schedule can jump in for the current shift; planning ahead is for whoever runs the department.
     const current = shiftAt(now), planned = lead && body.date !== undefined, covering = planned ? String(body.covering) : me.id, original = String(body.original);
     if (planned && (!validDate(body.date) || !SHIFT_NAMES.includes(body.shift as ShiftName))) throw new Error('Choose a day and a shift.');
     const shift = planned ? shiftOn(body.date as string, body.shift as ShiftName) : current;
     if (shift.end <= now) throw new Error('That shift is over.'); if (Date.parse(shift.date) - now > 400 * 86400000) throw new Error('Choose a day within the next year.');
-    if (!plan.rota.some(r => r.person === covering)) throw new NotAllowed('Only someone who works these shifts can cover one.');
+    if (!plan.schedules.some(s => s.person === covering)) throw new NotAllowed('Only someone who has a schedule here can cover a shift.');
     if (covering === original) throw new Error('Choose two different people.'); if (!onShift(plan, shift).includes(original)) throw new Error(`${name(original)} does not work that shift.`);
+    const role = (id: string) => people.find(p => p.id === id)?.role; if (role(covering) !== role(original)) throw new Error(`${name(covering)} has another role than ${name(original)}, so their tasks would stay behind. Choose someone with the same role.`);
     const reason = words(body.reason, 500); if (!reason) throw new Error('Say why the shift is covered.');
     await store.addCover(department, { date: shift.date, shift: shift.name, original, covering, reason, active: true }, me.id);
     const boards = new Set([original, covering]), said = `the ${shift.name.toLowerCase()} shift of ${new Date(shift.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
@@ -152,11 +157,6 @@ export async function updateDesk(store: TaskStore, { me, people }: Asking, body:
   }
   if (!lead) throw new NotAllowed('Only whoever runs the department can change its shifts and recurring tasks.');
   if (body.action === 'uncover') { const c = plan.covers.find(c => c.id === body.id && c.active); if (!c) throw new Error('That cover has already ended.'); await store.endCover(department, c.id); return { boards: new Set([c.original, c.covering]), tell: [] }; }
-  if (body.action === 'week') {
-    const person = people.find(p => p.id === body.person); if (!validWeek(body.week)) throw new Error('Choose morning, night or off for every day.');
-    if (person?.department !== department && !plan.rota.some(r => r.person === body.person)) throw new Error('Choose someone in this department.');
-    await store.saveWeek(department, String(body.person), body.week); return { boards: new Set([String(body.person)]), tell: [] };
-  }
   if (body.action === 'remove-routine') { if (!plan.routines.some(r => r.code === body.code)) throw new Error('That task is no longer there.'); await store.removeRoutine(department, String(body.code)); return nothing; }
   if (body.action === 'routine') {
     const old = body.code === undefined ? undefined : plan.routines.find(r => r.code === body.code); if (body.code !== undefined && !old) throw new Error('That task is no longer there.');
@@ -165,10 +165,25 @@ export async function updateDesk(store: TaskStore, { me, people }: Asking, body:
     if (!title) throw new Error('Give the task a title.'); if (!SHIFT_NAMES.includes(shift)) throw new Error('Choose a shift.'); if (due === null) throw new Error('Choose a time.');
     if ((due >= 540 && due < 1260) !== (shift === 'Morning')) throw new Error(`That time is not in the ${shift.toLowerCase()} shift (${shift === 'Morning' ? '9 AM to 9 PM' : '9 PM to 9 AM'}).`);
     if (frequency === 'Monthly' && !(Number.isInteger(day) && day >= 1 && day <= 31)) throw new Error('Choose a day of the month.');
-    const r: Omit<Routine, 'code'> = { title, details: words(body.details, 4000), frequency, shift, priority: PRIORITIES.find(p => p === body.priority) ?? 'Normal', due, day: frequency === 'Monthly' ? day : null, active: body.active !== false, notes: words(body.notes, 500) };
+    const r: Omit<Routine, 'code'> = { title, details: words(body.details, 4000), frequency, shift, priority: PRIORITIES.find(p => p === body.priority) ?? 'Normal', due, day: frequency === 'Monthly' ? day : null, active: body.active !== false, notes: words(body.notes, 500), role: body.role === undefined ? old?.role ?? '' : words(body.role, 40), startsOn: body.startsOn === undefined ? old?.startsOn ?? null : validDate(body.startsOn) ? body.startsOn : null };
+    if (r.role && r.role !== old?.role && !people.some(p => p.department === department && p.role === r.role)) throw new Error('Nobody in this department has that role.');
     await store.saveRoutine(department, { ...r, code: old?.code ?? newCode(plan.routines, r) }); return nothing;
   }
   throw new Error('That is not possible here.');
+}
+/**
+ * The schedules changed while a shift is running: what is still open from it goes to whoever works it now. Tasks that
+ * nobody had yet come by themselves when they look at their board.
+ */
+export async function passOnShift(store: TaskStore, { me, people }: Asking, department: string, now = Date.now()): Promise<Set<string>> {
+  const plan = await store.plan(department), s = shiftAt(now), on = onShift(plan, s), boards = new Set<string>(); if (!on.length) return boards;
+  const deal = new Map(dealShift(plan, s, people).map(d => [`${d.routine.code}-${s.date.replaceAll('-', '')}`, d.person]));
+  for (const t of await store.list()) {
+    const to = t.recurring && t.department === department && isThisShift(t, s) && !on.includes(t.owner) ? deal.get(t.recurring) : undefined; if (!to) continue;
+    const next = coverTask(t, t.owner, to, now), saved = next && await store.save({ ...next, updatedBy: me.id }); if (!saved) continue;
+    boardsTouched(saved, t).forEach(b => boards.add(b)); await noted(store, [entry(saved, me.id, 'cover', t, '')]);
+  }
+  return boards;
 }
 /** Finished and cancelled tasks: of the whole department for whoever runs it, otherwise one's own. */
 export async function taskHistory(store: TaskStore, { me, people }: Asking, body: Record<string, unknown>): Promise<TaskHistory> {

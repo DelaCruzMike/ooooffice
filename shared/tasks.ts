@@ -1,6 +1,6 @@
 import {may} from './permissions.js';
 import type {Access,Structure} from './company.js';
-import {dayOf,dealOut,dueIn,nextUp,occurrence,onShift,routinesOf,shiftAt,sameShift,type Cover,type Plan,type RotaLine,type Routine,type Shift} from './shifts.js';
+import {dayOf,dealOut,dueIn,nextUp,occurrence,onShift,routinesOf,shiftAt,sameShift,worksAround,type Cover,type Plan,type Routine,type Schedule,type Shift} from './shifts.js';
 /**
  * The task board: who may do what with a task, and what happens then. The same rules run on the server and in the local
  * preview. They follow the team's existing task sheet: the current owner carries a task until it is finished or somebody
@@ -34,7 +34,7 @@ export type Task={
 };
 /** `level`: how high up somebody is in their department. Tasks go to a lower level only. */
 export type TaskPerson={id:string;name:string;/** A department's id, or empty. */department:string;role:string;/** What their role is called. */title:string;level:number};
-export type TaskActor=TaskPerson&{/** May hand out tasks at all. */assign:boolean};
+export type TaskActor=TaskPerson&{/** May hand out tasks at all. */assign:boolean;/** Responsible for the whole company, not only a department. */wide?:boolean};
 /** What the owner of a task needs besides the task itself: who may take it over. */
 export type Circumstances={people:TaskPerson[];handTo:string[]};
 /** Everyone who is in the company can be given tasks, so everyone has a board. */
@@ -80,10 +80,12 @@ export function taskCounts(tasks:Task[],now=Date.now()){const n=(f:(t:Task)=>boo
 export function sortTasks(tasks:Task[],now=Date.now()){const rank=(t:Task)=>isOpen(t)?isOverdue(t,now)?0:1:2,due=(t:Task)=>t.deadline?Date.parse(t.deadline):Infinity;return [...tasks].sort((a,b)=>rank(a)-rank(b)||PRIORITIES.indexOf(a.priority)-PRIORITIES.indexOf(b.priority)||(due(a)===due(b)?0:due(a)-due(b))||a.id-b.id);}
 /** Recurring tasks in the order of the shift. */
 export const byTime=(tasks:Task[])=>[...tasks].sort((a,b)=>Date.parse(a.deadline||'')-Date.parse(b.deadline||'')||a.id-b.id);
-/** Who may take over somebody's task: whoever works the next shift, or, without shifts, whoever has the same role in the same department. */
+/** The part of a plan that people with one role have to do with: they hand over to each other, and cover each other. */
+export function planOf(plan:Plan,people:readonly TaskPerson[],role:string):Plan{const its=(id:string)=>people.find(p=>p.id===id)?.role===role;return {...plan,schedules:plan.schedules.filter(s=>its(s.person)),covers:plan.covers.filter(c=>its(c.original)&&its(c.covering))};}
+/** Who may take over somebody's task: whoever works the next shift in the same role, or, without schedules, whoever has that role in the same department. */
 export function handoverTo(person:TaskPerson|undefined,people:readonly TaskPerson[],plan:Plan|undefined,now=Date.now()){
  if(!person)return [];const known=(id:string)=>people.some(p=>p.id===id);
- if(plan?.rota.some(r=>r.person===person.id)){const next=(nextUp(plan,now)?.people??[]).filter(id=>id!==person.id&&known(id));if(next.length)return next;}
+ if(plan?.schedules.some(s=>s.person===person.id)){const next=(nextUp(planOf(plan,people,person.role),now)?.people??[]).filter(id=>id!==person.id&&known(id));if(next.length)return next;}
  return people.filter(p=>p.id!==person.id&&p.department===person.department&&p.role===person.role&&p.level===person.level).map(p=>p.id);
 }
 
@@ -111,10 +113,18 @@ export function createTask(actor:TaskActor,d:Record<string,unknown>,people:TaskP
  const t=described(d),to=receiver(d.owner,actor,people),at=new Date(now).toISOString();
  return {task:{...fresh,...t,owner:to.id,department:to.department,recurring:null,status:'New',createdBy:actor.id,primaryOwner:to.id,createdAt:at,updatedAt:at,updatedBy:actor.id,lastAction:'create'},tell:to.id===actor.id?[]:[{to:to.id,text:`New task for you: ${t.title}`}]};
 }
+/** Who gets which recurring task of a shift: only people with the role it is for, and first of all whoever works at that time. */
+export function dealShift(plan:Plan,s:Shift,people:readonly TaskPerson[]){
+ const on=onShift(plan,s),works=worksAround(plan,s.date),routines=routinesOf(plan,s),role=(id:string)=>people.find(p=>p.id===id)?.role;
+ return [...new Set(routines.map(r=>r.role))].flatMap(wanted=>{
+  const who=on.filter(id=>!wanted||role(id)===wanted);if(!who.length)return [];
+  return dealOut(routines.filter(r=>r.role===wanted),who,(r,id)=>{const at=dueIn(r,s);return works.some(w=>w.person===id&&w.start<=at&&at<w.end);}).map(({item,person})=>({routine:item,person}));
+ });
+}
 /** The recurring tasks of a shift for the people who work it. */
-export function routineTasks(plan:Plan,s:Shift,on:readonly string[],now=Date.now()):NewTask[]{
- if(!on.length)return [];const at=new Date(now).toISOString();
- return dealOut(routinesOf(plan,s),on).map(({item:r,person})=>({...fresh,title:r.title.slice(0,140),details:r.details.slice(0,4000),priority:PRIORITIES.includes(r.priority as Priority)?r.priority as Priority:'Normal',status:'New',department:plan.department,recurring:occurrence(r,s),createdBy:SYSTEM,primaryOwner:person,owner:person,deadline:new Date(dueIn(r,s)).toISOString(),createdAt:at,updatedAt:at,updatedBy:SYSTEM,lastAction:'create'}));
+export function routineTasks(plan:Plan,s:Shift,people:readonly TaskPerson[],now=Date.now()):NewTask[]{
+ const at=new Date(now).toISOString();
+ return dealShift(plan,s,people).map(({routine:r,person})=>({...fresh,title:r.title.slice(0,140),details:r.details.slice(0,4000),priority:PRIORITIES.includes(r.priority as Priority)?r.priority as Priority:'Normal',status:'New',department:plan.department,recurring:occurrence(r,s),createdBy:SYSTEM,primaryOwner:person,owner:person,deadline:new Date(dueIn(r,s)).toISOString(),createdAt:at,updatedAt:at,updatedBy:SYSTEM,lastAction:'create'}));
 }
 export function changeTask(task:Task,actor:TaskActor,action:TaskAction,d:Record<string,unknown>,{people,handTo}:Circumstances,now=Date.now()):TaskChange{
  if(!maySee(task,actor,people))throw new Error('That task is not on your board.');
@@ -186,12 +196,12 @@ export type ShiftView={now:Shift;on:string[];next:{shift:Shift;people:string[]}|
 export type TaskBoard={me:TaskActor;people:TaskPerson[];tasks:Task[];/** Who may take over one of my tasks. */handTo:string[];/** Whom I can cover right now. */cover:string[];/** Of my department, if it works in shifts and I have to do with them. */shift:ShiftView|null;/** Mine; all of them for an owner who is in none. */departments:{id:string;name:string}[]};
 /** What the window behind it shows: the shifts, the recurring tasks, and what was returned as not finished. */
 export type Flag={taskId:number;title:string;at:string;to:string;by:string;reason:string};
-export type TaskDesk={department:string;departments:{id:string;name:string}[];/** May change it, not only look. */lead:boolean;people:TaskPerson[];rota:RotaLine[];covers:Cover[];routines:Routine[];flags:Flag[]};
+export type TaskDesk={department:string;departments:{id:string;name:string}[];/** May change it, not only look. */lead:boolean;people:TaskPerson[];schedules:Schedule[];covers:Cover[];routines:Routine[];flags:Flag[]};
 export type TaskEvent={at:string;by:string;action:string;fromStatus:string|null;toStatus:string;fromOwner:string|null;toOwner:string;notes:string};
 export type TaskHistory={tasks:Task[];people:TaskPerson[];more:boolean};
 /** Somebody has to do with the shifts of a department: they work them, or they run people in it. */
-export const seesShifts=(a:TaskPerson,p:Plan)=>p.rota.some(r=>r.person===a.id)||inScope(a,p.department)&&a.level>=2&&(p.rota.length>0||a.level>=LEADS);
-/** Whom somebody can cover in the current shift: like in the sheet, anyone of the same rota who has it now. */
-export const coverable=(a:TaskPerson,p:Plan,now=Date.now())=>p.rota.some(r=>r.person===a.id)?onShift(p,shiftAt(now)).filter(id=>id!==a.id):[];
+export const seesShifts=(a:TaskPerson,p:Plan)=>p.schedules.some(s=>s.person===a.id)||inScope(a,p.department)&&a.level>=2&&(p.schedules.length>0||a.level>=LEADS);
+/** Whom somebody can cover in the current shift: anyone with a schedule and the same role who has it now. */
+export const coverable=(a:TaskPerson,p:Plan,people:readonly TaskPerson[],now=Date.now())=>p.schedules.some(s=>s.person===a.id)?onShift(planOf(p,people,a.role),shiftAt(now)).filter(id=>id!==a.id):[];
 /** Everyone whose board looks different after a change (whoever is above them always has a look too). */
 export const boardsTouched=(after:Pick<Task,'owner'|'nextOwner'|'completedBy'|'createdBy'>,before?:Pick<Task,'owner'|'nextOwner'|'completedBy'|'createdBy'>)=>new Set([after,before].flatMap(t=>t?[t.owner,t.nextOwner,t.completedBy,t.createdBy]:[]).filter((x):x is string=>Boolean(x)&&x!==SYSTEM));

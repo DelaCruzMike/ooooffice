@@ -9,6 +9,7 @@ import {asking,nameFrom} from '../server/tasks';
 import {officeAccess,rememberCompany,type Identity} from '../server/services';
 import {accessOf,newStructure} from '../shared/company';
 import {PreviewTasks} from '../src/preview-tasks';
+import {updateSchedule} from '../shared/schedule-board';
 const SOCIAL='social-media',p=(id:string,department:string,role:string,level:number):TaskPerson=>({id,name:id[0].toUpperCase()+id.slice(1),department,role,title:role,level});
 // A pyramid: the owner heads the department, four who run the teams, the teams. And another department next to it.
 const people:TaskPerson[]=[p('om',SOCIAL,'owner',4),p('ana',SOCIAL,'smm',2),p('ben',SOCIAL,'smm',2),p('cara',SOCIAL,'smm',2),p('ed',SOCIAL,'editor',0),p('flo',SOCIAL,'editor',0),p('ivy','it','head',3),p('jo','it','it-help-desk',0),p('boss','','owner',4),p('lone','','member',0)];
@@ -80,16 +81,18 @@ test('order and counts: late first, then priority, then deadline; finished work 
 });
 const who=(id:string):Asking=>({me:actor(id),people});
 const MON=Date.parse('2026-12-28T03:00:00Z'),routine=(n:number,shift='Morning')=>({action:'routine',title:`Round ${n}`,shift,due:shift==='Morning'?`${9+n}:30 AM`:'11:30 PM',priority:'High'});
+/** A week of whole shifts, as the team writes them. */
+const shifts=(person:string,week:string)=>({action:'add',people:[person],from:'2026-12-01',start:week.includes('M')?'9:00 AM':'9:00 PM',end:week.includes('M')?'9:00 PM':'9:00 AM',days:[...week].map(l=>l==='-'?'0':'1').join('')});
 /** Ana works mornings, Ben nights, Cara Wednesday mornings with Ana. */
 async function office(){
  const store=new MemoryTasks(people,[{id:SOCIAL,name:'Social'},{id:'it',name:'IT'}]);
- for(const [person,week] of [['ana','MMMM---'],['ben','NNNN---'],['cara','---MMMM']])await updateDesk(store,who('om'),{action:'week',person,week},MON);
+ for(const [person,week] of [['ana','MMMM---'],['ben','NNNN---'],['cara','---MMMM']])await updateSchedule(store,who('om'),shifts(person,week),MON);
  for(const d of [routine(0),routine(1),routine(2),routine(3,'Night')])await updateDesk(store,who('om'),d,MON);
  const at=(id:string,now:number)=>taskBoard(store,who(id),()=>{},now);return {store,at};
 }
 test('recurring tasks appear once for whoever has the shift, and are closed when they are done',async()=>{
  const {store,at}=await office();assert.deepEqual((await store.plan(SOCIAL)).routines.map(r=>[r.code,r.due]),[['DAILY-M-001',570],['DAILY-M-002',630],['DAILY-M-003',690],['DAILY-N-001',1410]]);
- assert.equal((await at('om',MON)).tasks.length,0,'nobody of the shift has come in yet');assert.equal((await at('ben',MON)).tasks.length,0,'not his shift');
+ assert.equal((await at('ed',MON)).tasks.length+store.tasks.size,0,'nobody who has to do with the shift has looked yet');assert.deepEqual((await at('om',MON)).tasks.map(t=>t.owner),['ana','ana','ana'],'handed out before she is in');assert.equal((await at('ben',MON)).tasks.length,0,'not his shift');
  let mine=await at('ana',MON);assert.deepEqual(mine.tasks.map(t=>t.recurring),['DAILY-M-001-20261228','DAILY-M-002-20261228','DAILY-M-003-20261228']);assert.equal(mine.tasks[0].deadline,'2026-12-28T01:30:00.000Z');assert.equal(mine.tasks[0].createdBy,SYSTEM);assert.deepEqual(mine.shift!.on,['ana']);assert.deepEqual(mine.shift!.next!.people,['ben']);assert.deepEqual(mine.handTo,['ben'],'a handoff goes to the next shift');
  await Promise.all([at('ana',MON),at('ana',MON)]);assert.equal(store.tasks.size,3,'each only once');assert.equal((await at('om',MON)).tasks.length,3);
  const id=mine.tasks[0].id,done=await updateTasks(store,who('ana'),{action:'done',id},MON);assert.equal(done.tasks[0].status,'Done');assert.ok(isClosed(done.tasks[0]));assert.deepEqual(done.tell,[]);
@@ -108,7 +111,7 @@ test('covering a shift: open work moves along, waiting handoffs too, and the nex
  const {store,at}=await office();const rounds=(await at('ana',MON)).tasks;await updateTasks(store,who('ana'),{action:'done',id:rounds[0].id},MON);
  const task=(await updateTasks(store,who('om'),{action:'create',title:'Given',owner:'ana'},MON)).tasks[0],late=(await updateTasks(store,who('om'),{action:'create',title:'Handed',owner:'ben'},MON)).tasks[0];await store.save({...late,status:'For Handoff',nextOwner:'ana',handoffReason:'Continue Next Shift',handoffNotes:'x'});
  assert.deepEqual((await at('cara',MON)).cover,['ana']);assert.deepEqual((await at('ana',MON)).cover,[]);assert.deepEqual((await at('ed',MON)).cover,[]);
- for(const [id,body,why] of [['cara',{original:'ana'},/Say why/],['cara',{original:'ben',reason:'x'},/does not work that shift/],['ed',{original:'ana',reason:'x'},/works these shifts/],['ana',{original:'ana',reason:'x'},/two different/],['ivy',{original:'ana',reason:'x'},/works these shifts/]] as const)await assert.rejects(updateDesk(store,who(id),{action:'cover',...body},MON),why);
+ for(const [id,body,why] of [['cara',{original:'ana'},/Say why/],['cara',{original:'ben',reason:'x'},/does not work that shift/],['ed',{original:'ana',reason:'x'},/has a schedule here/],['ana',{original:'ana',reason:'x'},/two different/],['ivy',{original:'ana',reason:'x'},/has a schedule here/]] as const)await assert.rejects(updateDesk(store,who(id),{action:'cover',...body},MON),why);
  const {boards,tell}=await updateDesk(store,who('cara'),{action:'cover',original:'ana',reason:'Sick'},MON);assert.deepEqual([...boards].sort(),['ana','ben','cara','om']);assert.deepEqual(tell.map(m=>m.to),['ana','om']);assert.match(tell[1].text,/Cara covers the morning shift of Dec 28 for Ana: Sick/);
  const hers=(await at('cara',MON)).tasks;assert.equal(hers.filter(t=>t.owner==='cara').length,3);assert.equal(hers.find(t=>t.id===late.id)!.nextOwner,'cara');assert.equal((await store.get(rounds[0].id))!.owner,'ana','finished work stays hers');assert.equal((await store.get(task.id))!.lastAction,'cover');
  assert.equal(store.tasks.size,5,'nothing twice');await assert.rejects(updateDesk(store,who('ben'),{action:'cover',original:'ana',reason:'x'},MON),/does not work that shift/);
@@ -121,12 +124,11 @@ test('covering a shift: open work moves along, waiting handoffs too, and the nex
 });
 test('only whoever runs the department changes its shifts and recurring tasks; nobody looks next door',async()=>{
  const {store}=await office();
- for(const id of ['ana','ed','ivy','jo'])for(const d of [routine(4),{action:'week',person:id,week:'MMMMMMM'},{action:'remove-routine',code:'DAILY-M-001'},{action:'uncover',id:1}])await assert.rejects(updateDesk(store,who(id),{...d,...id==='ivy'?{department:SOCIAL}:{}},MON),/runs the department|own department/,id);
+ for(const id of ['ana','ed','ivy','jo'])for(const d of [routine(4),{action:'remove-routine',code:'DAILY-M-001'},{action:'uncover',id:1}])await assert.rejects(updateDesk(store,who(id),{...d,...id==='ivy'?{department:SOCIAL}:{}},MON),/runs the department|own department/,id);
  for(const id of ['ed','jo'])await assert.rejects(taskDesk(store,who(id),{}),/does not include/);await assert.rejects(taskDesk(store,who('ivy'),{department:SOCIAL}),/own department/);assert.equal((await taskDesk(store,who('ivy'),{})).routines.length,0);
  const seen=await taskDesk(store,who('ana'),{});assert.equal(seen.lead,false);assert.equal(seen.routines.length,4);assert.deepEqual((await taskDesk(store,who('boss'),{})).departments.map(d=>d.id),[SOCIAL,'it']);
  for(const [d,why] of [[{title:''},/title/],[{due:'10:00 PM'},/not in the morning shift/],[{due:'25:00'},/time/],[{shift:'Noon'},/shift/],[{frequency:'Monthly'},/day of the month/],[{code:'NOPE'},/no longer there/]] as const)await assert.rejects(updateDesk(store,who('om'),{...routine(1),...d},MON),why);
- for(const [d,why] of [[{person:'ivy',week:'MMMMMMM'},/this department/],[{person:'ana',week:'MMX----'},/every day/]] as const)await assert.rejects(updateDesk(store,who('om'),{action:'week',...d},MON),why);
- await updateDesk(store,who('om'),{...routine(1),code:'DAILY-M-001',title:'Other',active:false},MON);assert.equal((await taskBoard(store,who('ana'),()=>{},MON)).tasks.length,2,'switched off');await updateDesk(store,who('om'),{action:'week',person:'ana',week:'-------'},MON);assert.ok(!(await store.plan(SOCIAL)).rota.some(r=>r.person==='ana'));
+ await updateDesk(store,who('om'),{...routine(1),code:'DAILY-M-001',title:'Other',active:false},MON);assert.equal((await taskBoard(store,who('ana'),()=>{},MON)).tasks.length,2,'switched off');await updateSchedule(store,who('om'),{action:'remove',id:1},MON);assert.ok(!(await store.plan(SOCIAL)).schedules.some(s=>s.person==='ana'));
 });
 test('a whole team can get a task at once: everyone their own, or nobody',async()=>{
  const store=new MemoryTasks(people);const {tasks,tell,boards}=await updateTasks(store,who('ana'),{action:'create',title:'All',owner:'team:social-media:editor'});assert.deepEqual(tasks.map(t=>t.owner),['ed','flo']);assert.deepEqual(tell.map(m=>m.to),['ed','flo']);assert.deepEqual([...boards].sort(),['ana','ed','flo']);
@@ -155,16 +157,17 @@ test('who is asking comes from the signed-in account alone',async()=>{
  assert.equal(nameFrom('mia.dela_cruz@x.test'),'Mia Dela Cruz');
 });
 test('the database scripts match what the server reads and writes, and keep browsers out',()=>{
- const first=readFileSync('supabase/migrations/20261226190000_task_board.sql','utf8'),sql=readFileSync('supabase/migrations/20261229200000_task_sheet.sql','utf8'),code=readFileSync('server/tasks.ts','utf8');
+ const first=readFileSync('supabase/migrations/20261226190000_task_board.sql','utf8'),sql=readFileSync('supabase/migrations/20261229200000_task_sheet.sql','utf8'),code=readFileSync('server/tasks.ts','utf8'),hours=readFileSync('supabase/migrations/20261230100000_schedules.sql','utf8');
  const table=first.slice(first.indexOf('public.tasks ('),first.indexOf('create index if not exists tasks_board'));for(const [,column] of code.slice(code.indexOf('const COLUMNS'),code.indexOf('as const satisfies')).matchAll(/: '(\w+)'/g))assert.ok(new RegExp(`^  ${column} `,'m').test(table)||sql.includes(`add column if not exists ${column} text`),column);
  for(const [,column] of code.slice(code.indexOf(".from('task_log')")).split('})));')[0].matchAll(/(\w+): e\./g))assert.match(first.slice(first.indexOf('public.task_log (')),new RegExp(`^  ${column} `,'m'),column);
- for(const [,name,fields] of code.matchAll(/from\('(task_\w+)', '([\w,]+)'\)/g)){const its=sql.slice(sql.indexOf(`public.${name} (`));for(const f of fields.split(','))assert.match(its.slice(0,its.indexOf('\n);')),new RegExp(`^  ${f} `,'m'),`${name}.${f}`);}
+ const checked:string[]=[];for(const [,name,fields] of [...code.matchAll(/from\('(task_\w+)', '([\w,:]+)'\)/g),...code.matchAll(/from\('(schedules)'\)\.select\('([\w,:]+)'\)/g)]){const from=name==='schedules'?hours:sql,its=from.slice(from.indexOf(`public.${name} (`)),table=its.slice(0,its.indexOf('\n);'));checked.push(name);for(const f of fields.split(',').map(f=>f.split(':').at(-1)))assert.ok(new RegExp(`^  ${f} `,'m').test(table)||name==='task_routines'&&hours.includes(`add column if not exists ${f} `),`${name}.${f}`);}
+ assert.deepEqual(checked,['task_routines','task_covers','schedules']);assert.match(hours,/alter table public.schedules enable row level security/);assert.match(hours,/revoke all on public.schedules from anon, authenticated/);
  for(const t of ['tasks','task_log'])assert.match(first,new RegExp(`alter table public.${t} enable row level security`));assert.match(first,/revoke all on public.tasks, public.task_log from anon, authenticated/);
  for(const t of ['task_routines','task_rota','task_covers'])assert.match(sql,new RegExp(`alter table public.${t} enable row level security`));assert.match(sql,/revoke all on public.task_routines, public.task_rota, public.task_covers from anon, authenticated/);assert.match(sql,/unique \(company, department, recurring\)/);assert.ok(code.includes("onConflict: 'company,department,recurring'"));
  // Everything that holds a person is in forget_person: the old parts too.
- const forget=sql.slice(sql.indexOf('function public.forget_person')),before=readFileSync('supabase/migrations/20261226230000_accounts_and_reports.sql','utf8');for(const [line] of before.slice(before.indexOf('  update public.tasks set'),before.indexOf('end $$')).matchAll(/^ +\S.*$/gm))assert.ok(forget.includes(line),line);
- for(const part of ['delete from public.task_rota','original = case','covering = case','created_by = case'])assert.ok(forget.includes(part),part);assert.match(forget,/revoke all on function public.forget_person\(text, text\) from public, anon, authenticated/);
- for(const s of [first,sql]){assert.doesNotMatch(s,/create policy|insert into/i);assert.doesNotMatch(s,/@/,'no addresses in a public repository');}
+ const forget=hours.slice(hours.indexOf('function public.forget_person')),earlier=sql.slice(sql.indexOf('  update public.tasks set',sql.indexOf('function public.forget_person')),sql.lastIndexOf('end $$')),before=readFileSync('supabase/migrations/20261226230000_accounts_and_reports.sql','utf8');for(const [line] of before.slice(before.indexOf('  update public.tasks set'),before.indexOf('end $$')).matchAll(/^ +\S.*$/gm))assert.ok(forget.includes(line),line);
+ for(const [line] of earlier.matchAll(/^ +\S.*$/gm))assert.ok(forget.includes(line),line);for(const part of ['delete from public.schedules','delete from public.task_rota','original = case','covering = case','created_by = case'])assert.ok(forget.includes(part),part);assert.match(forget,/revoke all on function public.forget_person\(text, text\) from public, anon, authenticated/);
+ assert.doesNotMatch(hours,/create policy/i);for(const s of [first,sql,hours]){if(s!==hours)assert.doesNotMatch(s,/create policy|insert into/i);assert.doesNotMatch(s,/@/,'no addresses in a public repository');}
 });
 test('the preview runs on the same rules',async()=>{
  const o=await new PreviewTasks('om').load(),a=new PreviewTasks('ana'),b=await a.load(),e=await new PreviewTasks('elle').load();assert.ok(o.tasks.length>b.tasks.length&&b.tasks.length>e.tasks.length);assert.ok(b.me.assign&&!e.me.assign);assert.ok(!o.people.some(x=>x.department==='it'));
@@ -180,7 +183,7 @@ test('an owner can bring in what the team had before: once, with its past, and o
  for(const id of ['ana','ed','ivy'])await assert.rejects(bringTasks(store,who(id),parts[0]),/Only an owner/);
  const send=async()=>{let added=0,known=0;for(const part of parts){const b=await bringTasks(store,who('om'),part);added+=b.added;known+=b.known;assert.equal(b.boards.size>0,part===parts.at(-1));}return [added,known];};
  assert.deepEqual(await send(),[233,0]);assert.deepEqual(await send(),[0,233],'the same file again changes nothing');
- const plan=await store.plan(SOCIAL);assert.deepEqual([plan.routines.length,plan.rota.length,plan.covers.length],[1,1,1]);
+ const plan=await store.plan(SOCIAL);assert.deepEqual([plan.routines.length,plan.schedules.map(s=>[s.person,s.days]),plan.covers.length],[1,[['ana','1111111']],1]);
  // The running shift: the task that was started in the sheet is the one on the board, not a second one.
  const board=await taskBoard(store,who('ana'));assert.deepEqual(board.tasks.filter(t=>t.recurring).map(t=>[t.id,t.status]),[[9,'In Progress']]);assert.deepEqual((await taskBoard(store,who('om'))).tasks.map(t=>t.id).sort(),[7,9],'finished but never checked: still to check');
  assert.deepEqual((await taskEvents(store,who('om'),7)).events.map(e=>[e.action,e.at]),[['create',T],['done',T]]);assert.equal((await taskHistory(store,who('om'),{})).more,true);

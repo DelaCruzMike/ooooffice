@@ -5,7 +5,7 @@
 .task-panel.open{/* The map below stays in view, unless the window is too low for both. */max-height:min(calc(100% - 110px),max(400px,calc(100% - 294px)));background:#fcfaf0;box-shadow:0 10px 34px #30423826}
 .task-heading{display:flex;align-items:center;gap:9px;width:100%;flex-shrink:0;min-height:38px;padding:0 13px;border:0;background:none;color:#3f5545;font-size:12.5px;font-weight:600;text-align:left}
 .task-heading>span{margin-right:auto}.task-heading svg{flex-shrink:0;color:#6b8258}
-.task-heading b,.task-chips b{min-width:19px;padding:1px 6px;border-radius:10px;background:#e3e9d8;color:#48603b;font-size:11px;font-weight:600;text-align:center}
+.task-heading b{min-width:19px;padding:1px 6px;border-radius:10px;background:#e3e9d8;color:#48603b;font-size:11px;font-weight:600;text-align:center}
 .task-heading b.late{background:#b9543f;color:#fff}
 .task-chevron{transition:transform .15s}.task-panel.open .task-chevron{transform:rotate(180deg)}
 .task-body{overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:2px 12px 14px;border-top:1px solid #e6e8da}
@@ -76,3 +76,28 @@
 @media(max-height:550px) and (orientation:landscape){.task-panel:not(.open) .task-heading{min-height:36px}.immersive-office .task-panel~.mini-map{top:calc(var(--under-top) + 42px)}}
 @media(prefers-reduced-motion:reduce){.task-chevron{transition:none}}
 .task-file{margin:0;border:1px solid #dfe4d6;border-radius:10px}.task-file div{display:flex;justify-content:space-between;padding:9px 14px}.task-file div+div{border-top:1px solid #eceee5}.task-file dt{color:#5d6b58}.task-file dd{margin:0;font-weight:650;color:#25332a}.admin-form progress{width:100%;height:8px;accent-color:#64794f}
+/* New drops down from its button and is gone again afterwards. */
+.task-drop{transform-origin:top;animation:task-drop .16s ease-out}.task-drop .task-form{margin-top:8px;background:#fff;box-shadow:0 8px 22px #30423824}.task-tools [aria-expanded] .task-chevron{transform:none}.task-panel.open .task-tools [aria-expanded=true] .task-chevron{transform:rotate(180deg)}
+@keyframes task-drop{from{opacity:0;transform:translateY(-6px) scaleY(.96)}}
+.task-heading kbd{padding:1px 6px;border:1px solid #cfd6c2;border-radius:5px;background:#fff;color:#6b7665;font:inherit;font-size:10.5px}
+.task-shift{flex-wrap:wrap;margin:14px 0 0;padding-top:10px;border-top:1px solid #e6e8da}.task-shift span{flex:1 1 150px}.task-shift button{display:inline-flex;align-items:center;gap:5px}
+.who-is-in{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:0 0 12px}
+/* The schedule, and who is in. */
+.task-facts.four{grid-template-columns:repeat(4,1fr)}.schedule-window .admin-face{position:relative;overflow:visible}.schedule-window .admin-face::after{content:'';position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#69a04b}.schedule-window .admin-face.busy::after{background:#c3773f}.schedule-window .admin-face.away::after{background:#b4afa2}.schedule-window .admin-face.not-here{background:#eceee6;color:#7a8672}.schedule-window .admin-face.not-here::after{display:none}
+.schedule-window .admin-card.bad{border-color:#efc9be;background:#fdf3ef}.schedule-window .admin-line>i{font-style:normal;color:#5d6b58}
+.schedule-window .task-chips{margin:0 0 12px}.schedule-window .task-chips button{padding:6px 8px 6px 13px;font-size:13px}.schedule-window .task-chips b{min-width:19px;padding:1px 6px;border-radius:10px;background:#e3e9d8;color:#48603b;font-size:11px;font-weight:600;text-align:center}.schedule-window .task-chips .on b{background:#ffffff2e;color:#fff}
+.schedule-list{padding:4px 20px}.schedule-row+.schedule-row{border-top:1px solid #edf0e6}.schedule-row .admin-line{border-top:0;min-height:62px}.schedule-row.paused .admin-who,.schedule-row.ended .admin-who{opacity:.6}.schedule-row strong{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px}
+.schedule-row em{padding:1px 8px;border-radius:10px;background:#eef1e6;color:#56654f;font-size:11px;font-style:normal;font-weight:500}.schedule-row em.temporary{background:#dfe8f6;color:#2d5277}
+.schedule-row i>span{min-width:150px;text-align:right}.schedule-row .state{font-size:12px;font-weight:600;color:#8a937f}.schedule-row .state.active{color:#4c7d31}.schedule-row .state.upcoming{color:#2d5677}.schedule-row .state.paused{color:#94570d}
+.schedule-row .icon-button{position:static;width:34px;height:34px;flex-shrink:0;background:none;box-shadow:none}.schedule-row>.admin-sure{justify-content:flex-end;padding:0 2px 12px}
+.people-chosen{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.people-chosen button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px 5px 12px;border-radius:15px;background:#60784f;color:#fff;font-size:12.5px}
+.people-found{max-height:142px;margin-top:8px;overflow-y:auto;border:1px solid #dfe4d6;border-radius:9px;background:#fff}.people-found button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:6px 12px;text-align:left;font-size:13px;color:#33423a}.people-found button+button{border-top:1px solid #f0f2ea}.people-found button:hover{background:#f4f7ee}.people-found span{flex:1}.people-found small{font-size:12px;color:#77846f}.people-found p{padding:9px 12px;margin:0;font-size:12.5px}
+.admin-popup .form-says{margin:10px 0 0;font-size:12.5px;line-height:1.55;color:#66745f}.form-says code{padding:1px 5px;border-radius:5px;background:#eef1e6;font-size:11.5px;overflow-wrap:anywhere}
+.admin-popup .day-picks{margin-top:14px}.day-picks legend{padding:0 0 7px}.day-picks>div{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.day-picks button{min-height:40px;border:1px solid #d8dece;border-radius:9px;background:#fff;color:#66745f;font-size:12.5px;font-weight:550}.day-picks button[aria-pressed=true]{border-color:#60784f;background:#60784f;color:#fff}.day-picks small{display:block;margin-top:6px;font-size:12px;color:#77846f}
+.csv-rows{max-height:180px;margin-top:12px;overflow-y:auto;border:1px solid #dfe4d6;border-radius:9px;background:#fff}.csv-rows p{margin:0;padding:8px 12px;font-size:12.5px}.csv-rows p+p{border-top:1px solid #f0f2ea}
+@media(max-width:760px){.task-facts.four{grid-template-columns:1fr 1fr}.schedule-row i>span{min-width:0}.schedule-row .admin-line{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.task-drop{animation:none}}
+/* One line between the buttons and the tasks. */
+.task-show{display:flex;align-items:center;gap:10px;min-height:28px;margin:10px 0 6px}.task-show h3{flex:1;margin:0;font-size:12px}.task-body .task-show select{width:auto;max-width:60%;padding:4px 8px;border-radius:14px;font-size:11.5px;color:#48603b}
+/* The form may cover the small map for as long as it is out. */
+.task-panel.open:has(.task-drop){max-height:calc(100% - 100px)}

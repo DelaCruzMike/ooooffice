@@ -14,6 +14,7 @@ import { OfficeServer } from './guarded-server.js';
 import { allow, clientAddress } from './limits.js';
 import { asking, taskStoreOf } from './tasks.js';
 import { bringTasks } from '../shared/task-import.js';
+import { scheduleView, updateSchedule } from '../shared/schedule-board.js';
 import { taskBoard, taskDesk, taskEvents, taskHistory, updateDesk, updateTasks } from '../shared/task-board.js';
 import { accountStore, deleteAccount } from './account.js';
 import { voiceZone, PROTOCOL_VERSION } from '../shared/world.js';
@@ -80,8 +81,8 @@ app.post('/api/rooms',wrap(async(req,res)=>{const id=String(req.body.room);if(!m
 // The task board. Who may see and do what is decided in shared/tasks.ts, for the signed-in person only.
 const taskStore = (req: AuthRequest) => { const s = taskStoreOf(companyId(req)); if (!s) throw new Error('Tasks are not set up yet.'); return s; };
 const whoAsks = (req: AuthRequest) => asking(taskStore(req), req.identity!);
-/** Recurring tasks appear when somebody starts their shift: whoever is above them sees that too. */
-const boardOf = async (req: AuthRequest) => taskBoard(taskStore(req), await whoAsks(req), () => officeOf(req)?.tasksChanged(new Set(), []));
+/** Recurring tasks appear when a shift starts: whoever gets one, and whoever is above them, sees that too. */
+const boardOf = async (req: AuthRequest) => taskBoard(taskStore(req), await whoAsks(req), made => officeOf(req)?.tasksChanged(new Set(made.map(t => t.owner)), []));
 app.get('/api/tasks', wrap(async (req, res) => { res.json(await boardOf(req)); }));
 app.post('/api/tasks', wrap(async (req, res) => {
   const { boards, tell } = await updateTasks(taskStore(req), await whoAsks(req), req.body || {});
@@ -93,6 +94,12 @@ app.post('/api/tasks/desk', wrap(async (req, res) => {
   const who = await whoAsks(req);
   if (req.body?.action !== undefined) { const { boards, tell } = await updateDesk(taskStore(req), who, req.body); officeOf(req)?.tasksChanged(boards, tell); }
   res.json(await taskDesk(taskStore(req), who, { department: req.body?.department }));
+}));
+// Who is expected when, and who is in; with an action, a schedule is changed first.
+app.post('/api/schedule', wrap(async (req, res) => {
+  const who = await whoAsks(req), store = taskStore(req), office = officeOf(req);
+  if (req.body?.action !== undefined) { const { boards, tell } = await updateSchedule(store, who, req.body); office?.tasksChanged(boards, tell); }
+  res.json(await scheduleView(store, who, office?.whoIsHere() ?? new Map()));
 }));
 // An owner brings in the tasks their team had somewhere else, one part of the file at a time.
 app.post('/api/tasks/import', wrap(async (req, res) => { const { boards, ...brought } = await bringTasks(taskStore(req), await whoAsks(req), req.body || {}); if (boards.size) officeOf(req)?.tasksChanged(boards, []); res.json(brought); }));

@@ -1,6 +1,6 @@
 import { mayAssignTasks, mayUseTasks, taskPerson, type NewTask, type Task, type TaskPerson } from '../shared/tasks.js';
-import { MemoryTasks, PAGE, RECENT, WORKLESS, type Asking, type HistoryQuery, type TaskLog, type TaskStore } from '../shared/task-board.js';
-import { dayOf, type Cover, type Plan, type Routine } from '../shared/shifts.js';
+import { MemoryTasks, PAGE, RECENT, type Asking, type HistoryQuery, type TaskLog, type TaskStore } from '../shared/task-board.js';
+import { dayOf, type Cover, type NewSchedule, type Plan, type Routine, type Schedule } from '../shared/shifts.js';
 import { accessOf } from '../shared/company.js';
 import { AccessDenied, companyOf, loadTesting, MEMBER_COLUMNS, memberOf, namesByEmail, supabase, type Identity } from './services.js';
 const COLUMNS = { id: 'id', title: 'title', details: 'details', priority: 'priority', status: 'status', department: 'department', recurring: 'recurring', createdBy: 'created_by', primaryOwner: 'primary_owner', owner: 'owner', nextOwner: 'next_owner', deadline: 'deadline', proof: 'proof', note: 'note', handoffReason: 'handoff_reason', handoffNotes: 'handoff_notes', createdAt: 'created_at', updatedAt: 'updated_at', updatedBy: 'updated_by', lastAction: 'last_action', completedBy: 'completed_by', completedAt: 'completed_at', verifiedBy: 'verified_by', verifiedAt: 'verified_at', version: 'version' } as const satisfies Record<keyof Task, string>;
@@ -15,7 +15,7 @@ const quoted = (v: string) => `"${v.replace(/[\\"]/g, c => '\\' + c)}"`;
 /** "joshua.cruz@…" is Joshua Cruz until they choose a name in the office. */
 export const nameFrom = (email: string) => email.split('@')[0].split(/[._]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 class SavedTasks implements TaskStore {
-  private names?: { at: number; people: TaskPerson[] }; private planned = new Map<string, { at: number; plan: Plan }>();
+  private names?: { at: number; people: TaskPerson[] }; private planned = new Map<string, { at: number; plan: Omit<Plan, 'schedules'> }>(); private hours?: { at: number; all: Schedule[] };
   constructor(private db: NonNullable<typeof supabase>, private company: string) {}
   async list() {
     const since = new Date(Date.now() - RECENT).toISOString();
@@ -73,22 +73,34 @@ class SavedTasks implements TaskStore {
     this.names = { at: Date.now(), people }; return people;
   }
   async departments() { return (await companyOf(this.company)).structure.departments.map(({ id, name }) => ({ id, name })); }
-  async plan(department: string) {
+  async plan(department: string): Promise<Plan> {
+    const [plan, all, people] = await Promise.all([this.shared(department), this.schedules(), this.people()]), here = new Set(people.filter(p => p.department === department).map(p => p.id));
+    return { ...plan, schedules: all.filter(s => here.has(s.person)) };
+  }
+  private async shared(department: string) {
     const known = this.planned.get(department); if (known && Date.now() - known.at < 60000) return known.plan;
     const from = (table: string, fields: string) => this.db.from(table).select(fields).eq('company', this.company).eq('department', department);
-    const [rota, routines, covers] = await Promise.all([from('task_rota', 'person,week').order('place').order('person'), from('task_routines', 'code,title,details,frequency,shift,priority,due,day,active,notes').order('code'), from('task_covers', 'id,date,shift,original,covering,reason,active').gte('date', dayOf(Date.now() - 60 * 86400000)).order('id')]);
-    if (rota.error || routines.error || covers.error) throw new Error('The shifts could not be loaded. Please try again.');
-    const plan = { department, rota: rota.data, routines: routines.data, covers: covers.data } as unknown as Plan;
+    const [routines, covers] = await Promise.all([from('task_routines', 'code,title,details,frequency,shift,priority,due,day,active,notes,role,startsOn:starts_on').order('code'), from('task_covers', 'id,date,shift,original,covering,reason,active').gte('date', dayOf(Date.now() - 60 * 86400000)).order('id')]);
+    if (routines.error || covers.error) throw new Error('The shifts could not be loaded. Please try again.');
+    const plan = { department, routines: routines.data, covers: covers.data } as unknown as Omit<Plan, 'schedules'>;
     this.planned.set(department, { at: Date.now(), plan }); return plan;
   }
-  private async kept(department: string, change: PromiseLike<{ error: unknown }>) { const { error } = await change; this.planned.delete(department); if (error) throw new Error('That could not be saved. Please try again.'); }
-  saveRoutine(department: string, r: Routine) { return this.kept(department, this.db.from('task_routines').upsert({ ...r, company: this.company, department })); }
-  removeRoutine(department: string, code: string) { return this.kept(department, this.db.from('task_routines').delete().eq('company', this.company).eq('department', department).eq('code', code)); }
-  async saveWeek(department: string, person: string, week: string) {
-    if (week === WORKLESS) return this.kept(department, this.db.from('task_rota').delete().eq('company', this.company).eq('department', department).eq('person', person));
-    const { rota } = await this.plan(department), at = rota.findIndex(r => r.person === person);
-    return this.kept(department, at < 0 ? this.db.from('task_rota').insert({ company: this.company, department, person, week, place: rota.length }) : this.db.from('task_rota').update({ week }).eq('company', this.company).eq('department', department).eq('person', person));
+  async schedules() {
+    if (this.hours && Date.now() - this.hours.at < 60000) return this.hours.all;
+    // Long ended ones stay in the database, but nobody needs them here.
+    const { data, error } = await this.db.from('schedules').select('id,person,from:starts_on,until:ends_on,start:from_minute,end:to_minute,days,temporary,paused').eq('company', this.company).or(`ends_on.is.null,ends_on.gte.${dayOf(Date.now() - 60 * 86400000)}`).order('id').limit(3000);
+    if (error) throw new Error('The schedules could not be loaded. Please try again.');
+    const all = data as unknown as Schedule[]; this.hours = { at: Date.now(), all }; return all;
   }
+  private async set(change: PromiseLike<{ error: unknown }>) { const { error } = await change; this.hours = undefined; if (error) throw new Error('The schedule could not be saved. Please try again.'); }
+  saveSchedule({ id, ...s }: NewSchedule & { id?: number }, by: string) {
+    const row = { starts_on: s.from, ends_on: s.until, from_minute: s.start, to_minute: s.end, days: s.days, temporary: s.temporary, paused: s.paused };
+    return this.set(id === undefined ? this.db.from('schedules').insert({ ...row, company: this.company, person: s.person, created_by: by }) : this.db.from('schedules').update(row).eq('company', this.company).eq('id', id));
+  }
+  removeSchedule(id: number) { return this.set(this.db.from('schedules').delete().eq('company', this.company).eq('id', id)); }
+  private async kept(department: string, change: PromiseLike<{ error: unknown }>) { const { error } = await change; this.planned.delete(department); if (error) throw new Error('That could not be saved. Please try again.'); }
+  saveRoutine(department: string, { startsOn, ...r }: Routine) { return this.kept(department, this.db.from('task_routines').upsert({ ...r, starts_on: startsOn, company: this.company, department })); }
+  removeRoutine(department: string, code: string) { return this.kept(department, this.db.from('task_routines').delete().eq('company', this.company).eq('department', department).eq('code', code)); }
   addCover(department: string, c: Omit<Cover, 'id'>, by: string) { return this.kept(department, this.db.from('task_covers').insert({ ...c, company: this.company, department, created_by: by })); }
   endCover(department: string, id: number) { return this.kept(department, this.db.from('task_covers').update({ active: false }).eq('company', this.company).eq('department', department).eq('id', id)); }
   async history(q: HistoryQuery) {
@@ -126,5 +138,5 @@ export async function asking(store: TaskStore, i: Identity): Promise<Asking> {
   if (store instanceof MemoryTasks && structure) { if (!store.parts.length) store.parts = structure.departments; if (!store.known.some(p => p.id === i.email)) store.known.push(taskPerson(structure, i.access!, i.name)); }
   const people = await store.people(), known = people.find(p => p.id === i.email), person = structure ? taskPerson(structure, i.access!, known?.name || i.name) : known;
   if (!person) throw new AccessDenied('Your company has not let you in yet.');
-  return { me: { ...person, assign: mayAssignTasks(i) }, people: known ? people : [...people, person] };
+  return { me: { ...person, assign: mayAssignTasks(i), wide: i.access?.wide === true }, people: known ? people : [...people, person] };
 }

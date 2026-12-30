@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {Check,ChevronDown,ChevronRight,CircleAlert,ClipboardList,ExternalLink,LoaderCircle,PanelsTopLeft,Plus,RotateCw} from 'lucide-react';
+import {CalendarClock,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardList,ExternalLink,LoaderCircle,PanelsTopLeft,Plus,RotateCw} from 'lucide-react';
 import type {Brought} from '../shared/task-import';
 import {byTime,HANDOFF_REASONS,PRIORITIES,isClosed,isDoneToday,isDueToday,isIncoming,isOpen,isOverdue,isThisShift,isToCheck,LEADS,manages,mayGive,mayUntick,sortTasks,taskCode,taskCounts,teamsBelow,type Task,type TaskBoard,type TaskDesk,type TaskEvent,type TaskHistory,type TaskPerson} from '../shared/tasks';
 import {sameShift,shiftAt} from '../shared/shifts';
@@ -16,15 +16,19 @@ export function dueText(iso:string){const d=new Date(iso),now=new Date(),time=ti
 function fieldTime(iso:string|null){if(!iso)return '';const d=new Date(iso);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
 const looks=(t:Task)=>isOverdue(t)?'overdue':t.status==='Blocked'?'blocked':t.status==='For Handoff'?'handoff':t.status==='Done'||t.status==='Verified'?'done':t.status==='Cancelled'?'cancelled':'';
 export const namer=(people:readonly TaskPerson[])=>(id:string|null)=>id==='system'?'the shift plan':people.find(p=>p.id===id)?.name||'A former teammate';
+/** The first few names, and how many more. */
+export const onShiftText=(on:readonly string[],name:(id:string)=>string,most=4)=>on.length?on.length>most+1?`${on.slice(0,most).map(name).join(', ')} and ${on.length-most} more`:on.map(name).join(', '):'nobody';
 const remembered=()=>{try{return localStorage.getItem('ooooffice.tasks-open')==='true';}catch{return false;}};
-export function TaskPanel({source,changed,notice,openDesk}:{source:TaskSource;/** Goes up when the server says the board changed. */changed:number;notice:(text:string)=>void;/** The window with the shifts, the recurring tasks and the history. */openDesk:()=>void}){
+export function TaskPanel({source,changed,notice,openDesk,openSchedule}:{source:TaskSource;/** Goes up when the server says the board changed. */changed:number;notice:(text:string)=>void;/** The window with the shifts, the recurring tasks and the history. */openDesk:()=>void;/** Who is in, and the schedules. */openSchedule:()=>void}){
  const[open,setOpen]=useState(remembered),[board,setBoard]=useState<TaskBoard|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[filter,setFilter]=useState<Filter>('open'),[chosen,setPerson]=useState<string|null>(null),[shown,setShown]=useState(0),[adding,setAdding]=useState<''|'task'|'cover'>(''),[folded,setFolded]=useState<Record<string,boolean>>({});
  const [,tick]=useState(0),request=useRef(0),loadedIn=useRef(shiftAt(Date.now()));
  const load=useCallback(async()=>{const mine=++request.current;loadedIn.current=shiftAt(Date.now());try{const b=await source.load();if(mine===request.current){setBoard(b);setError('');}}catch(e){if(mine===request.current)setError((e as Error).message);}},[source]);
  useEffect(()=>{void load();},[load,changed]);
  // A new shift brings its own tasks.
  useEffect(()=>{const back=()=>{if(document.visibilityState==='visible')void load();};document.addEventListener('visibilitychange',back);const t=setInterval(()=>{if(!sameShift(shiftAt(Date.now()),loadedIn.current))void load();tick(n=>n+1);},60000);return()=>{document.removeEventListener('visibilitychange',back);clearInterval(t);};},[load]);
- function toggle(){setOpen(!open);if(!open)void load();try{localStorage.setItem('ooooffice.tasks-open',String(!open));}catch{/* It just starts closed next time. */}}
+ function toggle(){setOpen(!open);setAdding('');if(!open)void load();try{localStorage.setItem('ooooffice.tasks-open',String(!open));}catch{/* It just starts closed next time. */}}
+ // The letter T, wherever somebody is in the office (src/App.tsx).
+ const flip=useRef(toggle);flip.current=toggle;useEffect(()=>{const key=()=>flip.current();window.addEventListener('office:tasks',key);return()=>window.removeEventListener('office:tasks',key);},[]);
  async function act(d:Record<string,unknown>,said?:string){if(busy)return false;setBusy(true);const mine=++request.current;try{const b=await source.act(d);if(mine===request.current)setBoard(b);setError('');if(said)notice(said);return true;}catch(e){setError((e as Error).message);void source.load().then(setBoard).catch(()=>{});return false;}finally{setBusy(false);}}
  async function cover(d:Record<string,unknown>){if(busy)return;setBusy(true);try{await source.desk({action:'cover',...d});setError('');setAdding('');notice('The shift is yours now, with everything that is open.');await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  const all=board?.tasks||[],me=board?.me,mine=all.filter(t=>t.owner===me?.id||isIncoming(t,me?.id||'')),people=board?.people||[],name=namer(people),others=people.filter(p=>p.id!==me?.id&&all.some(t=>t.owner===p.id));
@@ -41,22 +45,22 @@ export function TaskPanel({source,changed,notice,openDesk}:{source:TaskSource;/*
  const rounds=filter==='open'?[...new Set(scope.filter(t=>isThisShift(t,now)).map(t=>t.owner))].map(owner=>{const its=scope.filter(t=>isThisShift(t,now)&&t.owner===owner);return {owner,left:byTime(its.filter(t=>isOpen(t)&&apart(t))),done:its.filter(t=>!isOpen(t)).length,of:its.length};}):[];
  const card=(t:Task)=><TaskCard key={t.id} {...{t,board:board!,name,busy,act,source}} shown={shown===t.id} show={()=>setShown(shown===t.id?0:t.id)}/>;
  return <section className={`task-panel ${open?'open':''}`} aria-label="Task dashboard">
-  <button className="task-heading" onClick={toggle} aria-expanded={open}><ClipboardList size={16}/><span>Task dashboard</span>{waiting>0&&<b className={late?'late':''} aria-label={`${waiting} waiting${late?', some overdue':''}`}>{waiting}</b>}<ChevronDown size={15} className="task-chevron"/></button>
+  <button className="task-heading" onClick={toggle} aria-expanded={open}><ClipboardList size={16}/><span>Task dashboard</span><kbd className="keys-only">T</kbd>{waiting>0&&<b className={late?'late':''} aria-label={`${waiting} waiting${late?', some overdue':''}`}>{waiting}</b>}<ChevronDown size={15} className="task-chevron"/></button>
   {open&&<div className="task-body">
    {!board&&!error&&<p className="task-empty"><LoaderCircle size={16} className="spin"/> Loading your tasks…</p>}
    {error&&<p className="task-error" role="alert">{error} <button onClick={()=>void load()}><RotateCw size={12}/> Reload</button></p>}
    {board&&me&&<>
-    {board.shift&&<p className="task-shift"><span><strong>{board.shift.now.name} shift</strong> until {timeText(board.shift.now.end)} · {board.shift.on.length?board.shift.on.map(id=>id===me.id?'you':name(id)).join(', '):'nobody'}</span>{board.cover.length>0&&<button onClick={()=>{setAdding(adding==='cover'?'':'cover');setShown(0);}} aria-expanded={adding==='cover'}>Cover</button>}</p>}
-    {adding==='cover'&&<CoverForm who={board.cover} {...{name,busy}} save={cover} cancel={()=>setAdding('')}/>}
     <div className="task-tools">{others.length>0&&<label><span className="sr-only">Whose tasks</span><select value={person} onChange={e=>setPerson(e.target.value)}><option value={me.id}>My tasks · {taskCounts(mine).open} open</option><option value="">Everyone · {taskCounts(all).open} open</option>{others.map(p=>{const c=taskCounts(all.filter(t=>t.owner===p.id));return <option key={p.id} value={p.id}>{p.name} · {c.open} open{c.overdue?`, ${c.overdue} overdue`:''}{c.blocked?`, ${c.blocked} blocked`:''}</option>;})}</select></label>}
-     {me.assign&&<button className="button primary small" onClick={()=>{setAdding(adding==='task'?'':'task');setShown(0);}} aria-expanded={adding==='task'}><Plus size={14}/>New</button>}<button className="button small" onClick={openDesk} title={me.assign||board.shift?'Shifts, recurring tasks and history':'Finished tasks'}><PanelsTopLeft size={14}/>{others.length?<span className="sr-only">Shifts and history</span>:me.assign||board.shift?'Shifts & history':'History'}</button></div>
-    {adding==='task'&&<TaskForm board={board} busy={busy} label="Give this task" cancel={()=>setAdding('')} save={async(d,many)=>{if(await act({action:'create',...d},many>1?`Handed out to ${many} people.`:'Task handed out.')){setAdding('');setFilter('open');}}}/>}
-    <div className="task-chips" role="group" aria-label="Show">{chips.map(f=><button key={f} className={`${f} ${filter===f?'on':''}`} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{FILTERS[f].label} <b>{counts[f]}</b></button>)}</div>
-    {incoming.length>0&&<><h3>Handed to you</h3><ul>{incoming.map(card)}</ul></>}
-    {plain.length>0&&(incoming.length>0||rounds.length>0)&&<h3>{theirs?'Your tasks':'Tasks'}</h3>}
+     {me.assign&&<button className="button primary small" onClick={()=>{setAdding(adding==='task'?'':'task');setShown(0);}} aria-expanded={adding==='task'}><Plus size={14}/>New<ChevronDown size={13} className="task-chevron"/></button>}<button className="button small" onClick={openDesk} title={me.assign||board.shift?'Shifts, recurring tasks and history':'Finished tasks'}><PanelsTopLeft size={14}/>{others.length?<span className="sr-only">Shifts and history</span>:me.assign||board.shift?'Shifts & history':'History'}</button></div>
+    {adding==='task'&&<div className="task-drop"><TaskForm board={board} busy={busy} label="Give this task" cancel={()=>setAdding('')} save={async(d,many)=>{if(await act({action:'create',...d},many>1?`Handed out to ${many} people.`:'Task handed out.')){setAdding('');setFilter('open');}}}/></div>}
+    {(list.length>0||rounds.length>0||chips.length>1)&&<div className="task-show"><h3>{incoming.length?'Handed to you':theirs?'Your tasks':'Tasks'}</h3>{chips.length>1&&<select aria-label="Which tasks" value={filter} onChange={e=>setFilter(e.target.value as Filter)}>{chips.map(f=><option key={f} value={f}>{FILTERS[f].label} · {counts[f]}</option>)}</select>}</div>}
+    {incoming.length>0&&<><ul>{incoming.map(card)}</ul>{plain.length>0&&<h3>Your tasks</h3>}</>}
     <ul>{plain.map(card)}</ul>
     {rounds.map(r=>{const own=r.owner===person,shut=folded[r.owner]??!own;return <div key={r.owner} className="task-round"><button className="task-fold" aria-expanded={!shut} onClick={()=>setFolded({...folded,[r.owner]:!shut})}><ChevronRight size={14}/><span>{r.owner===me.id?'This shift':`${name(r.owner)}, this shift`}</span><small>{r.done} of {r.of} done</small></button><progress max={r.of} value={r.done} aria-label="Done"/>{!shut&&(r.left.length?<ul>{r.left.map(card)}</ul>:<p className="task-empty">{r.done===r.of?'All done for this shift.':'The rest is blocked or being handed over.'}</p>)}</div>;})}
     {!list.length&&!rounds.length&&<p className="task-empty">{filter==='open'?me.assign&&!theirs?'No open tasks. Press New to hand one out.':'Nothing on your list. Enjoy the quiet.':'Nothing here right now.'}</p>}
+    {/* The tasks come first; who is working stands below them. */}
+    <div className="task-shift"><span>{board.shift?<><strong>{board.shift.now.name} shift</strong> until {timeText(board.shift.now.end)} · {onShiftText(board.shift.on,id=>id===me.id?'you':name(id))}</>:'Who works when'}</span>{board.cover.length>0&&<button onClick={()=>{setAdding(adding==='cover'?'':'cover');setShown(0);}} aria-expanded={adding==='cover'}>Cover</button>}<button onClick={openSchedule}><CalendarClock size={13}/>Who is in</button></div>
+    {adding==='cover'&&<CoverForm who={board.cover} {...{name,busy}} save={cover} cancel={()=>setAdding('')}/>}
    </>}
   </div>}
  </section>;
@@ -118,8 +122,8 @@ function TaskForm({board:{me,people,departments},task,busy,label,save,cancel}:{b
  // Everyone below you in your own department, by role. A whole team can get a new task at once.
  const teams=teamsBelow(me,people),holder=task&&people.find(p=>p.id===task.owner),find=(id:string)=>people.find(p=>p.id===id)!,where=(id:string)=>departments.length>1?departments.find(d=>id.startsWith(`team:${d.id}:`))?.name:'';
  return <form className="task-form" onSubmit={e=>{e.preventDefault();void save({title,details,owner,priority,deadline:deadline?new Date(deadline).toISOString():null},teams.find(t=>t.id===owner)?.members.length??1);}}>
-  <label>Task<input required maxLength={140} value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?"/></label>
-  <label>Details<textarea rows={3} maxLength={4000} value={details} onChange={e=>setDetails(e.target.value)}/></label>
+  <label>Task<input required autoFocus={!task&&matchMedia('(pointer:fine)').matches} maxLength={140} value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?"/></label>
+  <label>Details<textarea rows={task?3:2} maxLength={4000} value={details} onChange={e=>setDetails(e.target.value)}/></label>
   <label>For<select required value={owner} onChange={e=>setOwner(e.target.value)}><option value="">Choose someone</option>{holder&&holder.id!==me.id&&!mayGive(me,holder)&&<option value={holder.id}>{holder.name}</option>}{teams.map(t=><optgroup key={t.id} label={[t.title,where(t.id)].filter(Boolean).join(' · ')}>{!task&&t.members.length>1&&<option value={t.id}>{t.members.length===2?'Both of them':`All ${t.members.length} of them`}</option>}{t.members.map(id=><option key={id} value={id}>{find(id).name}</option>)}</optgroup>)}<option value={me.id}>Myself</option></select></label>
   <div className="task-pair"><label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}>{PRIORITIES.map(p=><option key={p}>{p}</option>)}</select></label><label>Deadline (optional)<input type="datetime-local" value={deadline} onChange={e=>setDeadline(e.target.value)}/></label></div>
   <div className="task-actions"><button className="button primary small" disabled={busy}>{label}</button><button type="button" className="button small" onClick={cancel}>Never mind</button></div>

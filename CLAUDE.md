@@ -92,15 +92,24 @@ Each game has its own panel in `src/` (`PoolPanel`/`PoolTable`, `BowlingPanel`/`
 
 - `src/SettingsWindow.tsx` + `settings.css`, behind the gear: set up like a game's (user asked for Steam / Dota 2): dark, categories that fold out on the left with a search box, lines on the right with the label left and the control right. A new setting is one `Setting` entry in a category; the search finds it by itself. What depends on the place or on permissions comes from `officeSettings` / `accountSettings` in `App.tsx`. Sound devices and the microphone test: `src/audio-panel.ts`.
 
+## Schedule
+
+- `src/ScheduleWindow.tsx` (toolbar, People, task dashboard): **Who is in** and **Schedules**, made after the Schedules page of the user's own Core. Rules in `shared/schedule.ts` (what counts on a day, CSV) and `shared/schedule-board.ts` (who may see and change what, who is in); one route, `POST /api/schedule`, with or without an `action`.
+- One schedule: person, first and last day, hours, weekdays, temporary, paused. A temporary one (62 days at most) goes before the usual ones for its dates. Two of the same kind cannot count on the same day. Without days there are no hours to keep.
+- Who works a shift follows from the schedules (`planned`, `onShift` in `shared/shifts.ts`): somebody is on the shift they spend most of their hours in. When schedules change during a shift, its open recurring tasks move to whoever works now (`passOnShift`).
+- Hours are set from above in one's own department; an owner, or a leader with company-wide access, for everyone below. "In" means: in this office right now; nothing about it is stored. Why somebody is away is not shown there.
+- `task_rota` is the old table of weeks. The server no longer uses it; it stays until the release has proven itself.
+
 ## Task dashboard
 
 - `src/TaskPanel.tsx` is the drop-down under the room name; `src/TaskDesk.tsx` the window behind it (Overview, Shifts, Recurring tasks, History). It follows the social media team's own task sheet and its script. Everyone let in has a board; the bar stays away while there is nothing on it for them.
 - **Tasks only go down, inside one's own department (user's decision, 2026-12-29).** `taskLevel` in `shared/tasks.ts`: owner 4, head 3, floor manager and SMM 2, a role with `tasks-assign` 1, everyone else 0. Never up, never to an equal, never to another department; passing on your own task is a handoff. An owner whose department does not exist covers all of them, so give owners a real one.
-- Shifts are Manila time, 9 to 9; a night shift counts for the day it starts on (`shared/shifts.ts`). Recurring tasks appear when whoever has the shift opens the office, dealt out in turn when two work it, each occurrence once (`recurring`, unique in the database). Done closes them without a check; a one-off task waits for somebody above. A finished task that was not finished can be returned under History and stays on record (`flag`).
-- Covering a shift moves its open tasks and waiting handoffs along; planning covers, changing the week and the recurring tasks is for whoever runs the department.
+- Shifts are Manila time, 9 to 9; a night shift counts for the day it starts on (`shared/shifts.ts`). Recurring tasks of a shift are handed out when somebody who works it or runs people there first looks, also to those who are not in yet, in turn and first of all to whoever works at that time, only to the role they are for (`role`), from their first day on (`startsOn`), each occurrence once (`recurring`, unique in the database). Done closes them without a check; a one-off task waits for somebody above. A finished task that was not finished can be returned under History and stays on record (`flag`).
+- Covering a shift moves its open tasks and waiting handoffs along; planning covers and changing the recurring tasks is for whoever runs the department. Covering and handing over is between people with the same role.
+- The letter T opens and closes the drop-down. The tasks stand on top; the form for a new one only drops down from New (user's wish, 2026-12-30). The office is on its own since December 30, 2026, 9 PM: it is not kept in step with the sheet.
 - All changes go through `shared/task-board.ts`, on the database (`server/tasks.ts`) or on memory (tests, local test server, preview), so the rules are the same everywhere. Two people changing one task at once: the second is asked to look again (`version`).
 - **Bring in tasks** (`shared/task-import.ts`, History, owners only): one file with old tasks, their past, shifts and recurring tasks. Numbers up to 10000 are for those, new tasks start at 10001. The same file can be sent again; what is there stays. The local preview takes a real file too and shows it without sending anything.
-- Database: `20261226190000_task_board.sql` and `20261229200000_task_sheet.sql`, both applied to live Supabase (the second on 2026-12-29, with protocol 18).
+- Database: `20261226190000_task_board.sql` and `20261229200000_task_sheet.sql`, both applied to live Supabase (the second on 2026-12-29, with protocol 18), and `20261230100000_schedules.sql` (with protocol 19; see HANDOFF.md for whether it is applied).
 - The repo is public: never put the sheet's real names, tasks, schedules or templates in code, tests, sample data or reports. The converted file and the converter are on the user's computer, next to this folder, in `Task import`.
 - Preview: any `preview-…` link shows the board of whoever runs the department; `&preview-role=smm` and `&preview-role=member` the others.
 

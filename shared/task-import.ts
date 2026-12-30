@@ -1,5 +1,5 @@
 import { HANDOFF_REASONS, isClosed, PRIORITIES, STATUSES, SYSTEM, type Task, type TaskEvent } from './tasks.js';
-import { SHIFT_NAMES, validDate, validWeek, type Cover, type Routine, type RotaLine } from './shifts.js';
+import { dayOf, SHIFT_NAMES, validDate, type Cover, type Routine } from './shifts.js';
 import { deskOf, type Asking, type TaskLog, type TaskStore } from './task-board.js';
 import { NotAllowed } from './company.js';
 /**
@@ -8,6 +8,9 @@ import { NotAllowed } from './company.js';
  * the running shift is made a second time.
  */
 export type OldTask = Omit<Task, 'department' | 'version'> & { events: TaskEvent[] };
+/** Where they come from, a week was seven letters from Sunday on: M morning, N night, - off. */
+export type RotaLine = { person: string; week: string };
+const validWeek = (v: unknown): v is string => typeof v === 'string' && /^[MN-]{7}$/.test(v), HOURS = [['M', 540, 1260], ['N', 1260, 540]] as const;
 export type OldPlan = { routines: Routine[]; rota: RotaLine[]; covers: Omit<Cover, 'id'>[] };
 export type TaskFile = { format: 'ooooffice-tasks'; department: string; people: { id: string; name: string; role: string }[]; tasks: OldTask[] } & OldPlan;
 export type Brought = { added: number; known: number };
@@ -59,10 +62,11 @@ export async function bringTasks(store: TaskStore, { me, people }: Asking, body:
     if (plan.routines.some(x => x.code === r.code)) continue;
     const monthly = r.frequency === 'Monthly';
     if (!/^[A-Z0-9-]{1,40}$/.test(r.code) || !text(r.title, 140).trim() || !SHIFT_NAMES.includes(r.shift) || !Number.isInteger(r.due) || r.due < 0 || r.due > 1439 || (r.due >= 540 && r.due < 1260) !== (r.shift === 'Morning') || (monthly && !(Number.isInteger(r.day) && r.day! >= 1 && r.day! <= 31))) throw new Error('A recurring task in this file cannot be read.');
-    await store.saveRoutine(department, { code: r.code, title: text(r.title, 140).trim(), details: text(r.details, 4000), frequency: monthly ? 'Monthly' : 'Daily', shift: r.shift, priority: PRIORITIES.find(p => p === r.priority) ?? 'Normal', due: r.due, day: monthly ? r.day : null, active: r.active !== false, notes: text(r.notes, 500) });
+    await store.saveRoutine(department, { code: r.code, title: text(r.title, 140).trim(), details: text(r.details, 4000), frequency: monthly ? 'Monthly' : 'Daily', shift: r.shift, priority: PRIORITIES.find(p => p === r.priority) ?? 'Normal', due: r.due, day: monthly ? r.day : null, active: r.active !== false, notes: text(r.notes, 500), role: text(r.role, 40), startsOn: validDate(r.startsOn) ? r.startsOn : null });
   }
   const own = (v: unknown) => { const id = person(v); if (people.find(p => p.id === id)?.department !== department) throw new Error(`${people.find(p => p.id === id)?.name || 'Somebody'} works a shift in this file, but is not in this department.`); return id; };
-  for (const r of list(body.rota, 200)) { if (!validWeek(r.week)) throw new Error('A shift in this file cannot be read.'); const id = own(r.person); if (!plan.rota.some(x => x.person === id)) await store.saveWeek(department, id, r.week); }
+  for (const r of list(body.rota, 200)) { if (!validWeek(r.week)) throw new Error('A shift in this file cannot be read.'); const id = own(r.person); if (plan.schedules.some(x => x.person === id)) continue;
+    for (const [letter, start, end] of HOURS) if ((r.week as string).includes(letter)) await store.saveSchedule({ person: id, from: dayOf(Date.now() - 86400000), until: null, start, end, days: [...r.week as string].map(l => l === letter ? '1' : '0').join(''), temporary: false, paused: false }, me.id); }
   for (const c of list(body.covers, 1000)) {
     const shift = SHIFT_NAMES.find(s => s === c.shift), reason = text(c.reason, 500).trim(), original = own(c.original), covering = own(c.covering); if (!validDate(c.date) || !shift || !reason || original === covering) throw new Error('A cover in this file cannot be read.');
     if (!plan.covers.some(x => x.date === c.date && x.shift === shift && x.original === original && x.covering === covering)) await store.addCover(department, { date: c.date, shift, original, covering, reason, active: c.active !== false }, me.id);

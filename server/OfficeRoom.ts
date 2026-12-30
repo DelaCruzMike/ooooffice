@@ -179,6 +179,8 @@ export class OfficeRoom extends Room {
     const p = this.engine.players.get(id); if (p) { p.voice = false; p.mic = false; }
   }
   async cleanupVoice(id: string) { const zone = this.voiceSessions.get(id); if (!zone) return; try { await this.stopVoice(id); } catch { this.clock.setTimeout(() => void this.cleanupVoice(id), 3000); } }
+  /** Everyone in the office right now, by their account. */
+  whoIsHere() { return new Map([...this.identities].flatMap(([id, i]) => { const p = this.engine.players.get(id); return p ? [[i.email, p.status] as const] : []; })); }
   /** Something on the task board changed: the boards it is on fetch it again, and whoever it concerns gets a line. */
   tasksChanged(boards: Set<string>, tell: { to: string; text: string }[]) {
     for (const [id, i] of this.identities) {
