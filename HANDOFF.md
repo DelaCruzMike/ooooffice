@@ -627,3 +627,13 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - The user brought in the team's real file on 2026-12-30, 08:34 Manila, with their own login. Compared with the file: 4,001 tasks, 8,564 history events, 52 recurring tasks, 4 weeks and 13 covers, all there; numbers, titles, owners and occurrences are identical. Work done in the sheet between reading it and bringing it in is not in the file, and bringing it in again does not update tasks that are already there.
 - Not checked yet: the first recurring tasks dealt out on the live board, voice between two people, real phones.
 - Roll back to `994b76b` (protocol 17), website and server together; the new columns and tables can stay, the older server ignores them.
+
+## 2026-12-30 — RELEASED: schedules, who is in, tasks on top of the dashboard
+
+- Live: `main` `b1a3f37`, protocol 19. The window Schedule (Who is in, Schedules, CSV); recurring tasks go to whoever is on the schedule, for the whole shift at once, per role and from a first day on; T opens the task dashboard, the form for a new task drops down from New.
+- Order: migration `schedules` (the first confirmation box ran out after ten minutes, the second one was confirmed), push to `main`, Render `dep-dcq61qbrjlhs73f8s3sg`, Pages run 52656360743.
+- The office is on its own from December 30, 9 PM Manila, no longer in step with the sheet. Before that, at the user's request, 28 unfinished tasks were cancelled. The four weeks became schedules by the migration; two temporary schedules until January 2, 2027 were entered by SQL. The 26 morning tasks were off until the release and are on again with December 31 as their first day.
+- Checked live: `/health` 19 with accounts and voice ready, `/api/schedule` and the task routes answer 401 without a login, app page and `ooooffice.apk`, showroom with the new dashboard, T with a real key press and the window Schedule, no page or server errors, table `schedules` closed to browsers. No open tasks and none made too early. The shift logic, run on the live schedules, gives the expected people through January 5.
+- Tests: 271.
+- Not checked yet: anything behind a real login (setting a schedule, who is in), the first recurring tasks dealt out on the live board (tonight, 9 PM), voice between two people, real phones.
+- Roll back to `e80aca6` (protocol 18), website and server together. The older server reads `task_rota`, which is still there, and ignores the new table and columns; it does not know a first day, so before 9 AM on December 31 it would deal the morning tasks right away.
