@@ -624,5 +624,6 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - Accounts, at the user's request: the owners now belong to Social Media / Marketing (before: a department that does not exist), and the IT manager is head of IT / Engineering.
 - Checked live, without a login: `/health` 18 with accounts and voice ready, all task routes answer 401, showroom with its task dashboard, app page and `ooooffice.apk`, no console or server errors.
 - Tests: 262.
-- Not checked yet: the real file on the live database (the user brings it in themselves), anything behind a real Google login, voice between two people, real phones.
+- The user brought in the team's real file on 2026-12-30, 08:34 Manila, with their own login. Compared with the file: 4,001 tasks, 8,564 history events, 52 recurring tasks, 4 weeks and 13 covers, all there; numbers, titles, owners and occurrences are identical. Work done in the sheet between reading it and bringing it in is not in the file, and bringing it in again does not update tasks that are already there.
+- Not checked yet: the first recurring tasks dealt out on the live board, voice between two people, real phones.
 - Roll back to `994b76b` (protocol 17), website and server together; the new columns and tables can stay, the older server ignores them.
