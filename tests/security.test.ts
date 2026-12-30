@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { OfficeRoom } from '../server/OfficeRoom.js';
 import { DEFAULT_AVATAR, ROOMS, PROTOCOL_VERSION, makePlayer, emptySnapshot, type Snapshot } from '../shared/world.js';
 import { SnapshotDiffer, applyPatch } from '../shared/sync.js';
@@ -87,4 +87,10 @@ test('someone who dropped out returns to where they were; someone who left, or l
   floors=['1','3'];p.floors=['1','3'];room.engine.comeBack(p,{floor:'3',x:-5,z:12.5,rotation:0});await room.onLeave(fake('e'),false);p=await join('f');
   const {floorSeats,floorCanStand}=await import('../shared/building.js');const seat=floorSeats('3')[0];Object.assign(p,{seat:seat.id,x:seat.x,z:seat.z});await room.onLeave(fake('f'),false);p=await join('g');
   assert.equal(p.floor,'3');assert.equal(p.seat,null);assert.ok(floorCanStand(p,'3'));
+});
+
+test('the website never needs an address that ad blockers stop',()=>{
+  // EasyPrivacy blocks onrender.com/health: whoever had a blocker was told that the office cannot be reached.
+  const files=readdirSync(new URL('../src/',import.meta.url),{recursive:true,encoding:'utf8'}).filter(f=>/\.tsx?$/.test(f));assert.ok(files.length>40);
+  for(const f of files)assert.doesNotMatch(readFileSync(new URL(`../src/${f}`,import.meta.url),'utf8'),/\/health\b/,f);
 });

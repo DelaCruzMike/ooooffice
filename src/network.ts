@@ -11,8 +11,13 @@ const supabaseKey=import.meta.env.VITE_SUPABASE_ANON_KEY||publicServices.supabas
 export const configured = Boolean(supabaseUrl&&supabaseKey&&(import.meta.env.VITE_SERVER_URL||publicServices.serverUrl));
 export const auth = configured ? createClient(supabaseUrl,supabaseKey) : null;
 export const serverUrl = String(import.meta.env.VITE_SERVER_URL||publicServices.serverUrl).replace(/\/$/,'');
-/** Start waking the office server (a free instance sleeps when idle) as soon as the page opens, before anyone presses Join. */
-export function warmUp(){if(!configured)return;void fetch(`${serverUrl}/health`,{signal:AbortSignal.timeout(90000)}).catch(()=>{});}
+/**
+ * Wakes the office server (a free instance sleeps when idle). Never through its health address: ad blockers stop that one
+ * (EasyPrivacy has a rule for onrender.com, seen on 2026-12-30), and then nobody with a blocker could get in.
+ */
+const wake=()=>fetch(`${serverUrl}/companies`,{signal:AbortSignal.timeout(90000)});
+/** As soon as the page opens, before anyone presses Join. */
+export function warmUp(){if(!configured)return;void wake().catch(()=>{});}
 /** The companies with an office here. The ones written into the website are always there, also while the server is still waking up. */
 export async function loadCompanies(also?: string): Promise<Company[]> {
   if (!serverUrl) return [...COMPANIES];
@@ -41,8 +46,9 @@ export class OfficeConnection {
   /** When the server was last heard from: after a phone has been asleep this is long ago. */
   private heard = 0;
   async connect(session: Session, company: string, handlers: Handlers) {
-    // Wake a free instance before starting the authenticated matchmaking request.
-    await fetch(`${serverUrl}/health`, { signal: AbortSignal.timeout(90000) }).then(async r => { if (!r.ok) throw new Error('The office is still starting.');const health=await r.json();if(health.protocol&&health.protocol!==PROTOCOL_VERSION)throw new Error('The office is being updated. Reload this page in a moment.');if(!health.accounts&&!(import.meta.env.DEV&&health.loadTesting&&location.hostname==='127.0.0.1'))throw new Error('Team sign-in is temporarily unavailable. You can keep exploring the preview.'); });
+    // Wake a free instance before starting the authenticated matchmaking request. Whether this website still fits the
+    // server is checked there when joining. If only this call is stopped on the way, the next one decides.
+    const awake=await wake().catch(e=>{if(e instanceof TypeError)return null;throw e;});if(awake&&awake.status>=500)throw new Error('The office is still starting. Please try again in a moment.');
     const reservation=await fetch(`${serverUrl}/api/session`,{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({company})});const {roomId,error}=await reservation.json();if(!reservation.ok)throw new Error(error||'Could not join the office.');
     this.client = new Client(serverUrl.replace(/^http/, 'ws'));
     this.attach(await this.client.joinById(roomId, { token: session.access_token, protocol: PROTOCOL_VERSION }), handlers);

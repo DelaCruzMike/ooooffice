@@ -637,3 +637,10 @@ Same branch, `play-store-2026-12-26`; it replaces the Google Play plan above (us
 - Tests: 271.
 - Not checked yet: anything behind a real login (setting a schedule, who is in), the first recurring tasks dealt out on the live board (tonight, 9 PM), voice between two people, real phones.
 - Roll back to `e80aca6` (protocol 18), website and server together. The older server reads `task_rota`, which is still there, and ignores the new table and columns; it does not know a first day, so before 9 AM on December 31 it would deal the morning tasks right away.
+
+## 2026-12-30 — Joining with an ad blocker (branch `join-with-ad-blocker-2026-12-30`, not released yet)
+
+- The first team member to log in on the evening of December 30 was told "The office could not be reached", although Google sign-in worked. Cause: the ad-block list EasyPrivacy has the rule `||onrender.com/health`, and that was the first address the website called when joining. All other addresses of ours were checked against EasyPrivacy and EasyList of the same day: not blocked.
+- The website now wakes the server through `/companies` and goes on even when that call is stopped; the version is still checked when joining. The error text mentions ad blockers. Website only: protocol 19 stays, Render is not touched, nobody is thrown out.
+- Tried with a local office and `/health` blocked: the released website shows the same message, the new one gets in. An outdated page is still told to reload. 272 tests, types and build pass.
+- The night's 26 recurring tasks were dealt out on the live board at 9:03 PM, 13 for each of the two people on the shift.
